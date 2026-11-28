@@ -1,7 +1,7 @@
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type { Visit } from "@/lib/parks";
 
-type Area = NonNullable<Visit["areas"]>[number];
 type Target = Pick<Visit, "route" | "areas">;
 
 export const hasVisitTarget = (visit: Target) =>
@@ -35,14 +35,13 @@ export const VisitTargetBadges = ({
   icon,
   className,
   primaryClassName,
-  renderArea,
 }: {
   visit: Target;
   icon: ReactNode;
   className: string;
   primaryClassName?: string;
-  renderArea?: (area: Area) => ReactNode;
 }) => {
+  const t = useTranslations("park");
   const text = visit.route?.trim();
   const badge = (key: number | string, content: ReactNode) => (
     <span key={key} className={className}>
@@ -52,7 +51,31 @@ export const VisitTargetBadges = ({
       </span>
     </span>
   );
-  return text
-    ? badge("route", text)
-    : visit.areas?.map((area) => badge(area.id, renderArea ? renderArea(area) : area.name));
+  const areas = visit.areas ?? [];
+  const shouldShowAreas = !text || areas.length > 1;
+  let areaBadges: ReactNode = null;
+  if (shouldShowAreas) {
+    const firstArea = areas.at(0);
+    if (areas.length > 1 && firstArea !== undefined) {
+      areaBadges = badge(
+        firstArea.id,
+        <>
+          {firstArea.name}
+          <span className="ml-1 text-xs font-medium text-muted-foreground">
+            <span aria-hidden="true">+{areas.length - 1}</span>
+            <span className="sr-only">{t("additionalAreas", { count: areas.length - 1 })}</span>
+          </span>
+        </>,
+      );
+    } else {
+      areaBadges = areas.map((area) => badge(area.id, area.name));
+    }
+  }
+
+  return (
+    <>
+      {text ? badge("route", text) : null}
+      {areaBadges}
+    </>
+  );
 };

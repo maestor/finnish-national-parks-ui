@@ -292,8 +292,7 @@ export const createPublicVisitsHref = ({
   return query ? `${appRoutes.visits}?${query}` : appRoutes.visits;
 };
 
-export const getVisitDetailAreas = (visit: Pick<Visit, "route" | "areas">) =>
-  visit.route?.trim() ? visit.areas : undefined;
+export const getVisitDetailAreas = (visit: Pick<Visit, "areas">) => visit.areas;
 
 export const createParkVisitHref = ({
   parkSlug,

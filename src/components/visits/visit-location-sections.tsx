@@ -1,7 +1,9 @@
 import { MapPin, Route } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { Visit } from "@/lib/parks";
 import { getVisitDetailAreas } from "@/lib/public-visits";
+import { appRoutes } from "@/lib/routes";
 
 type Location = { id: number; name: string; slug: string };
 type Navigation = { areaSlugs: string[]; trailSlugs: string[]; navigate: (slug: string) => void };
@@ -71,6 +73,14 @@ const VisitLocationSection = ({
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 wrap-break-word">{location.name}</span>
               </button>
+            ) : kind === "area" ? (
+              <Link
+                href={appRoutes.park(location.slug)}
+                className={`${badgeClassName} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 wrap-break-word">{location.name}</span>
+              </Link>
             ) : (
               <span className={badgeClassName}>
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

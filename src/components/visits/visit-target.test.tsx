@@ -22,29 +22,27 @@ it("shows the linked names as the main target for blank text and omits an empty 
   expect(container).toBeEmptyDOMElement();
 });
 
-it("renders one badge per linked area only when the free-text target is blank", () => {
+it("shows a route badge and summarizes multiple linked areas in one badge", () => {
   const badgeProps = {
     icon: <span aria-hidden="true">•</span>,
     className: "badge",
-    renderArea: ({ name, slug }: (typeof areas)[number]) => <a href={slug}>{name}</a>,
   };
   const { rerender } = render(
     <VisitTargetBadges {...badgeProps} visit={{ route: "  Oma kohde  ", areas }} />,
   );
   expect(screen.getByText("Oma kohde")).toBeVisible();
-  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  expect(screen.getByText("+1")).toBeVisible();
 
   rerender(<VisitTargetBadges {...badgeProps} visit={{ route: " ", areas }} />);
-  const aulanko = screen.getByRole("link", { name: "Aulanko" });
-  const langinkoski = screen.getByRole("link", { name: "Langinkoski" });
-  expect(aulanko.closest(".badge")).not.toBe(langinkoski.closest(".badge"));
-  expect(aulanko).toHaveAttribute("href", "aulanko");
-  expect(langinkoski).toHaveAttribute("href", "langinkoski");
-
-  rerender(
-    <VisitTargetBadges {...badgeProps} renderArea={undefined} visit={{ route: null, areas }} />,
-  );
-  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
   expect(screen.getByText("Aulanko")).toBeVisible();
-  expect(screen.getByText("Langinkoski")).toBeVisible();
+  expect(screen.queryByText("Langinkoski")).not.toBeInTheDocument();
+  expect(screen.getByText("+1")).toBeVisible();
+
+  rerender(<VisitTargetBadges {...badgeProps} visit={{ route: null, areas }} />);
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  expect(screen.getByText("Aulanko")).toBeVisible();
+  expect(screen.queryByText("Langinkoski")).not.toBeInTheDocument();
+  expect(screen.getByText("+1")).toBeVisible();
 });

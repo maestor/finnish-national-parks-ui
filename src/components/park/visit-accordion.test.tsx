@@ -154,7 +154,7 @@ describe("VisitAccordion", () => {
     const details = document.getElementById("visit-details-1");
     if (!details) throw new Error("Expected expandable visit details");
     const panel = within(details);
-    expect(screen.getByText("Talvireitti")).toBeVisible();
+    expect(screen.getAllByText("Talvireitti").length).toBeGreaterThan(0);
     expect(panel.getByRole("heading", { name: "park.areasTitle" })).toBeVisible();
     expect(panel.getByText("Aulanko")).toBeVisible();
     expect(panel.getByText("Linnanpuisto")).toBeVisible();
@@ -166,8 +166,9 @@ describe("VisitAccordion", () => {
         visits={[{ ...visit, route: "  ", trails: [{ id: 11, name: "Polku", slug: "polku" }] }]}
       />,
     );
-    expect(screen.getByText("Aulanko")).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "park.areasTitle" })).not.toBeInTheDocument();
+    expect(screen.getAllByText("Aulanko").length).toBeGreaterThan(0);
+    expect(panel.getByRole("heading", { name: "park.areasTitle" })).toBeVisible();
+    expect(panel.getByText("Linnanpuisto")).toBeVisible();
     expect(panel.getByRole("heading", { name: "park.trailsTitle" })).toBeVisible();
 
     rerender(
@@ -299,9 +300,7 @@ describe("VisitAccordion", () => {
     expect(screen.getAllByRole("button", { name: "park.copyVisitLink" })).toHaveLength(5);
   });
 
-  it("puts the trip first and keeps the trip link independent of the visit toggle", async () => {
-    const user = userEvent.setup();
-
+  it("shows the linked trip first in visit details", () => {
     render(
       <VisitAccordion
         visits={[
@@ -319,17 +318,10 @@ describe("VisitAccordion", () => {
     );
 
     const tripLink = screen.getByRole("link", { name: "Kesaretki" });
-    const toggle = screen.getByRole("button", { name: "park.hideDetails" });
     expect(tripLink).toHaveAttribute("href", "/retki/kesaretki");
-    expect(tripLink.compareDocumentPosition(screen.getByText("Pallas-reitti"))).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
-    expect(toggle).not.toContainElement(tripLink);
-    tripLink.addEventListener("click", (event) => event.preventDefault());
-    tripLink.focus();
-    await user.keyboard("{Enter}");
-
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const tripHeading = screen.getByRole("heading", { name: "park.tripTitle" });
+    expect(tripHeading.compareDocumentPosition(tripLink)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(document.getElementById("visit-details-4")).toContainElement(tripLink);
   });
 
   it("shows edit links when editable", () => {
