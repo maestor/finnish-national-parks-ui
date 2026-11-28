@@ -860,7 +860,10 @@ describe("PublicTripPage", () => {
                   visit: {
                     ...item.visit,
                     route: "Iltakierros",
-                    areas: [{ id: 9, name: "Aulanko", slug: "aulanko" }],
+                    areas: [
+                      { id: 9, name: "Aulanko", slug: "aulanko" },
+                      { id: 10, name: "Linnanpuisto", slug: "linnanpuisto" },
+                    ],
                   },
                 }
               : item,
@@ -872,10 +875,15 @@ describe("PublicTripPage", () => {
     if (!visitCard) throw new Error("Expected visit card");
     const card = within(visitCard);
     expect(card.getByText("Iltakierros")).toBeVisible();
+    expect(card.getAllByText("Aulanko").length).toBeGreaterThan(0);
+    expect(card.getByText("+1")).toBeVisible();
+    expect(card.queryByRole("link", { name: /Aulanko/ })).not.toBeInTheDocument();
     expect(card.queryByRole("heading", { name: "park.areasTitle" })).not.toBeInTheDocument();
     await user.click(card.getByRole("button", { name: "tripPage.showVisit" }));
     expect(card.getByRole("heading", { name: "park.areasTitle", level: 4 })).toBeVisible();
-    expect(card.getByText("Aulanko")).toBeVisible();
+    expect(card.getAllByText("Aulanko").length).toBeGreaterThan(0);
+    expect(card.getAllByText("Linnanpuisto").length).toBeGreaterThan(0);
+    expect(card.getByRole("link", { name: /Aulanko/ })).toHaveAttribute("href", "/paikka/aulanko");
     expect(mockFetch).not.toHaveBeenCalled();
   });
 

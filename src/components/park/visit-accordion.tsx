@@ -49,11 +49,12 @@ const WRAPPING_BADGE_CLASS_NAME = `${METADATA_BADGE_CLASS_NAME} inline-flex min-
 const HEADER_ACTION_CLASS_NAME =
   "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-const hasExpandableContent = (visit: Visit) => {
+const hasExpandableContent = (visit: Visit, hasTrip: boolean) => {
   const hasImages = (visit.images?.length ?? 0) > 0;
   return (
     !!visit.note ||
     !!visit.author ||
+    hasTrip ||
     hasImages ||
     (getVisitDetailAreas(visit)?.length ?? 0) > 0 ||
     (visit.trails?.length ?? 0) > 0
@@ -110,14 +111,16 @@ export const VisitAccordion = ({
 }: VisitAccordionProps) => {
   const t = useTranslations("park");
   const trailNavigation = useParkTrailNavigation();
+  const visitHasExpandableContent = (visit: Visit) =>
+    hasExpandableContent(visit, !isPreview && visit.trip !== null);
   const firstExpandableVisitId =
     [...visits]
       .sort((a, b) => new Date(b.visitedOn).getTime() - new Date(a.visitedOn).getTime())
-      .find((visit) => hasExpandableContent(visit))?.id ?? null;
+      .find(visitHasExpandableContent)?.id ?? null;
   const [openId, setOpenId] = useState<number | null>(() => {
     if (
       initialOpenVisitId !== null &&
-      visits.some((visit) => visit.id === initialOpenVisitId && hasExpandableContent(visit))
+      visits.some((visit) => visit.id === initialOpenVisitId && visitHasExpandableContent(visit))
     ) {
       return initialOpenVisitId;
     }
@@ -181,12 +184,12 @@ export const VisitAccordion = ({
         const number = visitNumbers.get(visit.id) ?? 0;
         const imageCount = visit.images?.length ?? 0;
         const hasImages = imageCount > 0;
-        const isExpandable = hasExpandableContent(visit);
+        const trip = isPreview ? null : visit.trip;
+        const isExpandable = visitHasExpandableContent(visit);
         const isHighlighted = initialOpenVisitId === visit.id;
         const isOpen = openId === visit.id;
         const season = getSeasonPresentation(visit.visitedOn);
         const authorDetails = visit.author ? getVisitAuthorDetails(visit) : null;
-        const trip = isPreview ? null : visit.trip;
         const canCopy = visit.status !== "draft" && !isPreview;
         const isDraft = visit.status === "draft";
         const detailsLabel = isOpen ? t("hideDetails") : t("showDetails");
@@ -259,35 +262,13 @@ export const VisitAccordion = ({
                   )}
                 </div>
               )}
-              {(trip !== null || hasVisitTarget(visit) || hasImages || isDraft) && (
+              {(hasVisitTarget(visit) || hasImages || isDraft) && (
                 <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 @xl:col-span-1 @xl:col-start-2 @xl:row-start-1 @xl:min-h-8">
-                  {trip !== null && (
-                    <Link
-                      href={appRoutes.trip(trip.slug)}
-                      className={`relative ${WRAPPING_BADGE_CLASS_NAME} border-border text-link focus-visible:outline-2 focus-visible:outline-ring`}
-                    >
-                      <TentTree className="size-3.5 shrink-0" aria-hidden="true" />
-                      <span className="wrap-anywhere text-balance">{trip.name}</span>
-                    </Link>
-                  )}
                   <VisitTargetBadges
                     visit={visit}
                     className={`${WRAPPING_BADGE_CLASS_NAME} border-emerald-200/70 text-emerald-900 dark:border-emerald-300/15 dark:text-emerald-200`}
                     icon={<MapPin className="size-3.5 shrink-0" aria-hidden="true" />}
                     primaryClassName="text-balance"
-                    renderArea={(area) =>
-                      trailNavigation?.areaSlugs.includes(area.slug) ? (
-                        <button
-                          type="button"
-                          onClick={() => trailNavigation.navigate(area.slug)}
-                          className="relative cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring"
-                        >
-                          {area.name}
-                        </button>
-                      ) : (
-                        area.name
-                      )
-                    }
                   />
                   {hasImages && (
                     <span
@@ -317,6 +298,21 @@ export const VisitAccordion = ({
                   className="overflow-hidden min-h-0"
                 >
                   <div className="space-y-3 border-t border-border bg-control px-4 py-3">
+                    {trip !== null && (
+                      <section className="space-y-3">
+                        <h3 className={DETAIL_SECTION_HEADING_CLASS_NAME}>
+                          <TentTree className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                          {t("tripTitle")}
+                        </h3>
+                        <Link
+                          href={appRoutes.trip(trip.slug)}
+                          className={`${WRAPPING_BADGE_CLASS_NAME} border-border text-link focus-visible:outline-2 focus-visible:outline-ring`}
+                        >
+                          <TentTree className="size-3.5 shrink-0" aria-hidden="true" />
+                          <span className="wrap-anywhere text-balance">{trip.name}</span>
+                        </Link>
+                      </section>
+                    )}
                     <VisitLocationSections
                       visit={visit}
                       headingLevel={3}
