@@ -34,6 +34,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --spacing-park-map-mobile: 21.875rem;
+  --spacing-park-map-desktop: 34.375rem;
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
   --animate-dot-pulse-1: dot-pulse 1.2s ease-in-out 0ms infinite;

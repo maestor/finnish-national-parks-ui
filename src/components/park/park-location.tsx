@@ -59,9 +59,11 @@ export const ParkLocation = ({
   const [previewSlug, setPreviewSlug] = useState<string | null>(null);
   const [request, setRequest] = useState<{ slug: string | null; sequence: number } | null>(null);
   const [chooserOpen, setChooserOpen] = useState(false);
+  const [hasMoreChoicesBelow, setHasMoreChoicesBelow] = useState(false);
   const [status, setStatus] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLFieldSetElement>(null);
+  const choiceListRef = useRef<HTMLDivElement>(null);
   const selected = linkedTrails.find((trail) => trail.slug === selectedSlug);
   const selectedArea = linkedAreas.find((area) => area.slug === selectedSlug);
   const selectedLocation = selected ?? selectedArea;
@@ -152,14 +154,59 @@ export const ParkLocation = ({
       )}
     </>
   );
+  const updateChoiceScrollHint = useCallback(() => {
+    const list = choiceListRef.current;
+    setHasMoreChoicesBelow(
+      list !== null && list.scrollHeight > list.scrollTop + list.clientHeight + 1,
+    );
+  }, []);
+
+  useEffect(() => {
+    const list = choiceListRef.current;
+    if (!list) return;
+
+    updateChoiceScrollHint();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", updateChoiceScrollHint);
+      return () => window.removeEventListener("resize", updateChoiceScrollHint);
+    }
+
+    const resizeObserver = new ResizeObserver(updateChoiceScrollHint);
+    resizeObserver?.observe(list);
+    for (const child of list.children) resizeObserver?.observe(child);
+    const mutationObserver = new MutationObserver(updateChoiceScrollHint);
+    mutationObserver.observe(list, { childList: true, characterData: true, subtree: true });
+    return () => {
+      resizeObserver.disconnect();
+      mutationObserver.disconnect();
+    };
+  }, [updateChoiceScrollHint]);
 
   return (
     <>
       <div className="md:flex md:gap-4">
-        <fieldset ref={listRef} tabIndex={-1} className="hidden w-60 shrink-0 md:block">
+        <fieldset
+          ref={listRef}
+          tabIndex={-1}
+          className="hidden w-60 shrink-0 md:h-park-map-desktop md:flex md:flex-col"
+        >
           <legend className="sr-only">{chooserLabel}</legend>
           <ParkTrailChoices {...choices} trails={[]} />
-          <div className="max-h-87.5 overflow-y-auto">{groupedChoices(select)}</div>
+          <div className="relative min-h-0 flex-1">
+            <div
+              ref={choiceListRef}
+              onScroll={updateChoiceScrollHint}
+              className="h-full overflow-y-auto"
+            >
+              {groupedChoices(select)}
+            </div>
+            {hasMoreChoicesBelow === true && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-background via-background/70 to-transparent"
+              />
+            )}
+          </div>
         </fieldset>
         <Button
           ref={triggerRef}
@@ -173,7 +220,7 @@ export const ParkLocation = ({
           {mobileSelectionLabel}
         </Button>
         <DeferredMap
-          className="h-87.5 min-w-0 flex-1 md:h-107.5"
+          className="h-park-map-mobile min-w-0 flex-1 md:h-park-map-desktop"
           label={t("boundaryAriaLabel", { parkName: mapProps.parkName })}
         >
           <LazyParkBoundaryMap
