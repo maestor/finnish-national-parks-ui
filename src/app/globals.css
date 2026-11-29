@@ -326,6 +326,11 @@ html {
   scroll-behavior: smooth;
 }
 
+html:has(.park-map-chooser:modal) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 body {
   height: 100%;
   background-color: hsl(var(--background));

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, FileText, Images, MapPin, TentTree, User } from "lucide-react";
+import { ChevronDown, FileText, Images, TentTree, User } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -226,6 +226,30 @@ export const VisitAccordion = ({
                   {formatFinnishDate(visit.visitedOn)}
                 </time>
               </div>
+              {(hasVisitTarget(visit) || hasImages || isDraft) && (
+                <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 @xl:col-span-1 @xl:col-start-2 @xl:row-start-1 @xl:min-h-8">
+                  <VisitTargetBadges
+                    visit={visit}
+                    variant="header"
+                    className={`${WRAPPING_BADGE_CLASS_NAME} border-emerald-200/70 text-emerald-900 dark:border-emerald-300/15 dark:text-emerald-200`}
+                    primaryClassName="text-balance"
+                  />
+                  {hasImages && (
+                    <span
+                      className={`inline-flex items-center gap-1.5 ${METADATA_BADGE_CLASS_NAME} border-border leading-tight text-link`}
+                    >
+                      <Images className="size-3.5" aria-hidden="true" />
+                      <span aria-hidden="true">{imageCount}</span>
+                      <span className="sr-only">{t("imageCount", { count: imageCount })}</span>
+                    </span>
+                  )}
+                  {isDraft && (
+                    <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs leading-none font-semibold text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+                      {t("draftStatus")}
+                    </span>
+                  )}
+                </div>
+              )}
               {(isExpandable || canCopy === true || isEditable === true) && (
                 <div className="col-start-2 row-start-1 flex items-center gap-0.5 @xl:col-start-3">
                   {isExpandable && (
@@ -259,30 +283,6 @@ export const VisitAccordion = ({
                       className={`relative ${HEADER_ACTION_CLASS_NAME}`}
                       visitId={visit.id}
                     />
-                  )}
-                </div>
-              )}
-              {(hasVisitTarget(visit) || hasImages || isDraft) && (
-                <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 @xl:col-span-1 @xl:col-start-2 @xl:row-start-1 @xl:min-h-8">
-                  <VisitTargetBadges
-                    visit={visit}
-                    className={`${WRAPPING_BADGE_CLASS_NAME} border-emerald-200/70 text-emerald-900 dark:border-emerald-300/15 dark:text-emerald-200`}
-                    icon={<MapPin className="size-3.5 shrink-0" aria-hidden="true" />}
-                    primaryClassName="text-balance"
-                  />
-                  {hasImages && (
-                    <span
-                      className={`inline-flex items-center gap-1.5 ${METADATA_BADGE_CLASS_NAME} border-border leading-tight text-link`}
-                    >
-                      <Images className="size-3.5" aria-hidden="true" />
-                      <span aria-hidden="true">{imageCount}</span>
-                      <span className="sr-only">{t("imageCount", { count: imageCount })}</span>
-                    </span>
-                  )}
-                  {isDraft && (
-                    <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs leading-none font-semibold text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
-                      {t("draftStatus")}
-                    </span>
                   )}
                 </div>
               )}

@@ -1,5 +1,6 @@
+import { MapPin } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { cn } from "@/lib/cn";
 import type { Visit } from "@/lib/parks";
 
 type Target = Pick<Visit, "route" | "areas">;
@@ -32,50 +33,50 @@ export const VisitTarget = ({
 
 export const VisitTargetBadges = ({
   visit,
-  icon,
   className,
   primaryClassName,
+  variant = "card",
 }: {
   visit: Target;
-  icon: ReactNode;
   className: string;
   primaryClassName?: string;
+  variant?: "header" | "card";
 }) => {
   const t = useTranslations("park");
   const text = visit.route?.trim();
-  const badge = (key: number | string, content: ReactNode) => (
-    <span key={key} className={className}>
-      {icon}
-      <span className="min-w-0 wrap-anywhere">
-        <span className={primaryClassName}>{content}</span>
-      </span>
-    </span>
-  );
   const areas = visit.areas ?? [];
-  const shouldShowAreas = !text || areas.length > 1;
-  let areaBadges: ReactNode = null;
-  if (shouldShowAreas) {
-    const firstArea = areas.at(0);
-    if (areas.length > 1 && firstArea !== undefined) {
-      areaBadges = badge(
-        firstArea.id,
-        <>
-          {firstArea.name}
-          <span className="ml-1 text-xs font-medium text-muted-foreground">
-            <span aria-hidden="true">+{areas.length - 1}</span>
-            <span className="sr-only">{t("additionalAreas", { count: areas.length - 1 })}</span>
-          </span>
-        </>,
-      );
-    } else {
-      areaBadges = areas.map((area) => badge(area.id, area.name));
-    }
-  }
+  const firstArea = areas[0];
+  const additionalAreaCount = areas.length - 1;
+  const showText = Boolean(text) && (variant === "header" || firstArea === undefined);
+  const textClassName = cn("min-w-0 wrap-anywhere", primaryClassName);
 
   return (
     <>
-      {text ? badge("route", text) : null}
-      {areaBadges}
+      {firstArea !== undefined && (
+        <span className={className}>
+          <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className={textClassName}>
+            {firstArea.name}
+            {additionalAreaCount > 0 && (
+              <>
+                {" "}
+                <span className="text-xs font-medium text-muted-foreground">
+                  <span aria-hidden="true">+{additionalAreaCount}</span>
+                  <span className="sr-only">
+                    {t("additionalAreas", { count: additionalAreaCount })}
+                  </span>
+                </span>
+              </>
+            )}
+          </span>
+        </span>
+      )}
+      {showText === true && (
+        <span className={className}>
+          <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className={textClassName}>{text}</span>
+        </span>
+      )}
     </>
   );
 };

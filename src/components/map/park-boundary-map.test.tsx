@@ -415,6 +415,14 @@ describe("ParkBoundaryMap", () => {
       "line-opacity",
       0.95,
     );
+    expect(mockMap.setPaintProperty).toHaveBeenCalledWith("park-subareas-fill", "fill-opacity", [
+      "case",
+      ["==", ["get", "slug"], ""],
+      0.32,
+      ["in", ["get", "slug"], ["literal", ["langinkoski"]]],
+      0.32,
+      0.14,
+    ]);
     mockMap.setPaintProperty.mockClear();
     rerender(<ParkBoundaryMap {...mapProps} previewSlug="langinkoski" selectedSlug="aulanko" />);
     expect(mockMap.setFilter).toHaveBeenCalledWith("park-subareas-preview-line", [
@@ -519,7 +527,7 @@ describe("ParkBoundaryMap", () => {
       parkName: "Test Park",
       linkedTrails: [mockLinkedTrail],
       linkedAreas: [area],
-      visitedSlugs: [mockLinkedTrail.slug],
+      visitedSlugs: [area.slug, mockLinkedTrail.slug],
     };
     const { rerender } = render(<ParkBoundaryMap {...props} />, { wrapper: I18nProvider });
     const paint = (layer: string, property: string) =>
@@ -543,6 +551,8 @@ describe("ParkBoundaryMap", () => {
       "case",
       ["==", ["get", "slug"], mockLinkedTrail.slug],
       0.32,
+      ["in", ["get", "slug"], ["literal", props.visitedSlugs]],
+      0.12,
       0.05,
     ]);
     expect(filter("park-trails-preview-line")).toEqual([
@@ -556,6 +566,8 @@ describe("ParkBoundaryMap", () => {
       "case",
       ["==", ["get", "slug"], area.slug],
       0.32,
+      ["in", ["get", "slug"], ["literal", props.visitedSlugs]],
+      0.12,
       0.05,
     ]);
     expect(paint("park-trails-line", "line-opacity")).toBe(1);

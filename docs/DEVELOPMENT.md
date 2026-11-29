@@ -298,7 +298,7 @@ reject extra path segments.
 | --- | --- | --- |
 | Home | `GET /api/home-summary` | Cache under `home-summary`. This one read supplies catalog progress, magnet progress, and latest and curated memory previews. |
 | Map | `GET /api/map-summary` | Cache under `map-summary`. The latest-visit link uses `lastVisitId` from the same result as the summary date. |
-| Visits | `GET /api/visits-timeline` | Cache under `public-visits`. The map and visited national parks views also read map summary. Timeline cards use the first ordered thumbnail and show linked trails alongside the visit target. Expanded content loads on demand. |
+| Visits | `GET /api/visits-timeline` | Cache under `public-visits`. The map and visited national parks views also read map summary. Timeline cards use the first ordered thumbnail and show linked trails alongside the linked-area summary or free-text target. Expanded content loads on demand. |
 | Trip archive | `GET /api/trips/archive` | Cache the first page under `public-trips`. Further pages load through the cursor-based archive proxy. Back navigation restores the loaded list and position without persisting media URLs. |
 | Park detail | `GET /api/parks/{slug}` and `GET /api/parks/{slug}/visits` | Cache public reads under `public-park:{slug}`. Weather loads separately after hydration through the same-origin proxy with `no-store`. |
 | Trip detail | `GET /api/trips/slug/{slug}` | Cache public details under `public-trip:{slug}`. Route geometry and private, no-store gallery pages load separately. |
@@ -461,17 +461,19 @@ Visit editors load linked area choices with the existing private visit-trail
 request. Both assignment controls reset when changing parks. The park boundary
 response includes linked polygons, addresses, sizes and official URLs for the
 **Sijainti** chooser. Linked areas share the trail details layout, including
-visited marks and links to the assigned visits. The map uses thick blue outlines
-for areas, dashed outlines for unvisited areas, and a white halo for visited
-areas. Hovering over a linked area or trail or focusing its chooser button gives
-it a stronger highlighted line and fades the other areas and trails. When the
-preview ends, the map restores the selection. Area hover labels show the name and
-the stored size in square kilometres when available. Visit targets display
-trimmed free text when present and fall back to linked area names when it is
-blank. The visit editor explains this rule below **Kohde**. Visit cards show one
-badge per fallback area. When a park or trip visit has linked areas or trails,
-its expanded details show both types in one **Alueet ja reitit** section, with
-areas first.
+visited marks and links to the assigned visits. Visited areas use the same blue
+fill as the active area and have a wider outline. Hovering over a linked area
+or trail or focusing its chooser button strengthens its outline and fades the
+other areas and trails. When the preview ends, the map restores the selection.
+The mobile **Karttavalinta** dialog keeps page scrolling locked while its
+list scrolls independently. Area hover labels show the name and
+the stored size in square kilometres when available. Park and trip visit
+headers follow the date with the first linked area, a count of any additional
+areas, and the trimmed **Kohde** text when set. Both badges use a map pin.
+Timeline and home visit cards
+prefer the linked-area badge and fall back to **Kohde**. When a park or trip
+visit has linked areas or trails, its expanded details show both types in one
+**Alueet ja reitit** section, with areas first.
 Assignments still contribute to the visited marks and date links when a visit has
 free text. Review shares read area references from their saved snapshots. Refresh
 or republish a share to pick up later edits.

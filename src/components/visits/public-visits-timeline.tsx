@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, CalendarRange, Footprints, Images, MapPin, Route, TentTree } from "lucide-react";
+import { ArrowUp, CalendarRange, Footprints, Images, Route, TentTree } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -309,11 +309,7 @@ const PublicVisitsTimelineContent = ({
 
     return (
       <div className="mt-2 flex flex-wrap gap-1.5">
-        <VisitTargetBadges
-          visit={visit}
-          className={PUBLIC_ROUTE_BADGE_CLASS_NAME}
-          icon={<MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-        />
+        <VisitTargetBadges visit={visit} className={PUBLIC_ROUTE_BADGE_CLASS_NAME} />
         {showImageCount === true && (
           <span
             aria-label={t("item.imageCount", { count: visit.imageCount })}
