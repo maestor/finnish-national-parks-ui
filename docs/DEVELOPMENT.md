@@ -461,15 +461,17 @@ Visit editors load linked area choices with the existing private visit-trail
 request. Both assignment controls reset when changing parks. The park boundary
 response includes linked polygons, addresses, sizes and official URLs for the
 **Sijainti** chooser. Linked areas share the trail details layout, including
-visited marks and links to the assigned visits. The map uses a dashed outline for
-visited areas. Hovering over a linked area or trail or focusing its chooser
-button fades the other areas and trails. When the preview ends, the map restores
-the selection. Area hover labels show the name and the size in square metres
-when available. Visit targets display trimmed free text when present and fall back to
-linked area names when it is blank. The visit editor explains this rule below
-**Kohde**. Visit cards show one badge per fallback area. When a park or trip
-visit has free text and linked areas, its expanded details show **Alueet** before
-**Reitit**.
+visited marks and links to the assigned visits. The map uses thick blue outlines
+for areas, dashed outlines for unvisited areas, and a white halo for visited
+areas. Hovering over a linked area or trail or focusing its chooser button gives
+it a stronger highlighted line and fades the other areas and trails. When the
+preview ends, the map restores the selection. Area hover labels show the name and
+the stored size in square kilometres when available. Visit targets display
+trimmed free text when present and fall back to linked area names when it is
+blank. The visit editor explains this rule below **Kohde**. Visit cards show one
+badge per fallback area. When a park or trip visit has linked areas or trails,
+its expanded details show both types in one **Alueet ja reitit** section, with
+areas first.
 Assignments still contribute to the visited marks and date links when a visit has
 free text. Review shares read area references from their saved snapshots. Refresh
 or republish a share to pick up later edits.

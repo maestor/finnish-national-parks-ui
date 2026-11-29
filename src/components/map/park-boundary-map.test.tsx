@@ -380,6 +380,13 @@ describe("ParkBoundaryMap", () => {
       }),
       undefined,
     );
+    expect(mockMap.addLayer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "park-subareas-visited-line",
+        paint: expect.objectContaining({ "line-color": "#155f9c", "line-width": 3.5 }),
+      }),
+      undefined,
+    );
     mockMap.queryRenderedFeatures.mockReturnValue([
       { properties: { slug: "langinkoski" }, geometry: { type: "Polygon", coordinates: [] } },
     ]);
@@ -395,27 +402,31 @@ describe("ParkBoundaryMap", () => {
       layers: ["park-subareas-fill"],
     });
     expect(onPreview).toHaveBeenCalledWith("langinkoski");
-    expect(screen.getByText("Langinkoski · 12 500 m²")).toBeVisible();
+    expect(screen.getByText("Langinkoski · 0,0125 km²")).toBeVisible();
     expect(mockMap.getCanvas().style.cursor).toBe("pointer");
     expect(screen.queryByText("Käyty")).not.toBeInTheDocument();
+    expect(mockMap.setFilter).toHaveBeenCalledWith("park-subareas-visited-halo", [
+      "all",
+      ["in", ["get", "slug"], ["literal", ["langinkoski"]]],
+      ["!=", ["get", "slug"], ""],
+    ]);
     expect(mockMap.setPaintProperty).toHaveBeenCalledWith(
-      "park-subareas-outline",
-      "line-dasharray",
-      [
-        "case",
-        ["in", ["get", "slug"], ["literal", ["langinkoski"]]],
-        ["literal", [2, 1]],
-        ["literal", [1, 0]],
-      ],
+      "park-subareas-visited-halo",
+      "line-opacity",
+      0.95,
     );
     mockMap.setPaintProperty.mockClear();
     rerender(<ParkBoundaryMap {...mapProps} previewSlug="langinkoski" selectedSlug="aulanko" />);
-    expect(mockMap.setPaintProperty).toHaveBeenCalledWith("park-subareas-outline", "line-opacity", [
-      "case",
-      ["==", ["get", "slug"], "langinkoski"],
-      1,
-      0.3,
+    expect(mockMap.setFilter).toHaveBeenCalledWith("park-subareas-preview-line", [
+      "==",
+      ["get", "slug"],
+      "langinkoski",
     ]);
+    expect(mockMap.setPaintProperty).toHaveBeenCalledWith(
+      "park-subareas-outline",
+      "line-opacity",
+      0.5,
+    );
     act(() => click(point));
     expect(onPick).toHaveBeenCalledWith("langinkoski");
     mockMap.queryRenderedFeatures.mockReturnValue([
@@ -436,12 +447,16 @@ describe("ParkBoundaryMap", () => {
         cameraRequest={{ slug: "langinkoski", sequence: 1 }}
       />,
     );
-    expect(mockMap.setPaintProperty).toHaveBeenCalledWith("park-subareas-outline", "line-opacity", [
-      "case",
-      ["==", ["get", "slug"], "langinkoski"],
-      1,
-      0.3,
+    expect(mockMap.setFilter).toHaveBeenCalledWith("park-subareas-active-line", [
+      "==",
+      ["get", "slug"],
+      "langinkoski",
     ]);
+    expect(mockMap.setPaintProperty).toHaveBeenCalledWith(
+      "park-subareas-outline",
+      "line-opacity",
+      0.5,
+    );
     expect(mockMap.fitBounds).toHaveBeenCalledWith(
       [
         [26, 60],
@@ -451,12 +466,11 @@ describe("ParkBoundaryMap", () => {
     );
     mockMap.setPaintProperty.mockClear();
     rerender(<ParkBoundaryMap {...mapProps} cameraRequest={{ slug: null, sequence: 2 }} />);
-    expect(mockMap.setPaintProperty).toHaveBeenCalledWith("park-subareas-outline", "line-opacity", [
-      "case",
-      ["==", ["get", "slug"], ""],
+    expect(mockMap.setPaintProperty).toHaveBeenCalledWith(
+      "park-subareas-outline",
+      "line-opacity",
       1,
-      1,
-    ]);
+    );
   });
 
   it("does not move for an undrawable trail and keeps preview separate from selection", () => {

@@ -827,10 +827,10 @@ describe("PublicTripPage", () => {
     const card = screen.getByRole("link", { name: "Nuuksio" }).closest("li");
     if (!(card instanceof HTMLElement)) throw new Error("Expected visit card");
     expect(
-      within(card).queryByRole("heading", { name: "park.trailsTitle" }),
+      within(card).queryByRole("heading", { name: "park.areasAndTrailsTitle" }),
     ).not.toBeInTheDocument();
     await user.click(within(card).getByRole("button", { name: "tripPage.showVisit" }));
-    expect(within(card).getByRole("heading", { name: "park.trailsTitle" })).toBeVisible();
+    expect(within(card).getByRole("heading", { name: "park.areasAndTrailsTitle" })).toBeVisible();
     const badge = within(card).getByText("Haukankierros");
     expect(badge).toBeVisible();
     expect(badge.closest("a, button")).toBeNull();
@@ -842,7 +842,7 @@ describe("PublicTripPage", () => {
     if (!(otherCard instanceof HTMLElement)) throw new Error("Expected other visit card");
     await user.click(within(otherCard).getByRole("button", { name: "tripPage.showVisit" }));
     expect(
-      within(otherCard).queryByRole("heading", { name: "park.trailsTitle" }),
+      within(otherCard).queryByRole("heading", { name: "park.areasAndTrailsTitle" }),
     ).not.toBeInTheDocument();
   });
 
@@ -878,9 +878,11 @@ describe("PublicTripPage", () => {
     expect(card.getAllByText("Aulanko").length).toBeGreaterThan(0);
     expect(card.getByText("+1")).toBeVisible();
     expect(card.queryByRole("link", { name: /Aulanko/ })).not.toBeInTheDocument();
-    expect(card.queryByRole("heading", { name: "park.areasTitle" })).not.toBeInTheDocument();
+    expect(
+      card.queryByRole("heading", { name: "park.areasAndTrailsTitle" }),
+    ).not.toBeInTheDocument();
     await user.click(card.getByRole("button", { name: "tripPage.showVisit" }));
-    expect(card.getByRole("heading", { name: "park.areasTitle", level: 4 })).toBeVisible();
+    expect(card.getByRole("heading", { name: "park.areasAndTrailsTitle", level: 4 })).toBeVisible();
     expect(card.getAllByText("Aulanko").length).toBeGreaterThan(0);
     expect(card.getAllByText("Linnanpuisto").length).toBeGreaterThan(0);
     expect(card.getByRole("link", { name: /Aulanko/ })).toHaveAttribute("href", "/paikka/aulanko");
