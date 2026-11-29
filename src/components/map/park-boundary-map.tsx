@@ -69,7 +69,12 @@ const TRAIL_PREVIEW_COLOR = "#a75b34";
 const TRAIL_HALO_WIDTH = 5.5;
 const TRAIL_HALO_OPACITY = 0.95;
 const TRAIL_LINE_LAYOUT = { "line-cap": "round", "line-join": "round" } as const;
-const MAP_PADDING = 40;
+const MAP_PADDING: maplibregl.PaddingOptions = {
+  top: 4,
+  right: 40,
+  bottom: 40,
+  left: 40,
+};
 const MAP_MIN_ZOOM = 3;
 const MAP_MAX_ZOOM = 16;
 const ZOOM_OUT_LEVELS_FROM_FIT = 3;
@@ -571,13 +576,14 @@ export const ParkBoundaryMap = ({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isMapLoaded || !cameraRequest) return;
+    const duration = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 600;
     if (cameraRequest.slug === null) {
       const bounds: maplibregl.LngLatBoundsLike = [
         [boundingBox.minLon, boundingBox.minLat],
         [boundingBox.maxLon, boundingBox.maxLat],
       ];
       map.setMinZoom(MAP_MIN_ZOOM);
-      map.fitBounds(bounds, { padding: MAP_PADDING, duration: 0 });
+      map.fitBounds(bounds, { padding: MAP_PADDING, duration });
       const camera = map.cameraForBounds(bounds, { padding: MAP_PADDING });
       if (typeof camera?.zoom === "number")
         map.setMinZoom(Math.max(MAP_MIN_ZOOM, camera.zoom - ZOOM_OUT_LEVELS_FROM_FIT));
@@ -601,7 +607,7 @@ export const ParkBoundaryMap = ({
       map.fitBounds(bounds.toArray(), {
         padding: MAP_PADDING,
         maxZoom: MAP_MAX_ZOOM,
-        duration: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 600,
+        duration,
       });
     }
   }, [isMapLoaded, linkedTrails, linkedAreas, cameraRequest, boundingBox]);
@@ -658,8 +664,8 @@ export const ParkBoundaryMap = ({
       <div
         className={
           linkedTrails.length || linkedAreas.length
-            ? "relative h-87.5 w-full overflow-hidden rounded-lg border md:h-107.5"
-            : "relative h-80 w-full overflow-hidden rounded-lg border"
+            ? "relative h-park-map-mobile w-full overflow-hidden rounded-lg border md:h-park-map-desktop"
+            : "relative h-80 w-full overflow-hidden rounded-lg border md:h-park-map-desktop"
         }
       >
         <div
