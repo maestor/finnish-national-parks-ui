@@ -127,14 +127,14 @@ describe("VisitAccordion", () => {
     expect(screen.queryByRole("heading", { name: "park.trailsTitle" })).not.toBeInTheDocument();
   });
 
-  it("opens details for a visit whose only content is assigned trails", () => {
+  it("opens details for a visit whose only location is an assigned trail", () => {
     render(
       <VisitAccordion
         parkSlug="pallas"
         visits={[{ ...visits[0], trails: [{ id: 10, name: "Polku", slug: "polku" }] }]}
       />,
     );
-    expect(screen.getByRole("heading", { name: "park.trailsTitle" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "park.areasAndTrailsTitle" })).toBeInTheDocument();
     expect(screen.getByText("Polku")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "park.hideDetails" })).toHaveAttribute(
       "aria-expanded",
@@ -142,7 +142,7 @@ describe("VisitAccordion", () => {
     );
   });
 
-  it("keeps free text in the header and shows linked areas before trails in details", () => {
+  it("keeps free text in the header and shows areas before trails in one details section", () => {
     const visit = {
       ...visits[0],
       areas: [
@@ -155,7 +155,7 @@ describe("VisitAccordion", () => {
     if (!details) throw new Error("Expected expandable visit details");
     const panel = within(details);
     expect(screen.getAllByText("Talvireitti").length).toBeGreaterThan(0);
-    expect(panel.getByRole("heading", { name: "park.areasTitle" })).toBeVisible();
+    expect(panel.getByRole("heading", { name: "park.areasAndTrailsTitle" })).toBeVisible();
     expect(panel.getByText("Aulanko")).toBeVisible();
     expect(panel.getByText("Linnanpuisto")).toBeVisible();
     expect(panel.queryByText("Talvireitti")).not.toBeInTheDocument();
@@ -167,9 +167,14 @@ describe("VisitAccordion", () => {
       />,
     );
     expect(screen.getAllByText("Aulanko").length).toBeGreaterThan(0);
-    expect(panel.getByRole("heading", { name: "park.areasTitle" })).toBeVisible();
+    expect(panel.getByRole("heading", { name: "park.areasAndTrailsTitle" })).toBeVisible();
     expect(panel.getByText("Linnanpuisto")).toBeVisible();
-    expect(panel.getByRole("heading", { name: "park.trailsTitle" })).toBeVisible();
+    expect(panel.getByText("Polku")).toBeVisible();
+    expect(
+      within(panel.getByRole("list"))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Aulanko", "Linnanpuisto", "Polku"]);
 
     rerender(
       <VisitAccordion
@@ -178,8 +183,7 @@ describe("VisitAccordion", () => {
       />,
     );
     expect(panel.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
-      "park.areasTitle",
-      "park.trailsTitle",
+      "park.areasAndTrailsTitle",
     ]);
   });
 

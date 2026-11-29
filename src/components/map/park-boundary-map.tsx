@@ -46,7 +46,14 @@ const FILL_LAYER_ID = "park-boundary-fill";
 const OUTLINE_LAYER_ID = "park-boundary-outline";
 const AREA_SOURCE_ID = "park-subareas";
 const AREA_FILL_ID = "park-subareas-fill";
+const AREA_HALO_ID = "park-subareas-halo";
 const AREA_OUTLINE_ID = "park-subareas-outline";
+const AREA_VISITED_HALO_ID = "park-subareas-visited-halo";
+const AREA_VISITED_LINE_ID = "park-subareas-visited-line";
+const AREA_PREVIEW_HALO_ID = "park-subareas-preview-halo";
+const AREA_PREVIEW_LINE_ID = "park-subareas-preview-line";
+const AREA_ACTIVE_HALO_ID = "park-subareas-active-halo";
+const AREA_ACTIVE_LINE_ID = "park-subareas-active-line";
 const TRAIL_SOURCE_ID = "park-trails";
 const TRAIL_HALO_ID = "park-trails-halo";
 const TRAIL_LINE_ID = "park-trails-line";
@@ -240,16 +247,53 @@ export const ParkBoundaryMap = ({
     );
     map.addLayer(
       {
-        id: AREA_OUTLINE_ID,
+        id: AREA_HALO_ID,
         type: "line",
         source: AREA_SOURCE_ID,
-        paint: { "line-color": "#155f9c", "line-width": 1.5 },
+        layout: TRAIL_LINE_LAYOUT,
+        paint: { "line-color": TRAIL_HALO_COLOR, "line-width": 4.5, "line-opacity": 0.65 },
       },
       beforeTrail,
     );
+    map.addLayer(
+      {
+        id: AREA_OUTLINE_ID,
+        type: "line",
+        source: AREA_SOURCE_ID,
+        layout: TRAIL_LINE_LAYOUT,
+        paint: { "line-color": "#155f9c", "line-width": 3 },
+      },
+      beforeTrail,
+    );
+    const addAreaStateLayer = (id: string, color: string, width: number, opacity: number) => {
+      map.addLayer(
+        {
+          id,
+          type: "line",
+          source: AREA_SOURCE_ID,
+          layout: TRAIL_LINE_LAYOUT,
+          filter: ["==", ["get", "slug"], ""],
+          paint: { "line-color": color, "line-width": width, "line-opacity": opacity },
+        },
+        beforeTrail,
+      );
+    };
+    addAreaStateLayer(AREA_VISITED_HALO_ID, TRAIL_HALO_COLOR, TRAIL_HALO_WIDTH, TRAIL_HALO_OPACITY);
+    addAreaStateLayer(AREA_VISITED_LINE_ID, "#155f9c", 3.5, 1);
+    addAreaStateLayer(AREA_PREVIEW_HALO_ID, TRAIL_HALO_COLOR, 7.5, 1);
+    addAreaStateLayer(AREA_PREVIEW_LINE_ID, "#2174ba", 4.5, 1);
+    addAreaStateLayer(AREA_ACTIVE_HALO_ID, TRAIL_HALO_COLOR, TRAIL_HALO_WIDTH, TRAIL_HALO_OPACITY);
+    addAreaStateLayer(AREA_ACTIVE_LINE_ID, "#0b4578", 3.5, 1);
     return () => {
       if (destroyedRef.current) return;
+      map.removeLayer(AREA_ACTIVE_LINE_ID);
+      map.removeLayer(AREA_ACTIVE_HALO_ID);
+      map.removeLayer(AREA_PREVIEW_LINE_ID);
+      map.removeLayer(AREA_PREVIEW_HALO_ID);
+      map.removeLayer(AREA_VISITED_LINE_ID);
+      map.removeLayer(AREA_VISITED_HALO_ID);
       map.removeLayer(AREA_OUTLINE_ID);
+      map.removeLayer(AREA_HALO_ID);
       map.removeLayer(AREA_FILL_ID);
       map.removeSource(AREA_SOURCE_ID);
     };
@@ -264,31 +308,44 @@ export const ParkBoundaryMap = ({
       ["get", "slug"],
       highlightedSlug ?? "",
     ];
-    const visited: maplibregl.ExpressionSpecification = [
-      "in",
-      ["get", "slug"],
-      ["literal", visitedSlugs],
+    const inactiveFilter: maplibregl.FilterSpecification | null = fadeOtherAreas
+      ? ["!=", ["get", "slug"], highlightedSlug ?? ""]
+      : null;
+    const visitedFilter: maplibregl.FilterSpecification = [
+      "all",
+      ["in", ["get", "slug"], ["literal", visitedSlugs]],
+      ["!=", ["get", "slug"], highlightedSlug ?? ""],
     ];
+    const previewFilter: maplibregl.FilterSpecification = [
+      "==",
+      ["get", "slug"],
+      highlightedSlug !== selectedSlug ? (highlightedSlug ?? "") : "",
+    ];
+    const activeFilter: maplibregl.FilterSpecification = [
+      "==",
+      ["get", "slug"],
+      highlightedSlug === selectedSlug ? (selectedSlug ?? "") : "",
+    ];
+    map.setFilter(AREA_HALO_ID, inactiveFilter);
+    map.setFilter(AREA_OUTLINE_ID, inactiveFilter);
+    map.setPaintProperty(AREA_HALO_ID, "line-opacity", fadeOtherAreas ? 0.25 : 0.65);
+    map.setPaintProperty(AREA_OUTLINE_ID, "line-width", fadeOtherAreas ? 2.5 : 3);
+    map.setPaintProperty(AREA_OUTLINE_ID, "line-opacity", fadeOtherAreas ? 0.5 : 1);
+    map.setFilter(AREA_VISITED_HALO_ID, visitedFilter);
+    map.setFilter(AREA_VISITED_LINE_ID, visitedFilter);
+    map.setPaintProperty(AREA_VISITED_HALO_ID, "line-opacity", hasPreview ? 0 : TRAIL_HALO_OPACITY);
+    map.setPaintProperty(AREA_VISITED_LINE_ID, "line-opacity", hasPreview ? 0 : 1);
+    map.setFilter(AREA_PREVIEW_HALO_ID, previewFilter);
+    map.setFilter(AREA_PREVIEW_LINE_ID, previewFilter);
+    map.setFilter(AREA_ACTIVE_HALO_ID, activeFilter);
+    map.setFilter(AREA_ACTIVE_LINE_ID, activeFilter);
     map.setPaintProperty(AREA_FILL_ID, "fill-opacity", [
       "case",
       focused,
       0.32,
       fadeOtherAreas ? 0.05 : 0.14,
     ]);
-    map.setPaintProperty(AREA_OUTLINE_ID, "line-opacity", [
-      "case",
-      focused,
-      1,
-      fadeOtherAreas ? 0.3 : 1,
-    ]);
-    map.setPaintProperty(AREA_OUTLINE_ID, "line-width", ["case", focused, 3.5, visited, 2.5, 1.5]);
-    map.setPaintProperty(AREA_OUTLINE_ID, "line-dasharray", [
-      "case",
-      visited,
-      ["literal", [2, 1]],
-      ["literal", [1, 0]],
-    ]);
-  }, [isMapLoaded, linkedAreas, highlightedSlug, hasPreview, visitedSlugs]);
+  }, [selectedSlug, highlightedSlug, hasPreview, isMapLoaded, linkedAreas, visitedSlugs]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -594,7 +651,7 @@ export const ParkBoundaryMap = ({
   const hoveredArea = linkedAreas.find((area) => area.slug === hoverLabel);
   const hoveredName = hoveredTrail?.name ?? hoveredArea?.name;
   const hoveredLength = hoveredTrail?.lengthKm;
-  const hoveredAreaSize = Math.round((hoveredArea?.areaKm2 ?? 0) * 1_000_000);
+  const hoveredAreaSize = hoveredArea?.areaKm2;
 
   return (
     <div>
@@ -621,7 +678,11 @@ export const ParkBoundaryMap = ({
               {hoveredLength != null && hoveredLength !== 0
                 ? ` · ${hoveredLength.toLocaleString("fi-FI")} km`
                 : ""}
-              {hoveredAreaSize > 0 ? ` · ${t("hoverAreaSize", { size: hoveredAreaSize })}` : ""}
+              {hoveredAreaSize != null && hoveredAreaSize > 0
+                ? ` · ${t("hoverAreaSize", {
+                    size: hoveredAreaSize.toLocaleString("fi-FI", { maximumFractionDigits: 20 }),
+                  })}`
+                : ""}
             </strong>
           </span>
         )}
