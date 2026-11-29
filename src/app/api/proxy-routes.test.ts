@@ -35,6 +35,7 @@ import {
   DELETE as deleteAreaTrail,
   PUT as putAreaTrail,
 } from "./admin/parks/[slug]/trails/[trailId]/route";
+import { GET as getSingleParkVisibility } from "./admin/parks/[slug]/visibility/route";
 import { GET as getAdminParkVisibility } from "./admin/parks/visibility/route";
 import {
   DELETE as deleteDateRangeReviewPublish,
@@ -217,6 +218,15 @@ describe("api proxy routes", () => {
     expect(proxyBackendRequestMock).toHaveBeenCalledWith(request, "/api/admin/parks/visibility", {
       requireAdmin: true,
     });
+  });
+
+  it("proxies a single park visibility read with admin access", async () => {
+    const path = "/api/admin/parks/park%20slug/visibility";
+    const request = new Request(`https://frontend.example${path}`);
+
+    await getSingleParkVisibility(request, { params: Promise.resolve({ slug: "park slug" }) });
+
+    expect(proxyBackendRequestMock).toHaveBeenCalledWith(request, path, { requireAdmin: true });
   });
 
   it("proxies admin invitations", async () => {
