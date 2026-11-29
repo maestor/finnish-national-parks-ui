@@ -34,18 +34,6 @@ vi.mock("@/lib/public-cache", () => ({
 const renderControls = (children: ReactNode) =>
   render(<ParkAdminControlsProvider parkSlug="pallas">{children}</ParkAdminControlsProvider>);
 
-const createVisibilityPark = () => ({
-  slug: "pallas",
-  name: "Pallas",
-  address: "Pallasjärventie 14, 99300 Muonio",
-  locationLabel: "Pallasjärventie 14",
-  boundingBox: { minLat: 67, minLon: 23, maxLat: 68, maxLon: 24 },
-  markerPoint: { lat: 67.5, lon: 23.5 },
-  postalCode: "99300",
-  postalOffice: "Muonio",
-  type: { code: 1, id: 1, name: "Kansallispuisto", slug: "national-park" },
-});
-
 describe("Park admin controls", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -88,10 +76,7 @@ describe("Park admin controls", () => {
       isAuthenticated: true,
       isLoading: false,
     });
-    vi.mocked(apiFetch).mockResolvedValueOnce({
-      visibleParks: [createVisibilityPark()],
-      removedParks: [],
-    });
+    vi.mocked(apiFetch).mockResolvedValueOnce({ visibility: "visible" });
 
     renderControls(
       <>
@@ -118,7 +103,7 @@ describe("Park admin controls", () => {
     const user = userEvent.setup();
     mockUseAuth.mockReturnValue({ isAuthenticated: true, isLoading: false });
     vi.mocked(apiFetch)
-      .mockResolvedValueOnce({ visibleParks: [createVisibilityPark()], removedParks: [] })
+      .mockResolvedValueOnce({ visibility: "visible" })
       .mockResolvedValueOnce({
         trails: [
           { slug: "recently-imported", effective: true },
@@ -156,7 +141,7 @@ describe("Park admin controls", () => {
     );
     mockUseAuth.mockReturnValue({ isAuthenticated: true, isLoading: false });
     vi.mocked(apiFetch)
-      .mockResolvedValueOnce({ visibleParks: [], removedParks: [createVisibilityPark()] })
+      .mockResolvedValueOnce({ visibility: "hidden" })
       .mockResolvedValue({ trails: [] });
     renderControls(<ParkAdminSection />);
 
@@ -182,7 +167,7 @@ describe("Park admin controls", () => {
     const user = userEvent.setup();
     mockUseAuth.mockReturnValue({ isAuthenticated: true, isLoading: false });
     vi.mocked(apiFetch)
-      .mockResolvedValueOnce({ visibleParks: [createVisibilityPark()], removedParks: [] })
+      .mockResolvedValueOnce({ visibility: "visible" })
       .mockRejectedValueOnce(new Error("offline"));
     renderControls(<ParkAdminSection />);
 
@@ -199,10 +184,7 @@ describe("Park admin controls", () => {
       isLoading: false,
     });
     vi.mocked(apiFetch)
-      .mockResolvedValueOnce({
-        visibleParks: [createVisibilityPark()],
-        removedParks: [],
-      })
+      .mockResolvedValueOnce({ visibility: "visible" })
       .mockResolvedValueOnce(undefined);
 
     renderControls(<ParkAdminSection />);
@@ -228,10 +210,7 @@ describe("Park admin controls", () => {
       isLoading: false,
     });
     vi.mocked(apiFetch)
-      .mockResolvedValueOnce({
-        visibleParks: [],
-        removedParks: [createVisibilityPark()],
-      })
+      .mockResolvedValueOnce({ visibility: "hidden" })
       .mockResolvedValueOnce(undefined);
 
     renderControls(<ParkAdminSection />);
@@ -250,20 +229,17 @@ describe("Park admin controls", () => {
     expect(await screen.findByText("park.admin.visibleBadge")).toBeInTheDocument();
   });
 
-  it("stays hidden when the admin visibility lookup does not include the current park", async () => {
+  it("hides standalone controls when the park has no standalone visibility", async () => {
     mockUseAuth.mockReturnValue({
       isAuthenticated: true,
       isLoading: false,
     });
-    vi.mocked(apiFetch).mockResolvedValueOnce({
-      visibleParks: [{ ...createVisibilityPark(), slug: "other-park" }],
-      removedParks: [],
-    });
+    vi.mocked(apiFetch).mockResolvedValueOnce({ visibility: null });
 
     renderControls(<ParkAdminSection />);
 
     await waitFor(() => {
-      expect(apiFetch).toHaveBeenCalledWith("/api/admin/parks/visibility");
+      expect(apiFetch).toHaveBeenCalledWith("/api/admin/parks/pallas/visibility");
     });
     expect(screen.queryByRole("heading", { name: "park.admin.title" })).not.toBeInTheDocument();
   });
@@ -276,10 +252,7 @@ describe("Park admin controls", () => {
       isLoading: false,
     });
     vi.mocked(apiFetch)
-      .mockResolvedValueOnce({
-        visibleParks: [createVisibilityPark()],
-        removedParks: [],
-      })
+      .mockResolvedValueOnce({ visibility: "visible" })
       .mockRejectedValueOnce(new Error("toggle failed"));
 
     renderControls(<ParkAdminSection />);

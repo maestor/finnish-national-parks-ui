@@ -455,6 +455,8 @@ Use `apiPublicFetch<T>(path, options?)` for cacheable public server-side reads:
 
 Use `apiAuthFetch<T>(path, { cache: "no-store" })` for server-rendered admin reads. The trip and visit admin lists and edit pages use `/api/admin/*` projections that include drafts and stored publication status; public `/api/trips`, `/api/visits`, and park visit responses remain filtered to effectively public content. An authenticated admin's park page separately loads `/api/admin/parks/:slug/visits` through a no-store proxy, so draft visit rows and their **Luonnos** labels never enter the shared public response. The trip editor only offers published visits for new assignments; the API enforces the same rule. Browser preview route and gallery requests go through same-origin `proxyBackendRequest(..., { requireAdmin: true })` routes.
 
+Park detail controls use the private `GET /api/admin/parks/[slug]/visibility` response for the current park. Deploy the API endpoint before deploying this UI.
+
 The parks admin list uses the tagged `/api/admin/parks/visibility` response. **Linkitykset** shows **Reitit** with their linked areas and **Alueet** with their main parks. Linked areas appear only in **Alueet** while linked. On unlink, the saved standalone preference returns the area to **Näkyvissä** or **Piilotetut**. Membership changes expire both park details and the admin visibility tag through the authenticated revalidation route. Renaming a linked area also expires the public trip details tag because trips can show the new area name. Deploy the API before the UI and expire the `admin-park-visibility` tag on rollout.
 
 Visit editors load linked area choices with the existing private visit-trail

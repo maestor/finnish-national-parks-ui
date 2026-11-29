@@ -19,14 +19,15 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { apiFetch } from "@/lib/api";
 import type { paths } from "@/lib/api-types";
-import type { AdminParkVisibilityResponse } from "@/lib/parks";
 import { revalidatePublicCache } from "@/lib/public-cache";
 import { appRoutes, createPathWithSearchParams } from "@/lib/routes";
 
 const ADMIN_ACTION_LINK_CLASS_NAME =
   "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 
-type ParkVisibilityState = "visible" | "hidden" | null;
+type ParkVisibilityResponse =
+  paths["/api/admin/parks/{slug}/visibility"]["get"]["responses"][200]["content"]["application/json"];
+type ParkVisibilityState = ParkVisibilityResponse["visibility"];
 
 type ParkTrailResponse =
   paths["/api/admin/parks/{slug}/visit-trails"]["get"]["responses"][200]["content"]["application/json"];
@@ -45,21 +46,6 @@ const ParkAdminControlsContext = createContext<ParkAdminControlsContextValue | n
 interface ParkAdminControlsProviderProps extends PropsWithChildren {
   parkSlug: string;
 }
-
-const getVisibilityForSlug = (
-  parkSlug: string,
-  visibilityResponse: AdminParkVisibilityResponse,
-): ParkVisibilityState => {
-  if (visibilityResponse.visibleParks.some((park) => park.slug === parkSlug)) {
-    return "visible";
-  }
-
-  if (visibilityResponse.removedParks.some((park) => park.slug === parkSlug)) {
-    return "hidden";
-  }
-
-  return null;
-};
 
 const useParkAdminControls = () => {
   const context = useContext(ParkAdminControlsContext);
@@ -97,10 +83,10 @@ export const ParkAdminControlsProvider = ({
     let cancelled = false;
     setIsVisibilityLoading(true);
 
-    apiFetch<AdminParkVisibilityResponse>("/api/admin/parks/visibility")
-      .then((response) => {
+    apiFetch<ParkVisibilityResponse>(`/api/admin/parks/${encodeURIComponent(parkSlug)}/visibility`)
+      .then(({ visibility }) => {
         if (!cancelled) {
-          setVisibility(getVisibilityForSlug(parkSlug, response));
+          setVisibility(visibility);
         }
       })
       .catch((error) => {
