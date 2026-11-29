@@ -242,11 +242,13 @@ export const ParkLocation = ({
         onClose={() => setChooserOpen(false)}
         title={chooserLabel}
         closeLabel={t("closeMapChooser")}
-        className="mt-auto w-full rounded-b-none md:w-[min(92vw,32rem)]"
+        className="park-map-chooser mt-auto w-full rounded-b-none md:w-[min(92vw,32rem)]"
       >
         <div className="flex min-h-0 flex-col p-5">
           <ParkTrailChoices {...choices} trails={[]} onSelect={selectAndClose} />
-          <div className="min-h-0 overflow-y-auto">{groupedChoices(selectAndClose)}</div>
+          <div className="min-h-0 overflow-y-auto overscroll-contain">
+            {groupedChoices(selectAndClose)}
+          </div>
         </div>
       </Dialog>
       <span className="sr-only" role="status">

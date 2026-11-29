@@ -846,7 +846,7 @@ describe("PublicTripPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("expands a trip visit to show linked areas when its header uses the free-text target", async () => {
+  it("puts linked areas and free text after a trip visit date and expands to show all areas", async () => {
     const user = userEvent.setup();
     const base = createTripWithoutExpandableThirdVisit();
     render(
@@ -874,8 +874,11 @@ describe("PublicTripPage", () => {
     const visitCard = screen.getByRole("link", { name: "Pallas-Yllästunturi" }).closest("li");
     if (!visitCard) throw new Error("Expected visit card");
     const card = within(visitCard);
-    expect(card.getByText("Iltakierros")).toBeVisible();
-    expect(card.getAllByText("Aulanko").length).toBeGreaterThan(0);
+    const date = card.getByText("18.6.2024");
+    const headerArea = card.getAllByText("Aulanko")[0];
+    const target = card.getByText("Iltakierros");
+    expect(date.compareDocumentPosition(headerArea)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(headerArea.compareDocumentPosition(target)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(card.getByText("+1")).toBeVisible();
     expect(card.queryByRole("link", { name: /Aulanko/ })).not.toBeInTheDocument();
     expect(

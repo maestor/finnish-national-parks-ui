@@ -54,6 +54,8 @@ const AREA_PREVIEW_HALO_ID = "park-subareas-preview-halo";
 const AREA_PREVIEW_LINE_ID = "park-subareas-preview-line";
 const AREA_ACTIVE_HALO_ID = "park-subareas-active-halo";
 const AREA_ACTIVE_LINE_ID = "park-subareas-active-line";
+const AREA_FILL_OPACITY = 0.14;
+const AREA_HIGHLIGHT_FILL_OPACITY = 0.32;
 const TRAIL_SOURCE_ID = "park-trails";
 const TRAIL_HALO_ID = "park-trails-halo";
 const TRAIL_LINE_ID = "park-trails-line";
@@ -246,7 +248,7 @@ export const ParkBoundaryMap = ({
         id: AREA_FILL_ID,
         type: "fill",
         source: AREA_SOURCE_ID,
-        paint: { "fill-color": "#2174ba", "fill-opacity": 0.14 },
+        paint: { "fill-color": "#2174ba", "fill-opacity": AREA_FILL_OPACITY },
       },
       beforeTrail,
     );
@@ -316,9 +318,14 @@ export const ParkBoundaryMap = ({
     const inactiveFilter: maplibregl.FilterSpecification | null = fadeOtherAreas
       ? ["!=", ["get", "slug"], highlightedSlug ?? ""]
       : null;
+    const visited: maplibregl.ExpressionSpecification = [
+      "in",
+      ["get", "slug"],
+      ["literal", visitedSlugs],
+    ];
     const visitedFilter: maplibregl.FilterSpecification = [
       "all",
-      ["in", ["get", "slug"], ["literal", visitedSlugs]],
+      visited,
       ["!=", ["get", "slug"], highlightedSlug ?? ""],
     ];
     const previewFilter: maplibregl.FilterSpecification = [
@@ -347,8 +354,10 @@ export const ParkBoundaryMap = ({
     map.setPaintProperty(AREA_FILL_ID, "fill-opacity", [
       "case",
       focused,
-      0.32,
-      fadeOtherAreas ? 0.05 : 0.14,
+      AREA_HIGHLIGHT_FILL_OPACITY,
+      visited,
+      fadeOtherAreas ? 0.12 : AREA_HIGHLIGHT_FILL_OPACITY,
+      fadeOtherAreas ? 0.05 : AREA_FILL_OPACITY,
     ]);
   }, [selectedSlug, highlightedSlug, hasPreview, isMapLoaded, linkedAreas, visitedSlugs]);
 

@@ -142,7 +142,7 @@ describe("VisitAccordion", () => {
     );
   });
 
-  it("keeps free text in the header and shows areas before trails in one details section", () => {
+  it("shows linked areas and free text after the date and keeps the full details available", () => {
     const visit = {
       ...visits[0],
       areas: [
@@ -154,7 +154,12 @@ describe("VisitAccordion", () => {
     const details = document.getElementById("visit-details-1");
     if (!details) throw new Error("Expected expandable visit details");
     const panel = within(details);
-    expect(screen.getAllByText("Talvireitti").length).toBeGreaterThan(0);
+    const date = screen.getByText("15.1.2024");
+    const headerArea = screen.getAllByText("Aulanko")[0];
+    const target = screen.getByText("Talvireitti");
+    expect(date.compareDocumentPosition(headerArea)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(headerArea.compareDocumentPosition(target)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByText("+1")).toBeVisible();
     expect(panel.getByRole("heading", { name: "park.areasAndTrailsTitle" })).toBeVisible();
     expect(panel.getByText("Aulanko")).toBeVisible();
     expect(panel.getByText("Linnanpuisto")).toBeVisible();

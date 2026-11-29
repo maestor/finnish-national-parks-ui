@@ -66,6 +66,54 @@ for (const viewport of [
   });
 }
 
+test("mobile map chooser scrolls its list without scrolling the page", async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 500 },
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto("/paikka/sipoonkorven-kansallispuisto");
+    const location = page.locator("#park-location");
+    const opener = location.getByRole("button", { name: /^Karttavalinta: / });
+    await opener.click();
+    const chooser = page.getByRole("dialog", { name: "Karttavalinta" });
+    const list = chooser.locator(".overflow-y-auto");
+    await expect(chooser).toBeVisible();
+    const pageScroll = () => page.evaluate(() => window.scrollY);
+    const scrollWhileOpen = await pageScroll();
+
+    await list.hover();
+    await page.mouse.wheel(0, 450);
+    await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await list.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await page.mouse.wheel(0, 450);
+    await chooser.getByRole("heading", { name: "Karttavalinta", exact: true }).hover();
+    await page.mouse.wheel(0, 450);
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
+    expect(await pageScroll()).toBe(scrollWhileOpen);
+    await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden", { timeout: 1000 });
+
+    await page.keyboard.press("Escape");
+    await expect(chooser).toBeHidden();
+    await expect(opener).toBeFocused();
+    const scrollAfterClose = await pageScroll();
+    await page.mouse.move(5, 100);
+    await page.mouse.wheel(0, 450);
+    await expect.poll(pageScroll).toBeGreaterThan(scrollAfterClose);
+  } finally {
+    await context.close();
+  }
+});
+
 test("map touch and overlapping lines select directly", async ({ browser }) => {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },

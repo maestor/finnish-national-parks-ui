@@ -762,6 +762,28 @@ describe("PublicVisitsTimeline", () => {
     expect(tripTrail.parentElement?.previousElementSibling).toBe(tripPhotoCount);
   });
 
+  it("summarizes linked areas in place of the free-text target on a visit card", () => {
+    renderTimeline(
+      [
+        {
+          ...visits[0],
+          areas: [
+            { id: 20, name: "Aulanko", slug: "aulanko" },
+            { id: 21, name: "Linnanpuisto", slug: "linnanpuisto" },
+          ],
+        },
+      ],
+      { selectedYear: null, selectedMonth: null },
+    );
+    const card = screen.getByRole("link", { name: /Nuuksio/ }).closest("li");
+    assert(card);
+    expect(within(card).getByText("Aulanko")).toBeVisible();
+    expect(within(card).getByText("+1")).toBeVisible();
+    expect(within(card).getByText("park.additionalAreas")).toBeInTheDocument();
+    expect(card).not.toHaveTextContent("Punarinnankierros");
+    expect(card).not.toHaveTextContent("Linnanpuisto");
+  });
+
   it("uses centered mobile month headers and aligns the mobile spine with visit markers", () => {
     renderTimeline(visits, { selectedYear: null, selectedMonth: null });
 

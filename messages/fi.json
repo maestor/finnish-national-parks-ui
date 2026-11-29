@@ -1141,7 +1141,7 @@
         "trailsLoadFailed": "Paikan reittien lataaminen epäonnistui.",
         "retryTrails": "Yritä reittien lataamista uudelleen",
         "routePlaceholder": "Esim. Pallastunturi",
-        "routeHelp": "Jos täytät Kohde-kentän, teksti näkyy käyntikortissa ja valitut alueet sen lisätiedoissa. Kun jätät kentän tyhjäksi, alueet näkyvät suoraan kortissa.",
+        "routeHelp": "Käynnin otsikossa Kohde näkyy linkitettyjen alueiden jälkeen. Käyntikortissa Kohde näkyy vain, jos käynnillä ei ole linkitettyjä alueita.",
         "locationSearchLabel": "Karttapisteen haku",
         "locationSearchPlaceholder": "Hae osoitetta, paikkaa tai kuntaa",
         "locationDescription": "Valitse hakuehdotus tai muokkaa koordinaatteja käsin. Tyhjentäminen poistaa käynnin oman karttapisteen.",

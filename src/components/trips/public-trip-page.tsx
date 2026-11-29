@@ -6,7 +6,6 @@ import {
   ChevronDown,
   FileText,
   Images,
-  MapPin,
   Route,
   Signpost,
   TentTree,
@@ -85,8 +84,8 @@ interface ImageDetailsState extends PublicTripVisitImagesResponse {
   status: "loading" | "ready" | "error";
 }
 
-const ROUTE_BADGE_CLASS_NAME =
-  "inline-flex items-center gap-1.5 rounded-full border border-border theme-memory px-2.5 py-1 text-sm leading-none font-semibold text-emerald-900 shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.55)]  dark:text-emerald-200 dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.08)]";
+const VISIT_TARGET_BADGE_CLASS_NAME =
+  "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border theme-memory px-2.5 py-1 text-sm leading-tight font-semibold text-emerald-900 shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.55)] dark:text-emerald-200 dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.08)]";
 const IMAGE_BADGE_CLASS_NAME =
   "inline-flex items-center gap-1.5 rounded-full border border-border theme-memory px-2.5 py-1 text-sm leading-none font-semibold text-link shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.55)] dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.08)]";
 const ITINERARY_NUMBER_BADGE_CLASS_NAME =
@@ -745,9 +744,19 @@ export const PublicTripPage = ({ trip, isPreview = false }: PublicTripPageProps)
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                               <div className="min-w-0">
-                                <p className="text-sm font-medium text-link">
-                                  {formatFinnishDate(item.visit.visitedOn)}
-                                </p>
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                                  <time
+                                    dateTime={item.visit.visitedOn}
+                                    className="text-sm font-medium text-link"
+                                  >
+                                    {formatFinnishDate(item.visit.visitedOn)}
+                                  </time>
+                                  <VisitTargetBadges
+                                    visit={item.visit}
+                                    variant="header"
+                                    className={VISIT_TARGET_BADGE_CLASS_NAME}
+                                  />
+                                </div>
                                 <div className="mt-2">
                                   <span className={VISIT_KIND_BADGE_CLASS_NAME}>
                                     {t("visitLabel")}
@@ -798,20 +807,15 @@ export const PublicTripPage = ({ trip, isPreview = false }: PublicTripPageProps)
                                 </button>
                               )}
                             </div>
-                            <div className="mt-3 flex flex-wrap gap-2">
-                              <VisitTargetBadges
-                                visit={item.visit}
-                                className={ROUTE_BADGE_CLASS_NAME}
-                                icon={<MapPin className="h-3.5 w-3.5" aria-hidden="true" />}
-                              />
-                              {item.visit.imageCount > 0 && (
+                            {item.visit.imageCount > 0 && (
+                              <div className="mt-3">
                                 <span className={IMAGE_BADGE_CLASS_NAME}>
                                   <Camera className="h-3.5 w-3.5" aria-hidden="true" />
                                   {item.visit.imageCount}{" "}
                                   {t("imageCount", { count: item.visit.imageCount })}
                                 </span>
-                              )}
-                            </div>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
