@@ -38,7 +38,7 @@ interface VisitAuthorDetails {
 }
 
 const VISIT_CARD_CLASS_NAME =
-  "rounded-lg rounded-[1.75rem] border border-border theme-memory shadow-[0_20px_44px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_24px_52px_rgba(var(--shadow-rgb),0.32)]";
+  "rounded-card border border-border theme-memory shadow-[0_20px_44px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_24px_52px_rgba(var(--shadow-rgb),0.32)]";
 const VISIT_BADGE_CLASS_NAME =
   "inline-flex items-center justify-center rounded-full theme-memory px-1.5 py-1 text-xs leading-none font-bold text-link @sm:px-2.5 @sm:text-sm shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.55)] dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.08)]";
 const DETAIL_SECTION_HEADING_CLASS_NAME =

@@ -196,7 +196,7 @@ export const ParkList = ({
     linkedAreas.length === 0
   ) {
     return (
-      <div className="mt-6 rounded-3xl border border-dashed border-border bg-control p-8 text-center backdrop-blur-sm">
+      <div className="mt-6 rounded-panel border border-dashed border-border bg-control p-8 text-center backdrop-blur-sm">
         <p className="text-muted-foreground">{t("emptyAll")}</p>
       </div>
     );
@@ -264,11 +264,11 @@ export const ParkList = ({
         />
 
         {displayedParks.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-border bg-control p-8 text-center backdrop-blur-sm">
+          <div className="rounded-panel border border-dashed border-border bg-control p-8 text-center backdrop-blur-sm">
             <p className="text-muted-foreground">{t(tabCopy[activeTab].empty)}</p>
           </div>
         ) : filteredParks.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-border bg-control p-8 text-center backdrop-blur-sm">
+          <div className="rounded-panel border border-dashed border-border bg-control p-8 text-center backdrop-blur-sm">
             <p className="text-muted-foreground">{t("emptyFiltered")}</p>
           </div>
         ) : (
@@ -278,7 +278,7 @@ export const ParkList = ({
               {group.parks.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("emptyLinkedSection")}</p>
               ) : (
-                <div className="overflow-x-auto rounded-[1.6rem] border border-border theme-panel shadow-[0_18px_36px_rgba(var(--shadow-rgb),0.14)] backdrop-blur-xl dark:shadow-[0_22px_40px_rgba(var(--shadow-rgb),0.28)]">
+                <div className="overflow-x-auto rounded-panel border border-border theme-panel shadow-[0_18px_36px_rgba(var(--shadow-rgb),0.14)] backdrop-blur-xl dark:shadow-[0_22px_40px_rgba(var(--shadow-rgb),0.28)]">
                   <table className="min-w-168 w-full text-sm">
                     <thead className="bg-control">
                       <tr>

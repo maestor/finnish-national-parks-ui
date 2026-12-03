@@ -41,7 +41,7 @@ export const AdminTableFilters = ({
     query.trim().length > 0 || selects.some((select) => select.value.trim().length > 0);
 
   return (
-    <section className="mt-6 space-y-4 rounded-[1.6rem] border border-border theme-panel p-4 shadow-[0_18px_36px_rgba(var(--shadow-rgb),0.14)] backdrop-blur-xl dark:shadow-[0_22px_40px_rgba(var(--shadow-rgb),0.28)]">
+    <section className="mt-6 space-y-4 rounded-panel border border-border theme-panel p-4 shadow-[0_18px_36px_rgba(var(--shadow-rgb),0.14)] backdrop-blur-xl dark:shadow-[0_22px_40px_rgba(var(--shadow-rgb),0.28)]">
       <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_repeat(auto-fit,minmax(180px,1fr))]">
         <div className="space-y-2">
           <label htmlFor="admin-table-query" className="text-sm font-medium">

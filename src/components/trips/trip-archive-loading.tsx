@@ -29,7 +29,7 @@ export const TripArchiveLoading = async () => {
           {["one", "two", "three", "four"].map((skeletonKey) => (
             <li
               key={skeletonKey}
-              className="h-72 animate-pulse rounded-3xl bg-muted/60 motion-reduce:animate-none"
+              className="h-72 animate-pulse rounded-card bg-muted/60 motion-reduce:animate-none"
             />
           ))}
         </ul>

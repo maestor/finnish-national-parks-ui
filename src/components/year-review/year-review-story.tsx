@@ -176,7 +176,7 @@ const getCardKey = (card: RenderableYearReviewCard) => {
 };
 
 const CARD_CONTAINER_CLASS_NAME =
-  "group relative isolate overflow-hidden rounded-3xl border border-border px-6 py-6 text-foreground shadow-[0_28px_72px_rgba(var(--shadow-rgb),0.18)] backdrop-blur-xl transition-all duration-500 dark:shadow-[0_32px_80px_rgba(var(--shadow-rgb),0.34)] sm:px-8 sm:py-8";
+  "group relative isolate overflow-hidden rounded-panel border border-border px-6 py-6 text-foreground shadow-[0_28px_72px_rgba(var(--shadow-rgb),0.18)] backdrop-blur-xl transition-all duration-500 dark:shadow-[0_32px_80px_rgba(var(--shadow-rgb),0.34)] sm:px-8 sm:py-8";
 
 const CARD_INNER_GRID_CLASS_NAME =
   "relative z-10 flex min-h-112 flex-col justify-between gap-8 sm:min-h-128";
@@ -1007,7 +1007,7 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                         <ReviewStoryPlaceCard
                           key={parkMoment.park.slug}
                           className={cn(
-                            "row-span-4 grid grid-rows-subgrid gap-0 overflow-hidden rounded-3xl border border-border bg-control shadow-[0_24px_56px_rgba(var(--shadow-rgb),0.2)]",
+                            "row-span-4 grid grid-rows-subgrid gap-0 overflow-hidden rounded-card border border-border bg-control shadow-[0_24px_56px_rgba(var(--shadow-rgb),0.2)]",
                             getMediaRevealClassName(shouldAnimateCardEntry),
                           )}
                           contentClassName="row-span-3 grid grid-rows-subgrid items-start gap-3 space-y-0"

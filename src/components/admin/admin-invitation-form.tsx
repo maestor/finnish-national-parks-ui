@@ -48,7 +48,7 @@ export const AdminInvitationForm = () => {
   return (
     <div className="mt-6 max-w-2xl space-y-6">
       <form
-        className="space-y-4 rounded-3xl border border-border bg-control p-5 shadow-[0_18px_40px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_24px_52px_rgba(var(--shadow-rgb),0.28)]"
+        className="space-y-4 rounded-panel border border-border bg-control p-5 shadow-[0_18px_40px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_24px_52px_rgba(var(--shadow-rgb),0.28)]"
         onSubmit={(event) => {
           void handleSubmit(event);
         }}
@@ -81,7 +81,7 @@ export const AdminInvitationForm = () => {
       {hasInvitation && (
         <section
           aria-labelledby="admin-invitation-created"
-          className="space-y-4 rounded-3xl border border-emerald-600/20 bg-emerald-50/70 p-5 shadow-[0_18px_40px_rgba(16,185,129,0.12)] dark:border-emerald-400/20 dark:bg-emerald-950/20"
+          className="space-y-4 rounded-panel border border-emerald-600/20 bg-emerald-50/70 p-5 shadow-[0_18px_40px_rgba(16,185,129,0.12)] dark:border-emerald-400/20 dark:bg-emerald-950/20"
         >
           <h2 id="admin-invitation-created" className="text-lg font-semibold">
             {t("createdTitle")}

@@ -72,7 +72,7 @@ const ControlPanelYearReviewPage = async ({ searchParams }: ControlPanelYearRevi
   return (
     <div className="max-w-5xl space-y-6">
       <AppBreadcrumbs path={appRoutes.controlPanel.yearReview} className="mb-4" />
-      <section className="rounded-3xl border border-border theme-panel p-6 shadow-[0_20px_48px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_28px_60px_rgba(var(--shadow-rgb),0.3)]">
+      <section className="rounded-panel border border-border theme-panel p-6 shadow-[0_20px_48px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_28px_60px_rgba(var(--shadow-rgb),0.3)]">
         <h1 className="text-2xl font-bold tracking-tight">{controlPanelT("yearReview.title")}</h1>
         <p className="mt-2 max-w-3xl text-muted-foreground">
           {controlPanelT("yearReview.description")}

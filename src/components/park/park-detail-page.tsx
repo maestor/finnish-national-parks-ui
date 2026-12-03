@@ -295,7 +295,7 @@ export const ParkDetailPage = async ({ params, authenticated = false }: ParkDeta
               id={sections.location.id}
               tabIndex={-1}
               aria-labelledby="park-location-title"
-              className="mt-6 scroll-mt-28 rounded-[2rem] border border-border theme-panel p-5 shadow-[0_24px_48px_rgba(var(--shadow-rgb),0.14)] backdrop-blur-xl dark:shadow-[0_28px_56px_rgba(var(--shadow-rgb),0.3)]"
+              className="mt-6 scroll-mt-28 rounded-panel border border-border theme-panel p-5 shadow-[0_24px_48px_rgba(var(--shadow-rgb),0.14)] backdrop-blur-xl dark:shadow-[0_28px_56px_rgba(var(--shadow-rgb),0.3)]"
             >
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">

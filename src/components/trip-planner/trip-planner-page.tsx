@@ -93,7 +93,7 @@ const SUGGESTION_LIST_CLASS_NAME =
 const SUGGESTION_OPTION_CLASS_NAME =
   "cursor-pointer px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent";
 const RESULTS_LOADING_PLACEHOLDER_CLASS_NAME =
-  "overflow-hidden rounded-2xl border border-border bg-control p-4 shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.45)] dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.06)]";
+  "overflow-hidden rounded-panel border border-border bg-control p-4 shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.45)] dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.06)]";
 const RESULTS_LOADING_BAR_CLASS_NAME = "rounded-full bg-control motion-safe:animate-pulse";
 
 const DISTANCE_FORMATTER = new Intl.NumberFormat("fi-FI", {
@@ -1444,7 +1444,7 @@ const TripPlannerResultsSection = ({
       <ul className="grid gap-3">
         {parks.map((park) => (
           <li key={park.slug}>
-            <article className="rounded-[1.35rem] border border-border theme-panel p-4 shadow-[0_14px_30px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-sm dark:shadow-[0_20px_40px_rgba(var(--shadow-rgb),0.3)]">
+            <article className="rounded-card border border-border theme-panel p-4 shadow-[0_14px_30px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-sm dark:shadow-[0_20px_40px_rgba(var(--shadow-rgb),0.3)]">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">

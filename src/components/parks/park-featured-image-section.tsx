@@ -77,7 +77,7 @@ export const ParkFeaturedImageSection = ({ slug }: { slug: string }) => {
 
   return (
     <section
-      className="mt-8 rounded-2xl border border-border bg-card p-5"
+      className="mt-8 rounded-panel border border-border bg-card p-5"
       aria-labelledby="park-featured-image-title"
     >
       <h2 id="park-featured-image-title" className="flex items-center gap-2 text-lg font-semibold">

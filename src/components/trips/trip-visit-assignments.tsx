@@ -1992,8 +1992,8 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
       />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <section className="min-w-0 space-y-4 rounded-[1.6rem] border border-border theme-panel p-4 shadow-[0_18px_36px_rgba(var(--shadow-rgb),0.14)] backdrop-blur-xl dark:shadow-[0_22px_40px_rgba(var(--shadow-rgb),0.28)]">
-          <div className="rounded-[1.3rem] border border-dashed border-border bg-control p-4">
+        <section className="min-w-0 space-y-4 rounded-panel border border-border theme-panel p-4 shadow-[0_18px_36px_rgba(var(--shadow-rgb),0.14)] backdrop-blur-xl dark:shadow-[0_22px_40px_rgba(var(--shadow-rgb),0.28)]">
+          <div className="rounded-panel border border-dashed border-border bg-control p-4">
             <div className="flex items-start gap-3">
               <MapPinned className="mt-0.5 h-5 w-5 text-link" aria-hidden="true" />
               <div className="space-y-1">
@@ -2050,11 +2050,11 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
           </div>
 
           {itinerary.length === 0 ? (
-            <div className="rounded-[1.3rem] border border-dashed border-border bg-control p-6 text-center text-sm text-muted-foreground">
+            <div className="rounded-panel border border-dashed border-border bg-control p-6 text-center text-sm text-muted-foreground">
               {t("assignedEmpty")}
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-[1.3rem] border border-border">
+            <div className="overflow-x-auto rounded-panel border border-border">
               <table className="min-w-192 w-full text-sm">
                 <thead className="bg-control">
                   <tr>
@@ -2258,7 +2258,7 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
         </section>
 
         <div className="min-w-0">
-          <section className="space-y-3 rounded-[1.6rem] border border-border theme-panel p-4 shadow-[0_18px_36px_rgba(var(--shadow-rgb),0.14)] backdrop-blur-xl dark:shadow-[0_22px_40px_rgba(var(--shadow-rgb),0.28)]">
+          <section className="space-y-3 rounded-panel border border-border theme-panel p-4 shadow-[0_18px_36px_rgba(var(--shadow-rgb),0.14)] backdrop-blur-xl dark:shadow-[0_22px_40px_rgba(var(--shadow-rgb),0.28)]">
             <div className="flex items-start gap-3">
               <Plus className="mt-0.5 h-5 w-5 text-link" aria-hidden="true" />
               <div>
@@ -2270,13 +2270,13 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
             </div>
 
             {availableVisits.length === 0 ? (
-              <div className="rounded-[1.3rem] border border-dashed border-border bg-control p-6 text-center text-sm text-muted-foreground">
+              <div className="rounded-panel border border-dashed border-border bg-control p-6 text-center text-sm text-muted-foreground">
                 {t("availableEmpty")}
               </div>
             ) : (
               <div
                 data-testid="available-visits-scroll-area"
-                className="max-h-144 overflow-x-auto overflow-y-auto rounded-[1.3rem] border border-border"
+                className="max-h-144 overflow-x-auto overflow-y-auto rounded-panel border border-border"
               >
                 <table className="min-w-144 w-full table-fixed text-sm">
                   <thead className="sticky top-0 z-10 bg-control">

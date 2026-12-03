@@ -571,7 +571,7 @@ export const PublicTripMap = ({
       ref={mapContainerRef}
       role="application"
       aria-label={t("mapAriaLabel", { trip: tripName })}
-      className="h-[75dvh] min-h-104 max-h-200 w-full overflow-hidden rounded-[1.75rem] border border-border bg-control shadow-[0_18px_40px_rgba(var(--shadow-rgb),0.16)] dark:shadow-[0_22px_48px_rgba(var(--shadow-rgb),0.3)]"
+      className="h-[75dvh] min-h-104 max-h-200 w-full overflow-hidden rounded-panel border border-border bg-control shadow-[0_18px_40px_rgba(var(--shadow-rgb),0.16)] dark:shadow-[0_22px_48px_rgba(var(--shadow-rgb),0.3)]"
     />
   );
 };

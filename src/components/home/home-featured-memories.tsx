@@ -9,7 +9,7 @@ import { HomeVisitMemoryCard } from "./home-visit-memory-card";
 type HomeFeaturedMemoriesProps = Pick<HomeSummary, "latestTrip" | "latestStandaloneVisit">;
 
 const EMPTY_CLASS_NAME =
-  "flex flex-1 items-center justify-center rounded-[2rem] border border-border bg-control p-6 text-sm text-muted-foreground";
+  "flex flex-1 items-center justify-center rounded-card border border-border bg-control p-6 text-sm text-muted-foreground";
 
 export const HomeFeaturedMemories = ({
   latestTrip,

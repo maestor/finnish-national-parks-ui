@@ -59,7 +59,7 @@ const DeferredMap = ({
       {isLoadRequested ? (
         children
       ) : (
-        <div className="flex h-full min-h-80 w-full items-center justify-center rounded-[1.75rem] border border-dashed border-border bg-control p-6 text-center shadow-[0_16px_34px_rgba(var(--shadow-rgb),0.12)] dark:shadow-[0_20px_40px_rgba(var(--shadow-rgb),0.24)]">
+        <div className="flex h-full min-h-80 w-full items-center justify-center rounded-panel border border-dashed border-border bg-control p-6 text-center shadow-[0_16px_34px_rgba(var(--shadow-rgb),0.12)] dark:shadow-[0_20px_40px_rgba(var(--shadow-rgb),0.24)]">
           <div className="flex max-w-sm flex-col items-center gap-3">
             <p className="text-sm font-medium text-foreground">{t("deferredMapTitle")}</p>
             <p className="text-sm text-muted-foreground">{t("deferredMapDescription")}</p>

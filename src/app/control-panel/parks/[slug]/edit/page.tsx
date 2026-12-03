@@ -113,7 +113,7 @@ const EditParkPage = async ({ params, searchParams }: EditParkPageProps) => {
       )}
       {relatedAreas.length > 0 && (
         <section
-          className="mt-6 max-w-3xl rounded-2xl border border-border bg-control p-4"
+          className="mt-6 max-w-3xl rounded-panel border border-border bg-control p-4"
           aria-labelledby="linked-areas-title"
         >
           <h2 id="linked-areas-title" className="text-lg font-semibold">

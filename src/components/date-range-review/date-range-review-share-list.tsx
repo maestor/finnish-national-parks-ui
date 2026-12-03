@@ -66,7 +66,7 @@ export const DateRangeReviewShareList = ({ shares }: DateRangeReviewShareListPro
 
   if (localShares.length === 0) {
     return (
-      <section className="rounded-3xl border border-dashed border-border theme-panel p-8 text-center backdrop-blur-sm">
+      <section className="rounded-panel border border-dashed border-border theme-panel p-8 text-center backdrop-blur-sm">
         <div className="mx-auto max-w-2xl space-y-3">
           <h2 className="text-xl font-semibold tracking-tight">{t("emptySharesTitle")}</h2>
           <p className="text-sm leading-6 text-muted-foreground">{t("emptySharesDescription")}</p>

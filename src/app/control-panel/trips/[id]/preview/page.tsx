@@ -34,7 +34,7 @@ const TripPreviewPage = async ({ params }: TripPreviewPageProps) => {
   return (
     <main className="space-y-6">
       <AppBreadcrumbs path={appRoutes.controlPanel.previewTrip(trip.id)} className="mb-4" />
-      <div className="rounded-3xl border border-amber-300/60 bg-amber-50/90 p-5 text-amber-950 dark:border-amber-300/20 dark:bg-amber-300/10 dark:text-amber-100">
+      <div className="rounded-panel border border-amber-300/60 bg-amber-50/90 p-5 text-amber-950 dark:border-amber-300/20 dark:bg-amber-300/10 dark:text-amber-100">
         <p className="font-semibold">{t("banner")}</p>
         <p className="mt-1 text-sm">{t("description")}</p>
         <Link

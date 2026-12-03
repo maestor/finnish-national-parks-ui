@@ -38,7 +38,7 @@ type ParkTypeMapFilter =
   | FilterableParkTypeSlug;
 
 const FILTER_PANEL_CLASS_NAME =
-  "pointer-events-auto flex max-h-[calc(100dvh-12rem)] flex-col gap-1.5 overflow-y-auto overscroll-contain rounded-[2rem] border border-border theme-panel p-2.5 shadow-[0_22px_48px_rgba(var(--shadow-rgb),0.2)] backdrop-blur-xl sm:max-h-none sm:gap-2 sm:p-3 dark:shadow-[0_26px_56px_rgba(var(--shadow-rgb),0.38)]";
+  "pointer-events-auto flex max-h-[calc(100dvh-12rem)] flex-col gap-1.5 overflow-y-auto overscroll-contain rounded-panel border border-border theme-panel p-2.5 shadow-[0_22px_48px_rgba(var(--shadow-rgb),0.2)] backdrop-blur-xl sm:max-h-none sm:gap-2 sm:p-3 dark:shadow-[0_26px_56px_rgba(var(--shadow-rgb),0.38)]";
 const FILTER_BUTTON_CLASS_NAME =
   "h-8 w-full justify-center rounded-2xl border px-3 text-center leading-tight shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.18)] transition-all hover:-translate-y-px sm:h-9";
 const ACTIVE_FILTER_BUTTON_CLASS_NAME =

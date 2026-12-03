@@ -97,7 +97,7 @@ export const AdminUserList = () => {
   return (
     <section
       aria-labelledby="admin-user-list-title"
-      className="mt-8 max-w-4xl space-y-4 rounded-3xl border border-border bg-control p-5 shadow-[0_18px_40px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_24px_52px_rgba(var(--shadow-rgb),0.28)]"
+      className="mt-8 max-w-4xl space-y-4 rounded-panel border border-border bg-control p-5 shadow-[0_18px_40px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_24px_52px_rgba(var(--shadow-rgb),0.28)]"
     >
       <div>
         <h2 id="admin-user-list-title" className="text-lg font-semibold">

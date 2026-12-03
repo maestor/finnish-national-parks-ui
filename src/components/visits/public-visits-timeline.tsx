@@ -401,7 +401,7 @@ const PublicVisitsTimelineContent = ({
         className="relative pl-12 md:grid md:grid-cols-[minmax(0,1fr)_2.5rem_minmax(0,1fr)] md:gap-4 md:pl-0 [@media(max-width:640px)]:pl-7"
       >
         <div className={cn("md:row-start-1", isLeftMonth ? "md:col-start-1" : "md:col-start-3")}>
-          <div className="rounded-[1.8rem] border border-border theme-memory shadow-[0_20px_44px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl transition-colors hover:brightness-105 dark:shadow-[0_24px_52px_rgba(var(--shadow-rgb),0.32)]">
+          <div className="rounded-card border border-border theme-memory shadow-[0_20px_44px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl transition-colors hover:brightness-105 dark:shadow-[0_24px_52px_rgba(var(--shadow-rgb),0.32)]">
             <Link
               href={createParkVisitHref({
                 parkSlug: visit.visit.park.slug,
@@ -409,7 +409,7 @@ const PublicVisitsTimelineContent = ({
               })}
               prefetch={false}
               title={t("item.viewVisit")}
-              className="group block overflow-hidden rounded-[1.8rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group block overflow-hidden rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               ref={(element) => {
                 visitRefs.current[currentVisitFocusIndex] = element;
               }}
@@ -446,7 +446,7 @@ const PublicVisitsTimelineContent = ({
       className="relative pl-12 md:grid md:grid-cols-[minmax(0,1fr)_2.5rem_minmax(0,1fr)] md:gap-4 md:pl-0 [@media(max-width:640px)]:pl-7"
     >
       <div className={cn("md:row-start-1", isLeftMonth ? "md:col-start-1" : "md:col-start-3")}>
-        <article className="overflow-hidden rounded-[2rem] border border-border theme-memory shadow-[0_22px_52px_rgba(var(--shadow-rgb),0.14)] backdrop-blur-xl dark:shadow-[0_28px_60px_rgba(var(--shadow-rgb),0.34)]">
+        <article className="overflow-hidden rounded-card border border-border theme-memory shadow-[0_22px_52px_rgba(var(--shadow-rgb),0.14)] backdrop-blur-xl dark:shadow-[0_28px_60px_rgba(var(--shadow-rgb),0.34)]">
           <div className="border-b border-border px-5 py-5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border theme-action px-3 py-1 text-xs font-semibold text-action-foreground shadow-[0_10px_24px_rgba(var(--shadow-rgb),0.22)]">
@@ -487,7 +487,7 @@ const PublicVisitsTimelineContent = ({
                     })}
                     prefetch={false}
                     title={t("item.viewVisit")}
-                    className="block overflow-hidden rounded-3xl border border-border bg-control shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.52)] transition-colors hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.06)]"
+                    className="block overflow-hidden rounded-card border border-border bg-control shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.52)] transition-colors hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.06)]"
                     ref={(element) => {
                       visitRefs.current[currentVisitFocusIndex] = element;
                     }}
@@ -582,7 +582,7 @@ const PublicVisitsTimelineContent = ({
 
       {!!error && (
         <section
-          className="rounded-[2rem] border border-destructive/20 bg-destructive/8 p-5 text-destructive shadow-[0_16px_36px_rgba(190,24,93,0.08)] dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-200"
+          className="rounded-panel border border-destructive/20 bg-destructive/8 p-5 text-destructive shadow-[0_16px_36px_rgba(190,24,93,0.08)] dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-200"
           role="alert"
         >
           <h2 className="text-lg font-semibold tracking-tight">{t("errorTitle")}</h2>

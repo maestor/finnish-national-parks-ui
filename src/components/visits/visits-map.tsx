@@ -362,7 +362,7 @@ export const VisitsMap = ({ markers, selectedYear = null }: VisitsMapProps) => {
 
   return (
     <>
-      <section className="overflow-hidden rounded-[2rem] border border-border shadow-[0_22px_48px_rgba(var(--shadow-rgb),0.2)] dark:shadow-[0_26px_56px_rgba(var(--shadow-rgb),0.38)]">
+      <section className="overflow-hidden rounded-panel border border-border shadow-[0_22px_48px_rgba(var(--shadow-rgb),0.2)] dark:shadow-[0_26px_56px_rgba(var(--shadow-rgb),0.38)]">
         <div
           ref={mapContainerRef}
           className="h-96 w-full md:h-128"

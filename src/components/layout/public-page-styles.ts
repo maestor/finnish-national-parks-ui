@@ -6,7 +6,7 @@ export const PUBLIC_PAGE_SHELL_CLASS_NAME =
 
 export const PUBLIC_BREADCRUMB_PAGE_SHELL_CLASS_NAME = cn(PUBLIC_PAGE_SHELL_CLASS_NAME, "gap-4");
 
-const PUBLIC_PANEL_SURFACE_CLASS_NAME = `rounded-[2rem] ${PANEL_SURFACE_CLASS_NAME}`;
+const PUBLIC_PANEL_SURFACE_CLASS_NAME = `rounded-panel ${PANEL_SURFACE_CLASS_NAME}`;
 
 export const PUBLIC_PANEL_CLASS_NAME = `${PUBLIC_PANEL_SURFACE_CLASS_NAME} p-5 sm:p-6`;
 
@@ -39,7 +39,7 @@ export const PUBLIC_HERO_DESCRIPTION_CLASS_NAME =
   "text-sm leading-6 text-muted-foreground sm:text-base";
 
 export const PUBLIC_EMPTY_STATE_PANEL_CLASS_NAME =
-  "rounded-[2rem] border border-dashed border-border theme-panel p-8 text-center backdrop-blur-sm";
+  "rounded-panel border border-dashed border-border theme-panel p-8 text-center backdrop-blur-sm";
 
 export const PUBLIC_HERO_BREADCRUMB_CLASS_NAME =
   "mb-2 group-data-[featured-image=true]/public-hero:text-hero-foreground group-data-[featured-image=true]/public-hero:[&_a]:text-hero-foreground group-data-[featured-image=true]/public-hero:[&_a]:focus-visible:ring-hero-foreground group-data-[featured-image=true]/public-hero:[&_[aria-current=page]]:text-hero-foreground";
