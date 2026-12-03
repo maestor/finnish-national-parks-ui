@@ -21,6 +21,10 @@ import {
 } from "@/components/layout/public-page-styles";
 import { ParkTypeBadge } from "@/components/park/park-type-badge";
 import { Label } from "@/components/ui/label";
+import {
+  MEMORY_CARD_HOVER_CLASS_NAME,
+  MEMORY_CARD_IMAGE_HOVER_CLASS_NAME,
+} from "@/components/ui/public-memory-card-styles";
 import { Select } from "@/components/ui/select";
 import { IMAGE_OVERLAY_LABEL_CLASS_NAME } from "@/components/ui/theme-styles";
 import { hasVisitTarget, VisitTargetBadges } from "@/components/visits/visit-target";
@@ -66,6 +70,8 @@ const DISABLED_FILTER_PILL_CLASS_NAME =
   "cursor-not-allowed border-dashed border-border/70 bg-transparent text-muted-foreground shadow-none dark:bg-transparent";
 const TIMELINE_BACK_TO_TOP_BUTTON_CLASS_NAME =
   "inline-flex items-center gap-2 rounded-full border border-border bg-control px-4 py-2 text-sm font-medium text-link shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.52)] transition-colors hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.06)]";
+const VISIT_CARD_LINK_CLASS_NAME =
+  "group block rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const PublicVisitsTimelineContent = ({
   availableYears,
@@ -370,14 +376,14 @@ const PublicVisitsTimelineContent = ({
       </div>
     );
     return image ? (
-      <div className="relative aspect-video bg-muted">
+      <div className="relative aspect-video overflow-hidden bg-muted">
         <Image
           src={image.url}
           alt=""
           fill
           unoptimized
           loading={imageLoading}
-          className="object-cover"
+          className={`object-cover ${MEMORY_CARD_IMAGE_HOVER_CLASS_NAME}`}
         />
         {header}
         <ParkTypeBadge
@@ -401,28 +407,29 @@ const PublicVisitsTimelineContent = ({
         className="relative pl-12 md:grid md:grid-cols-[minmax(0,1fr)_2.5rem_minmax(0,1fr)] md:gap-4 md:pl-0 [@media(max-width:640px)]:pl-7"
       >
         <div className={cn("md:row-start-1", isLeftMonth ? "md:col-start-1" : "md:col-start-3")}>
-          <div className="rounded-card border border-border theme-memory shadow-[0_20px_44px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl transition-colors hover:brightness-105 dark:shadow-[0_24px_52px_rgba(var(--shadow-rgb),0.32)]">
-            <Link
-              href={createParkVisitHref({
-                parkSlug: visit.visit.park.slug,
-                visitId: visit.visit.id,
-              })}
-              prefetch={false}
-              title={t("item.viewVisit")}
-              className="group block overflow-hidden rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              ref={(element) => {
-                visitRefs.current[currentVisitFocusIndex] = element;
-              }}
-              onKeyDown={(event) => handleVisitKeyDown(event, currentVisitFocusIndex)}
+          <Link
+            href={createParkVisitHref({
+              parkSlug: visit.visit.park.slug,
+              visitId: visit.visit.id,
+            })}
+            prefetch={false}
+            title={t("item.viewVisit")}
+            className={VISIT_CARD_LINK_CLASS_NAME}
+            ref={(element) => {
+              visitRefs.current[currentVisitFocusIndex] = element;
+            }}
+            onKeyDown={(event) => handleVisitKeyDown(event, currentVisitFocusIndex)}
+          >
+            <div
+              className={`overflow-hidden rounded-card border border-border theme-memory shadow-[0_20px_44px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_24px_52px_rgba(var(--shadow-rgb),0.32)] ${MEMORY_CARD_HOVER_CLASS_NAME}`}
             >
               {renderVisitPreview(visit.visit, "px-5 pt-5")}
-              <div className={cn("min-w-0 px-5", visit.visit.featuredImage ? "pt-4" : "pt-3")}>
+              <div className={cn("min-w-0 px-5 pb-5", visit.visit.featuredImage ? "pt-4" : "pt-3")}>
                 <h4 className="text-xl font-semibold tracking-tight">{visit.visit.park.name}</h4>
+                {renderVisitBadges(visit.visit)}
               </div>
-            </Link>
-
-            <div className="px-5 pb-5">{renderVisitBadges(visit.visit)}</div>
-          </div>
+            </div>
+          </Link>
         </div>
 
         <div className="pointer-events-none absolute bottom-0 left-4 top-0 flex w-4 -translate-x-1/2 justify-center md:static md:col-start-2 md:row-start-1 md:w-auto md:translate-x-0 [@media(max-width:640px)]:left-3">
@@ -487,16 +494,20 @@ const PublicVisitsTimelineContent = ({
                     })}
                     prefetch={false}
                     title={t("item.viewVisit")}
-                    className="block overflow-hidden rounded-card border border-border bg-control shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.52)] transition-colors hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.06)]"
+                    className={VISIT_CARD_LINK_CLASS_NAME}
                     ref={(element) => {
                       visitRefs.current[currentVisitFocusIndex] = element;
                     }}
                     onKeyDown={(event) => handleVisitKeyDown(event, currentVisitFocusIndex)}
                   >
-                    {renderVisitPreview(visit, "px-4 pt-4")}
-                    <div className={cn("px-4 pb-4", visit.featuredImage ? "pt-4" : "pt-2")}>
-                      <h5 className="text-lg font-semibold tracking-tight">{visit.park.name}</h5>
-                      {renderVisitBadges(visit)}
+                    <div
+                      className={`overflow-hidden rounded-card border border-border bg-control shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.52)] dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.06)] ${MEMORY_CARD_HOVER_CLASS_NAME}`}
+                    >
+                      {renderVisitPreview(visit, "px-4 pt-4")}
+                      <div className={cn("px-4 pb-4", visit.featuredImage ? "pt-4" : "pt-2")}>
+                        <h5 className="text-lg font-semibold tracking-tight">{visit.park.name}</h5>
+                        {renderVisitBadges(visit)}
+                      </div>
                     </div>
                   </Link>
                 </li>

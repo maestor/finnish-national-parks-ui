@@ -225,7 +225,7 @@ describe("PublicVisitsTimeline", () => {
     expect(within(looseLink).getByAltText("")).toHaveAttribute("loading", "eager");
     expect(within(tripLink).getByAltText("")).toHaveAttribute("loading", "eager");
     expect(looseLink).toHaveAttribute("href", "/paikka/nuuksio?visit=1#visit-history");
-    expect(looseLink.parentElement).toHaveTextContent("Punarinnankierros");
+    expect(within(looseLink).getByText("Punarinnankierros")).toBeVisible();
     expect(screen.getAllByAltText("")).toHaveLength(2);
     for (const [link, date] of [
       [looseLink, "15.6.2024"],
