@@ -814,14 +814,12 @@ const adminDateRangeReviewShares = {
   ],
 } as const;
 
-const renderPublicRoute = async (page: React.ReactNode) => {
-  return render(UserLayout({ children: page }));
-};
+const renderPublicRoute = (page: React.ReactNode) =>
+  act(async () => render(UserLayout({ children: page })));
 
 const renderControlPanelRoute = async (page: React.ReactNode) => {
-  const result = render(
-    <SnackbarProvider>{await ControlPanelLayout({ children: page })}</SnackbarProvider>,
-  );
+  const layout = await ControlPanelLayout({ children: page });
+  const result = await act(async () => render(<SnackbarProvider>{layout}</SnackbarProvider>));
   const trail = screen.getByRole("navigation", { name: "layout.breadcrumbs.label" });
   expect(trail.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
   return result;
@@ -2741,6 +2739,7 @@ describe("App pages", () => {
   });
 
   it("renders the edit trip page with the created notice", async () => {
+    vi.mocked(apiFetch).mockResolvedValueOnce({ featuredImage: null });
     vi.mocked(apiAuthFetch)
       .mockResolvedValueOnce(trip)
       .mockResolvedValueOnce({ visits: [visitWithPark] });

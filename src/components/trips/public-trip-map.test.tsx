@@ -586,7 +586,7 @@ describe("PublicTripMap", () => {
     expect(mockMap.addLayer).not.toHaveBeenCalled();
   });
 
-  it("waits for the map load event before drawing route data", async () => {
+  it("waits for the map load event before drawing route data", () => {
     mockMap = createMockMap({ autoLoad: false });
 
     render(
@@ -603,10 +603,8 @@ describe("PublicTripMap", () => {
     expect(mockMap.addLayer).not.toHaveBeenCalled();
     expect(markerInstances).toHaveLength(0);
 
-    mockMap.trigger("load");
+    act(() => mockMap.trigger("load"));
 
-    await waitFor(() => {
-      expect(mockMap.addSource).toHaveBeenCalledTimes(1);
-    });
+    expect(mockMap.addSource).toHaveBeenCalledTimes(1);
   });
 });

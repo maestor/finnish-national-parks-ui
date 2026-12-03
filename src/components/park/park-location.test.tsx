@@ -85,7 +85,7 @@ describe("ParkLocation", () => {
     expect(within(group).getByText("Alueet (1)")).toBeVisible();
     expect(within(group).getByText("Reitit (3)")).toBeVisible();
     const choice = within(group).getByRole("button", { name: "Langinkoski" });
-    choice.focus();
+    act(() => choice.focus());
     await user.keyboard("{Enter}");
     expect(choice).toHaveAttribute("aria-pressed", "true");
     expect(await screen.findByTestId("map-request")).toHaveTextContent("langinkoski:1");

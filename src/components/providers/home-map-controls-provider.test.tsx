@@ -147,7 +147,9 @@ describe("HomeMapControlsProvider", () => {
     fireEvent.click(screen.getByRole("button", { name: "focus-teijo" }));
     expect(screen.getByTestId("focus-request")).toHaveTextContent("teijo");
 
-    vi.runAllTimers();
+    act(() => {
+      vi.runAllTimers();
+    });
 
     expect(screen.getByTestId("focus-request")).toHaveTextContent("teijo");
   });

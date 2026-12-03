@@ -411,7 +411,7 @@ describe("TripPlannerMap", () => {
     });
   });
 
-  it("keeps the popup open for popup clicks but closes it when the user clicks the map background", async () => {
+  it("keeps the popup open for popup clicks but closes it when the user clicks the map background", () => {
     render(<TripPlannerMap {...routeModeProps} />);
 
     mockMap.triggerPoint("click", "nuuksio");
@@ -421,13 +421,11 @@ describe("TripPlannerMap", () => {
 
     expect(screen.getByRole("link", { name: "Nuuksion kansallispuisto" })).toBeInTheDocument();
 
-    mockMap.trigger("click");
+    act(() => mockMap.trigger("click"));
 
-    await waitFor(() => {
-      expect(
-        screen.queryByRole("link", { name: "Nuuksion kansallispuisto" }),
-      ).not.toBeInTheDocument();
-    });
+    expect(
+      screen.queryByRole("link", { name: "Nuuksion kansallispuisto" }),
+    ).not.toBeInTheDocument();
   });
 
   it("clears an active popup when the matching park disappears from the result set", async () => {
