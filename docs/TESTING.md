@@ -59,6 +59,14 @@ The shared admin image queue is covered through both `VisitImageSection` and `Tr
 - Mock external libraries at the module level (see `park-map.test.tsx` for `maplibre-gl` mock)
 - Mock `env.ts` values in `src/test/setup.ts` if needed
 
+**React `act(...)` warnings fail the Vitest run.** The shared setup enforces this during
+`npm test`, focused Vitest runs, and the coverage step in `npm run verify`. Re-run
+the reported test file with `npm test -- path/to/component.test.tsx` to investigate.
+
+- Await `userEvent` interactions and use `findBy*` or `waitFor` to assert the UI after asynchronous work.
+- Wrap updates a test triggers directly, such as advancing a fake timer, resolving a controlled promise, or firing a mock library callback, in `act`. Await asynchronous `act` calls before asserting.
+- Fix the update timing at the test boundary and keep React warnings enabled.
+
 ### 1.5. Route / App Router Integration Tests
 
 **Use for:** `page.tsx` and `layout.tsx` modules, route shells, metadata, and page-level fallbacks.
