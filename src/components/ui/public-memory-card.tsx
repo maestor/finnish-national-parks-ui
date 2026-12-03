@@ -6,6 +6,10 @@ import { type MouseEventHandler, type ReactNode, useState } from "react";
 import { PUBLIC_HERO_DESCRIPTION_CLASS_NAME } from "@/components/layout/public-page-styles";
 import { AppImage } from "@/components/ui/app-image";
 import {
+  MEMORY_CARD_HOVER_CLASS_NAME,
+  MEMORY_CARD_IMAGE_HOVER_CLASS_NAME,
+} from "@/components/ui/public-memory-card-styles";
+import {
   IMAGE_OVERLAY_LABEL_CLASS_NAME,
   MEMORY_SURFACE_CLASS_NAME,
 } from "@/components/ui/theme-styles";
@@ -65,7 +69,7 @@ export const PublicMemoryCard = ({
     >
       <article
         aria-labelledby={titleId}
-        className={`relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-card ${MEMORY_SURFACE_CLASS_NAME} backdrop-blur-xl transition-[background-color,border-color,box-shadow,transform] duration-200 group-hover:-translate-y-1 group-hover:border-input group-hover:shadow-[0_28px_64px_rgba(var(--shadow-rgb),0.24)] motion-reduce:transition-none motion-reduce:group-hover:translate-y-0`}
+        className={`relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-card ${MEMORY_SURFACE_CLASS_NAME} backdrop-blur-xl ${MEMORY_CARD_HOVER_CLASS_NAME}`}
       >
         {!!ribbonLabel && (
           <span
@@ -88,7 +92,7 @@ export const PublicMemoryCard = ({
               loading={imageLoading}
               fetchPriority={imageFetchPriority}
               sizes={imageSizes}
-              className="object-cover object-center transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+              className={`object-cover object-center ${MEMORY_CARD_IMAGE_HOVER_CLASS_NAME}`}
               onError={() => setFailedImageUrl(featuredImage.url)}
             />
           ) : (
