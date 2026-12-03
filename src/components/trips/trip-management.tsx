@@ -34,7 +34,7 @@ export const TripManagement = ({ trips }: TripManagementProps) => {
 
   if (sortedTrips.length === 0) {
     return (
-      <div className="mt-6 rounded-3xl border border-dashed border-border bg-control p-8 text-center backdrop-blur-sm">
+      <div className="mt-6 rounded-panel border border-dashed border-border bg-control p-8 text-center backdrop-blur-sm">
         <p className="text-muted-foreground">{t("noTrips")}</p>
         <Link
           href={appRoutes.controlPanel.newTrip}
@@ -75,11 +75,11 @@ export const TripManagement = ({ trips }: TripManagementProps) => {
       />
 
       {filteredTrips.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-border bg-control p-8 text-center backdrop-blur-sm">
+        <div className="rounded-panel border border-dashed border-border bg-control p-8 text-center backdrop-blur-sm">
           <p className="text-muted-foreground">{t("emptyFiltered")}</p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-[1.6rem] border border-border theme-panel shadow-[0_18px_36px_rgba(var(--shadow-rgb),0.14)] backdrop-blur-xl dark:shadow-[0_22px_40px_rgba(var(--shadow-rgb),0.28)]">
+        <div className="overflow-x-auto rounded-panel border border-border theme-panel shadow-[0_18px_36px_rgba(var(--shadow-rgb),0.14)] backdrop-blur-xl dark:shadow-[0_22px_40px_rgba(var(--shadow-rgb),0.28)]">
           <table className="min-w-168 w-full text-sm">
             <thead className="bg-control">
               <tr>

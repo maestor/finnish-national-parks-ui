@@ -104,7 +104,7 @@ describe("VisitAccordion", () => {
   ];
 
   const getVisitCard = (dateLabel: string) => {
-    const card = screen.getByText(dateLabel).closest(".rounded-lg");
+    const card = screen.getByText(dateLabel).closest('[id^="park-visit-"]');
 
     if (!(card instanceof HTMLDivElement)) {
       throw new Error(`No visit card found for ${dateLabel}`);

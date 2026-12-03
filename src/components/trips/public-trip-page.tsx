@@ -95,7 +95,7 @@ const DETAIL_SECTION_HEADING_CLASS_NAME =
 const VISIT_TOGGLE_BUTTON_CLASS_NAME =
   "inline-flex items-center gap-2 rounded-full border border-border bg-control px-3 py-1.5 text-xs font-medium text-link shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.55)] transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const VISIT_CARD_CLASS_NAME =
-  "overflow-hidden rounded-3xl border border-border theme-memory shadow-[0_16px_34px_rgba(var(--shadow-rgb),0.12),0_10px_24px_rgba(var(--shadow-rgb),0.12)]  dark:shadow-[0_20px_38px_rgba(var(--shadow-rgb),0.28)]";
+  "overflow-hidden rounded-card border border-border theme-memory shadow-[0_16px_34px_rgba(var(--shadow-rgb),0.12),0_10px_24px_rgba(var(--shadow-rgb),0.12)]  dark:shadow-[0_20px_38px_rgba(var(--shadow-rgb),0.28)]";
 const VISIT_KIND_BADGE_CLASS_NAME =
   "inline-flex items-center rounded-full border border-border bg-emerald-50 px-2.5 py-1 text-xs font-semibold tracking-wide text-emerald-900 shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.65)]  dark:bg-emerald-400/10 dark:text-emerald-200";
 const STOP_KIND_BADGE_CLASS_NAME =
@@ -644,7 +644,7 @@ export const PublicTripPage = ({ trip, isPreview = false }: PublicTripPageProps)
             </div>
           )}
           {shouldShowRouteMap === true && (
-            <div className="relative mt-4 overflow-hidden rounded-[1.75rem]">
+            <div className="relative mt-4 overflow-hidden rounded-panel">
               <DeferredMap
                 className="h-[75dvh] min-h-104 max-h-200"
                 label={t("mapAriaLabel", { trip: trip.name })}
@@ -953,7 +953,7 @@ export const PublicTripPage = ({ trip, isPreview = false }: PublicTripPageProps)
                         itineraryItemRefs.current.delete(itemKey);
                       }}
                       className={cn(
-                        "rounded-3xl border border-border theme-memory shadow-[0_12px_24px_rgba(var(--shadow-rgb),0.12)] dark:shadow-[0_16px_28px_rgba(var(--shadow-rgb),0.24)]",
+                        "rounded-card border border-border theme-memory shadow-[0_12px_24px_rgba(var(--shadow-rgb),0.12)] dark:shadow-[0_16px_28px_rgba(var(--shadow-rgb),0.24)]",
                         trip.itinerary.length >= TRIP_ITINERARY_PROGRESSIVE_THRESHOLD &&
                           "public-trip-itinerary-item",
                       )}

@@ -151,7 +151,7 @@ const ControlPanelDateRangeReviewPage = async ({
     return (
       <div className="max-w-5xl space-y-6">
         <AppBreadcrumbs path={appRoutes.controlPanel.dateRangeReview} className="mb-4" />
-        <section className="rounded-3xl border border-border theme-panel p-6 shadow-[0_20px_48px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_28px_60px_rgba(var(--shadow-rgb),0.3)]">
+        <section className="rounded-panel border border-border theme-panel p-6 shadow-[0_20px_48px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_28px_60px_rgba(var(--shadow-rgb),0.3)]">
           <div className="space-y-3">
             <div className="inline-flex items-center gap-2 rounded-full border border-border theme-memory px-3 py-1 text-sm font-medium text-link  ">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -228,7 +228,7 @@ const ControlPanelDateRangeReviewPage = async ({
   return (
     <div className="max-w-5xl space-y-6">
       <AppBreadcrumbs path={appRoutes.controlPanel.dateRangeReview} className="mb-4" />
-      <section className="rounded-3xl border border-border theme-panel p-6 shadow-[0_20px_48px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_28px_60px_rgba(var(--shadow-rgb),0.3)]">
+      <section className="rounded-panel border border-border theme-panel p-6 shadow-[0_20px_48px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_28px_60px_rgba(var(--shadow-rgb),0.3)]">
         <div className="space-y-3">
           <div className="inline-flex items-center gap-2 rounded-full border border-border theme-memory px-3 py-1 text-sm font-medium text-link  ">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -331,7 +331,7 @@ const ControlPanelDateRangeReviewPage = async ({
 
       {preview !== null && (
         <>
-          <section className="rounded-3xl border border-border theme-panel p-5 shadow-[0_18px_40px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_24px_52px_rgba(var(--shadow-rgb),0.28)]">
+          <section className="rounded-panel border border-border theme-panel p-5 shadow-[0_18px_40px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_24px_52px_rgba(var(--shadow-rgb),0.28)]">
             <p className="text-sm text-muted-foreground">
               {controlPanelT("dateRangeReview.generatedAt", {
                 date: formatDateTime(preview.generatedAt),
@@ -355,7 +355,7 @@ const ControlPanelDateRangeReviewPage = async ({
       )}
 
       {previewError !== null && (
-        <section className="rounded-3xl border border-destructive/25 bg-destructive/6 p-5 text-sm text-destructive dark:border-destructive/35 dark:bg-destructive/12">
+        <section className="rounded-panel border border-destructive/25 bg-destructive/6 p-5 text-sm text-destructive dark:border-destructive/35 dark:bg-destructive/12">
           <p role="alert" className="inline-flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{previewError}</span>
@@ -364,7 +364,7 @@ const ControlPanelDateRangeReviewPage = async ({
       )}
 
       {preview === null && previewError === null && (
-        <section className="rounded-3xl border border-dashed border-border theme-panel p-8 text-center backdrop-blur-sm">
+        <section className="rounded-panel border border-dashed border-border theme-panel p-8 text-center backdrop-blur-sm">
           <div className="mx-auto max-w-2xl space-y-3">
             <h2 className="text-xl font-semibold tracking-tight">
               {hasEnoughVisits

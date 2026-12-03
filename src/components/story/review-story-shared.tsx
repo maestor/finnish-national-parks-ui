@@ -95,7 +95,7 @@ export const ReviewStoryPlaceCard = ({
 }: ReviewStoryPlaceCardProps) => (
   <article
     className={cn(
-      "overflow-hidden rounded-3xl border border-border bg-control shadow-[0_24px_56px_rgba(var(--shadow-rgb),0.2)]",
+      "overflow-hidden rounded-card border border-border bg-control shadow-[0_24px_56px_rgba(var(--shadow-rgb),0.2)]",
       "public-story-place-card",
       className,
     )}

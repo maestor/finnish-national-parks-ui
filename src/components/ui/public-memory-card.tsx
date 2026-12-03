@@ -61,11 +61,11 @@ export const PublicMemoryCard = ({
       aria-labelledby={titleId}
       aria-describedby={ribbonLabel ? `${readMoreHintId} ${ribbonId}` : readMoreHintId}
       onClick={onClick}
-      className="group block h-full w-full min-w-0 cursor-pointer rounded-[2rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      className="group block h-full w-full min-w-0 cursor-pointer rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       <article
         aria-labelledby={titleId}
-        className={`relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-[2rem] ${MEMORY_SURFACE_CLASS_NAME} backdrop-blur-xl transition-[background-color,border-color,box-shadow,transform] duration-200 group-hover:-translate-y-1 group-hover:border-input group-hover:shadow-[0_28px_64px_rgba(var(--shadow-rgb),0.24)] motion-reduce:transition-none motion-reduce:group-hover:translate-y-0`}
+        className={`relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-card ${MEMORY_SURFACE_CLASS_NAME} backdrop-blur-xl transition-[background-color,border-color,box-shadow,transform] duration-200 group-hover:-translate-y-1 group-hover:border-input group-hover:shadow-[0_28px_64px_rgba(var(--shadow-rgb),0.24)] motion-reduce:transition-none motion-reduce:group-hover:translate-y-0`}
       >
         {!!ribbonLabel && (
           <span
@@ -77,7 +77,7 @@ export const PublicMemoryCard = ({
         )}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 rounded-[2rem] theme-memory transition-opacity duration-200 group-hover:opacity-0 motion-reduce:transition-none"
+          className="pointer-events-none absolute inset-0 z-0 rounded-card theme-memory transition-opacity duration-200 group-hover:opacity-0 motion-reduce:transition-none"
         />
         <div className="relative z-10 flex aspect-video w-full shrink-0 items-center justify-center overflow-hidden bg-control">
           {shouldShowFeaturedImage ? (

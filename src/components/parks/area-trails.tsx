@@ -103,7 +103,7 @@ export const AreaTrails = ({ slug, initialTrails }: { slug: string; initialTrail
 
   return (
     <section
-      className="mt-6 max-w-3xl rounded-2xl border border-border bg-control p-4"
+      className="mt-6 max-w-3xl rounded-panel border border-border bg-control p-4"
       aria-labelledby="area-trails-title"
     >
       <h2 id="area-trails-title" className="text-lg font-semibold">

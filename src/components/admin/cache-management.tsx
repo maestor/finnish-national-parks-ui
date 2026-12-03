@@ -46,7 +46,7 @@ export const CacheManagement = () => {
       <p className="mt-2 max-w-2xl text-muted-foreground">{t("description")}</p>
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         {scopes.map((scope) => (
-          <section key={scope} className="rounded-2xl border border-border theme-panel p-5">
+          <section key={scope} className="rounded-panel border border-border theme-panel p-5">
             <h2 className="font-semibold">{t(`${scope}.title`)}</h2>
             <p className="mt-2 text-sm text-muted-foreground">{t(`${scope}.description`)}</p>
             <Button

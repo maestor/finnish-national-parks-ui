@@ -563,7 +563,7 @@ export const TripPlannerMap = ({
 
   return (
     <div
-      className="relative overflow-hidden rounded-[1.45rem] border border-border bg-control"
+      className="relative overflow-hidden rounded-panel border border-border bg-control"
       style={{ height: 500 }}
     >
       <div

@@ -34,6 +34,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-panel: 0.75rem;
+  --radius-card: 0.5rem;
   --spacing-park-map-mobile: 21.875rem;
   --spacing-park-map-desktop: 34.375rem;
   --font-sans: var(--font-sans);

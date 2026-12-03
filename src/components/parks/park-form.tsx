@@ -351,7 +351,7 @@ export const ParkForm = ({ park, linkedAreaSlugs = [] }: ParkFormProps) => {
         </div>
 
         <div className="space-y-3 md:col-span-2">
-          <div className="rounded-3xl border border-border bg-control px-4 py-4 shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.45)] dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.06)]">
+          <div className="rounded-panel border border-border bg-control px-4 py-4 shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.45)] dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.06)]">
             <div className="flex items-start gap-3">
               <input
                 id="park-has-magnet"

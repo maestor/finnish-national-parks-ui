@@ -19,7 +19,7 @@ const SEARCH_ICON_CLASS_NAME =
 const SEARCH_INPUT_CLASS_NAME =
   "h-9 w-full rounded-full pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring appearance-none [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none [&::-webkit-search-results-button]:appearance-none [&::-webkit-search-results-decoration]:appearance-none";
 const SEARCH_RESULTS_PANEL_CLASS_NAME =
-  "fixed left-2 right-2 top-16 z-[70] flex min-h-0 max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-[1.75rem] border border-border bg-control text-popover-foreground shadow-[0_28px_60px_rgba(var(--shadow-rgb),0.28)] backdrop-blur-xl dark:shadow-[0_32px_64px_rgba(var(--shadow-rgb),0.44)] md:absolute md:left-0 md:right-0 md:top-[calc(100%+0.75rem)] md:max-h-none";
+  "fixed left-2 right-2 top-16 z-[70] flex min-h-0 max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-panel border border-border bg-control text-popover-foreground shadow-[0_28px_60px_rgba(var(--shadow-rgb),0.28)] backdrop-blur-xl dark:shadow-[0_32px_64px_rgba(var(--shadow-rgb),0.44)] md:absolute md:left-0 md:right-0 md:top-[calc(100%+0.75rem)] md:max-h-none";
 const MOBILE_SEARCH_RESULTS_PANEL_CLASS_NAME =
   "bg-control shadow-[0_32px_72px_rgba(var(--shadow-rgb),0.32)] dark:shadow-[0_36px_76px_rgba(var(--shadow-rgb),0.52)]";
 

@@ -89,7 +89,7 @@ const MagnetGroupCards = ({
         {model.visitedParks.map((park) => (
           <article
             key={park.park.slug}
-            className="rounded-[2rem] border border-border theme-memory p-5 shadow-[0_20px_48px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_24px_52px_rgba(var(--shadow-rgb),0.32)]"
+            className="rounded-card border border-border theme-memory p-5 shadow-[0_20px_48px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_24px_52px_rgba(var(--shadow-rgb),0.32)]"
           >
             <div className="space-y-4">
               <div className="flex items-center gap-2 sm:gap-4">
@@ -202,7 +202,7 @@ const MissingMagnetParks = ({
         </h2>
       </div>
 
-      <div className="rounded-[2rem] border border-border bg-control p-3 shadow-[0_20px_48px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_24px_52px_rgba(var(--shadow-rgb),0.32)]">
+      <div className="rounded-panel border border-border bg-control p-3 shadow-[0_20px_48px_rgba(var(--shadow-rgb),0.16)] backdrop-blur-xl dark:shadow-[0_24px_52px_rgba(var(--shadow-rgb),0.32)]">
         <ul className="grid gap-2 md:grid-cols-2">
           {parks.map((park) => (
             <li key={park.park.slug}>
@@ -264,7 +264,7 @@ export const PublicVisitedNationalParks = ({ model }: PublicVisitedNationalParks
 
   if (!hasNationalParks && !hasOtherMagnetPlaces) {
     return (
-      <section className="rounded-[2rem] border border-dashed border-border theme-panel p-8 text-center backdrop-blur-sm">
+      <section className="rounded-panel border border-dashed border-border theme-panel p-8 text-center backdrop-blur-sm">
         <div className="mx-auto flex max-w-lg flex-col items-center gap-3">
           <div className="inline-flex h-12 w-12 items-center justify-center rounded-[1.3rem] border border-border bg-control shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.55)] dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.08)]">
             <TentTree className="h-5 w-5 text-link" aria-hidden="true" />
@@ -303,7 +303,7 @@ export const PublicVisitedNationalParks = ({ model }: PublicVisitedNationalParks
 
   return (
     <>
-      <section className="rounded-[2rem] border border-border theme-memory p-5 shadow-[0_24px_60px_rgba(59,130,246,0.16)] backdrop-blur-xl dark:shadow-[0_28px_64px_rgba(var(--shadow-rgb),0.34)] sm:p-6">
+      <section className="rounded-panel border border-border theme-memory p-5 shadow-[0_24px_60px_rgba(59,130,246,0.16)] backdrop-blur-xl dark:shadow-[0_28px_64px_rgba(var(--shadow-rgb),0.34)] sm:p-6">
         <div className="flex flex-col gap-5">
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <div className="max-w-2xl space-y-2">

@@ -71,7 +71,7 @@ export const ParkManagement = ({
             linkedAreas={linkedAreas}
           />
         ) : (
-          <div className="flex h-218.75 flex-col overflow-hidden rounded-[1.6rem] border border-border bg-control shadow-[0_18px_36px_rgba(var(--shadow-rgb),0.14)] backdrop-blur-xl dark:shadow-[0_22px_40px_rgba(var(--shadow-rgb),0.28)]">
+          <div className="flex h-218.75 flex-col overflow-hidden rounded-panel border border-border bg-control shadow-[0_18px_36px_rgba(var(--shadow-rgb),0.14)] backdrop-blur-xl dark:shadow-[0_22px_40px_rgba(var(--shadow-rgb),0.28)]">
             <AdminParkMap parks={parks} removedParks={removedParks} />
           </div>
         )}
