@@ -51,6 +51,7 @@ export const HomeMapControlsProvider = ({
     null,
   );
   const nextHomeParkFocusRequestIdRef = useRef(0);
+  const pendingHomeParkFocusRequestIdRef = useRef<number | null>(null);
   const lastHandledParkParamRef = useRef<string | null>(null);
   const pendingParkParamCleanupRef = useRef<string | null>(null);
 
@@ -63,20 +64,19 @@ export const HomeMapControlsProvider = ({
   }, []);
 
   const focusParkOnHome = useCallback((slug: string) => {
-    nextHomeParkFocusRequestIdRef.current += 1;
+    const requestId = ++nextHomeParkFocusRequestIdRef.current;
+    pendingHomeParkFocusRequestIdRef.current = requestId;
 
-    setHomeParkFocusRequest({
-      requestId: nextHomeParkFocusRequestIdRef.current,
-      slug,
-    });
+    setHomeParkFocusRequest({ requestId, slug });
   }, []);
 
   const clearHomeParkFocusRequest = useCallback(
     (requestId?: number) => {
-      if (requestId !== undefined && homeParkFocusRequest?.requestId !== requestId) {
+      if (requestId !== undefined && pendingHomeParkFocusRequestIdRef.current !== requestId) {
         return;
       }
 
+      pendingHomeParkFocusRequestIdRef.current = null;
       setHomeParkFocusRequest(null);
 
       if (normalizedPathname !== appRoutes.parks || !pendingParkParamCleanupRef.current) {
@@ -92,7 +92,7 @@ export const HomeMapControlsProvider = ({
         scroll: false,
       });
     },
-    [homeParkFocusRequest, normalizedPathname, router, searchParams],
+    [normalizedPathname, router, searchParams],
   );
 
   useEffect(() => {

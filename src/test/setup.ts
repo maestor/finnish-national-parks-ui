@@ -1,7 +1,36 @@
 import "@testing-library/jest-dom/vitest";
 
+import { format } from "node:util";
 import { createElement, type ReactNode } from "react";
-import { vi } from "vitest";
+import { afterAll, afterEach, vi } from "vitest";
+
+const reactActWarnings = new Set<string>();
+const actWarning =
+  /was not wrapped in act\(|not configured to support act\(|overlapping act\(\) calls|called act\(async.*without await|inside an `act` scope.*not awaited/;
+// biome-ignore lint/suspicious/noConsole: Preserve the runner's error output while checking React warnings.
+const originalConsoleError = console.error;
+
+console.error = (message?: unknown, ...args: unknown[]) => {
+  if (typeof message === "string" && actWarning.test(message)) {
+    reactActWarnings.add(format(message.split("\n", 1)[0], ...args));
+  }
+  originalConsoleError.call(console, message, ...args);
+};
+
+const failOnActWarnings = () => {
+  if (reactActWarnings.size === 0) return;
+
+  const details = [...reactActWarnings].join("\n");
+  reactActWarnings.clear();
+  throw new Error(`React reported act warnings:\n${details}`);
+};
+
+// Check after the test so an application catch block cannot swallow the failure.
+afterEach(failOnActWarnings);
+afterAll(() => {
+  console.error = originalConsoleError;
+  failOnActWarnings();
+});
 
 vi.mock("@/lib/env", () => ({
   env: {
