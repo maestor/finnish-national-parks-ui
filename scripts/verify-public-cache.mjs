@@ -38,6 +38,8 @@ let withdrawn = false;
 let additionalTrip = false;
 let recoveringPark = false;
 let superAdmin = true;
+let trailSlug = "former-trail";
+let parentTrailName = "Old standalone trail";
 const fixture = createServer((request, response) => {
   const url = new URL(request.url, "http://localhost");
   const path = url.pathname.startsWith(apiPrefix)
@@ -74,6 +76,51 @@ const fixture = createServer((request, response) => {
       ? { ...park, slug: "recovering-park" }
       : { error: "Fixture temporarily unavailable" };
   } else if (path === "/api/parks/recovering-park/visits") body = visits;
+  else if (path === "/api/parks/fixture-parent")
+    body = {
+      ...park,
+      slug: "fixture-parent",
+      name: "Fixture parent",
+      description: `Linked trail: ${parentTrailName}`,
+      linkedTrails: [
+        {
+          name: parentTrailName,
+          slug: trailSlug,
+          address: null,
+          lengthKm: 2,
+          postalCode: null,
+          postalOffice: null,
+          locationLabel: "Suomi",
+          type: park.type,
+        },
+      ],
+    };
+  else if (path === "/api/parks/fixture-parent/visits") body = visits;
+  else if (path === "/api/parks/unaffected-park")
+    body = { ...park, slug: "unaffected-park", name: "Unaffected park" };
+  else if (path === "/api/parks/unaffected-park/visits") body = visits;
+  else if (path === "/api/parks/media-fixture-park")
+    body = {
+      ...park,
+      slug: "media-fixture-park",
+      name: "Stable media fixture",
+      featuredImage: {
+        id: 1,
+        fullUrl: "http://127.0.0.1:4398/assets/media/parks/fixture.jpg",
+        thumbUrl: "http://127.0.0.1:4398/assets/media/parks/fixture-thumb.jpg",
+        fullWidth: 1200,
+        fullHeight: 800,
+        thumbWidth: 320,
+        thumbHeight: 213,
+        originalName: "fixture.jpg",
+        displayOrder: 1,
+        createdAt: "2026-10-01T00:00:00Z",
+      },
+    };
+  else if (path === "/api/parks/media-fixture-park/visits") body = visits;
+  else if (path === `/api/parks/${trailSlug}`)
+    body = { ...park, slug: trailSlug, name: parentTrailName };
+  else if (path === `/api/parks/${trailSlug}/visits`) body = visits;
   else if (path === "/api/parks/fixture-park" && !withdrawn)
     body = { ...park, name: `Testipuisto ${revision}` };
   else if (path === "/api/parks/fixture-park/visits" && !withdrawn) body = visits;
@@ -187,17 +234,27 @@ try {
     .setAudience("reissuvihko-ui")
     .setExpirationTime("1h")
     .sign(new TextEncoder().encode(secret));
-  const invalidate = async (expireImmediately = true, parkSlug = park.slug) => {
+  const invalidate = async (expireImmediately = true, parkSlug = park.slug, parkSlugs = []) => {
     const response = await fetch(`${origin}/api/revalidate-public-cache`, {
       method: "POST",
       headers: { cookie: `__session=${token}`, origin, "Content-Type": "application/json" },
-      body: JSON.stringify({ parkSlug, tripSlug: trip.slug, expireImmediately }),
+      body: JSON.stringify({ parkSlug, parkSlugs, tripSlug: trip.slug, expireImmediately }),
     });
     assert.equal(response.status, 200, "Authenticated same-origin invalidation");
   };
   // Start the cache assertions with explicitly expired public output.
   await invalidate();
   await invalidate(true, "recovering-park");
+  const unauthorizedInvalidation = await fetch(`${origin}/api/revalidate-public-cache`, {
+    method: "POST",
+    headers: { origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ parkSlugs: ["fixture-parent", "former-trail"] }),
+  });
+  assert.equal(
+    unauthorizedInvalidation.status,
+    401,
+    "Anonymous invalidation must remain unauthorized",
+  );
   failMap = true;
   const failedMap = await get("/paikat");
   assert.notEqual(failedMap.response.headers.get("x-nextjs-cache"), "HIT");
@@ -206,10 +263,42 @@ try {
   await cached("/");
   await cached("/retket", "Testiretki 1");
   await cached("/paikka/fixture-park", "Testipuisto 1");
+  const mediaPark = await cached("/paikka/media-fixture-park", "Stable media fixture");
+  assert(
+    mediaPark.body.includes(encodeURIComponent("/assets/media/parks/fixture.jpg")),
+    "Public park HTML must use the stable application media URL",
+  );
+  assert(
+    !mediaPark.body.includes("X-Amz-Signature"),
+    "Public HTML must not cache signed object URLs",
+  );
+  await cached("/paikka/fixture-parent", "Old standalone trail");
+  await cached("/paikka/former-trail", "Old standalone trail");
+  await cached("/paikka/unaffected-park", "Unaffected park");
   await cached("/retki/fixture-trip", "Testiretki 1");
   await cached("/sitemap.xml", "/retki/fixture-trip");
   assert(!(await get("/sitemap.xml")).body.includes("new-trip"));
   console.log("PASS public cache hits, no repeated API reads, and map failure recovery");
+
+  const unaffectedReads = counts.get("/api/parks/unaffected-park") ?? 0;
+  trailSlug = "renamed-trail";
+  parentTrailName = "Renamed trail";
+  await invalidate(true, null, ["fixture-parent", "former-trail", "renamed-trail"]);
+  const updatedParent = await get("/paikka/fixture-parent");
+  assert.equal(updatedParent.response.status, 200);
+  assert(updatedParent.body.includes("Renamed trail"), "Parent output reflects current membership");
+  assert(!updatedParent.body.includes("Old standalone trail"));
+  const formerTrailPage = await get("/paikka/former-trail");
+  assert(
+    !formerTrailPage.body.includes("Old standalone trail"),
+    "The former standalone URL no longer publishes its old content",
+  );
+  const renamedTrailPage = await get("/paikka/renamed-trail");
+  assert(renamedTrailPage.body.includes("Renamed trail"), "The new standalone URL is published");
+  const unaffectedPage = await get("/paikka/unaffected-park");
+  assert.equal(unaffectedPage.response.headers.get("x-nextjs-cache"), "HIT");
+  assert.equal(counts.get("/api/parks/unaffected-park"), unaffectedReads);
+  console.log("PASS old/new slug batch invalidation, parent refresh and unaffected detail reuse");
 
   const failedPark = await get("/paikka/recovering-park");
   assert.notEqual(failedPark.response.headers.get("x-nextjs-cache"), "HIT");

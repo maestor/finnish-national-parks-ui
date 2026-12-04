@@ -62,7 +62,7 @@ export const fetchPublicParkDetail = async (
       cache: "force-cache",
       headers: { "X-Reissuvihko-Cache-Version": "5" },
       next: {
-        revalidate: 3600,
+        revalidate: 21_600,
         tags: [getPublicParkTag(slug), PUBLIC_PARK_DETAILS_TAG],
       },
     },
