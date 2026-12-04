@@ -242,7 +242,7 @@ describe("createHomeProgressItems", () => {
       cache: "force-cache",
       headers: { "X-Reissuvihko-Cache-Version": "5" },
       next: {
-        revalidate: 3600,
+        revalidate: 21_600,
         tags: [getPublicParkTag("riisitunturi"), PUBLIC_PARK_DETAILS_TAG],
       },
     });
