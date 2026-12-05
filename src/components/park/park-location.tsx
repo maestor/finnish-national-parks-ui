@@ -1,8 +1,8 @@
 "use client";
-import { ArrowUpRight, Check, Globe2 } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, Globe2 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { PUBLIC_META_BADGE_CLASS_NAME } from "@/components/layout/public-page-styles";
 import { DeferredMap } from "@/components/map/deferred-map";
 import { LazyParkBoundaryMap } from "@/components/map/lazy-park-boundary-map";
@@ -32,6 +32,62 @@ interface ParkLocationProps {
   areaActions?: ReactNode;
 }
 const EMPTY_AREAS: NonNullable<ParkDetail["linkedAreas"]> = [];
+
+interface ParkMapChoiceGroupProps {
+  kind: "area" | "trail";
+  count: number;
+  mode: "desktop" | "mobile";
+  children: ReactNode;
+}
+
+const ParkMapChoiceGroup = ({ kind, count, mode, children }: ParkMapChoiceGroupProps) => {
+  const t = useTranslations("map");
+  const [expanded, setExpanded] = useState(true);
+  const listId = useId();
+  const heading = t(kind === "area" ? "areaCount" : "trailCount", { count });
+
+  if (mode === "mobile") {
+    return (
+      <div className="pt-2">
+        <h3 className="px-2 text-sm font-semibold">{heading}</h3>
+        {children}
+      </div>
+    );
+  }
+
+  return (
+    <div className="pt-2">
+      <h3>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-auto min-h-8 w-full cursor-pointer justify-between whitespace-normal px-2 text-left font-semibold focus-visible:ring-inset focus-visible:ring-offset-0"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={() => setExpanded((previous) => !previous)}
+        >
+          <span>{heading}</span>
+          <ChevronDown
+            className={cn(
+              "size-4 shrink-0 motion-safe:transition-transform motion-safe:duration-300",
+              expanded && "rotate-180",
+            )}
+            aria-hidden="true"
+          />
+        </Button>
+      </h3>
+      <div
+        className="grid motion-safe:transition-[grid-template-rows] motion-safe:duration-300 motion-safe:ease-in-out"
+        style={{ gridTemplateRows: expanded ? "1fr" : "0fr" }}
+      >
+        <div id={listId} inert={!expanded} className="min-h-0 overflow-clip">
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export const ParkLocation = ({
   areaContent,
@@ -128,32 +184,29 @@ export const ParkLocation = ({
     onSelect: select,
     onPreview: setPreviewSlug,
   };
-  const groupedChoices = (onSelect: typeof select) => (
-    <>
-      {linkedAreas.length > 0 && (
-        <div className="pt-2">
-          <h3 className="px-2 text-sm font-semibold">
-            {t("areaCount", { count: linkedAreas.length })}
-          </h3>
-          <ParkTrailChoices
-            {...choices}
-            trails={linkedAreas}
-            kind="area"
-            areaLabel={undefined}
-            onSelect={onSelect}
-          />
-        </div>
-      )}
-      {linkedTrails.length > 0 && (
-        <div className="pt-2">
-          <h3 className="px-2 text-sm font-semibold">
-            {t("trailCount", { count: linkedTrails.length })}
-          </h3>
-          <ParkTrailChoices {...choices} areaLabel={undefined} onSelect={onSelect} />
-        </div>
-      )}
-    </>
-  );
+  const groupedChoices = (mode: ParkMapChoiceGroupProps["mode"]) => {
+    const onSelect = mode === "desktop" ? select : selectAndClose;
+    return (
+      <>
+        {linkedAreas.length > 0 && (
+          <ParkMapChoiceGroup kind="area" count={linkedAreas.length} mode={mode}>
+            <ParkTrailChoices
+              {...choices}
+              trails={linkedAreas}
+              kind="area"
+              areaLabel={undefined}
+              onSelect={onSelect}
+            />
+          </ParkMapChoiceGroup>
+        )}
+        {linkedTrails.length > 0 && (
+          <ParkMapChoiceGroup kind="trail" count={linkedTrails.length} mode={mode}>
+            <ParkTrailChoices {...choices} areaLabel={undefined} onSelect={onSelect} />
+          </ParkMapChoiceGroup>
+        )}
+      </>
+    );
+  };
   const updateChoiceScrollHint = useCallback(() => {
     const list = choiceListRef.current;
     setHasMoreChoicesBelow(
@@ -198,7 +251,7 @@ export const ParkLocation = ({
               onScroll={updateChoiceScrollHint}
               className="h-full overflow-y-auto"
             >
-              {groupedChoices(select)}
+              {groupedChoices("desktop")}
             </div>
             {hasMoreChoicesBelow === true && (
               <div
@@ -247,7 +300,7 @@ export const ParkLocation = ({
         <div className="flex min-h-0 flex-col p-5">
           <ParkTrailChoices {...choices} trails={[]} onSelect={selectAndClose} />
           <div className="min-h-0 overflow-y-auto overscroll-contain">
-            {groupedChoices(selectAndClose)}
+            {groupedChoices("mobile")}
           </div>
         </div>
       </Dialog>
