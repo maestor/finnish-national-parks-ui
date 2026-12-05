@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { formatFinnishDate } from "@/lib/fi-date";
 import type { MapPark } from "@/lib/parks";
-import { getParkTypeDisplayName, getVisitStatusColor } from "@/lib/parks";
+import { formatParkAreaValue, getParkTypeDisplayName, getVisitStatusColor } from "@/lib/parks";
 import { createParkVisitHref } from "@/lib/public-visits";
 import { appRoutes } from "@/lib/routes";
 import {
@@ -259,6 +259,7 @@ const getLocationStatusMessage = (
 };
 
 interface PopupLabels {
+  areaSize: (areaKm2: number) => string;
   established: string;
   officialLink: string;
   pdfBrochure: string;
@@ -345,11 +346,11 @@ const createPopupNode = (
     details.appendChild(loc);
   }
 
-  const hasArea = park.areaKm2 != null;
+  const areaKm2 = park.areaKm2;
   const hasLength = park.lengthKm != null;
   const hasYear = park.establishmentYear != null;
 
-  if (hasArea || hasLength || hasYear) {
+  if (areaKm2 != null || hasLength || hasYear) {
     const metaRow = document.createElement("p");
     metaRow.className =
       "rounded-xl border border-border theme-panel px-3 py-2 shadow-[0_10px_20px_rgba(var(--shadow-rgb),0.1),inset_0_1px_0_rgba(var(--highlight-rgb),0.55)] dark:shadow-[0_14px_24px_rgba(var(--shadow-rgb),0.22),inset_0_1px_0_rgba(var(--highlight-rgb),0.06)]";
@@ -358,8 +359,8 @@ const createPopupNode = (
     if (hasYear) {
       parts.push(`${labels.established} ${park.establishmentYear}`);
     }
-    if (hasArea) {
-      parts.push(`${park.areaKm2} km²`);
+    if (areaKm2 != null) {
+      parts.push(labels.areaSize(areaKm2));
     }
     if (hasLength) {
       parts.push(`${park.lengthKm?.toLocaleString("fi-FI")} km`);
@@ -521,6 +522,7 @@ export const ParkMap = ({
   const lastHandledHomeFocusRequestIdRef = useRef(0);
   const lastHandledResetViewRequestIdRef = useRef(0);
   const t = useTranslations("map");
+  const parkT = useTranslations("park");
   const { clearHomeParkFocusRequest } = useHomeMapControls();
   const [isMapLoaded, setIsMapLoaded] = useState(false);
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
@@ -819,6 +821,7 @@ export const ParkMap = ({
     popupContentFactoriesRef.current.clear();
 
     const labels: PopupLabels = {
+      areaSize: (areaKm2) => parkT("areaSize", { size: formatParkAreaValue(areaKm2) }),
       established: t("established"),
       officialLink: t("officialLink"),
       pdfBrochure: t("pdfBrochure"),
@@ -874,6 +877,7 @@ export const ParkMap = ({
     parks,
     isMapLoaded,
     t,
+    parkT,
     cancelClose,
     scheduleClose,
     focusPark,

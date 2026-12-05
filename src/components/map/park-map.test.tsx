@@ -462,6 +462,13 @@ describe("ParkMap", () => {
     expect(logo).toHaveClass("h-12", "w-auto");
   });
 
+  it("rounds the park area in the map popup", () => {
+    render(<ParkMap parks={parks.map((park) => ({ ...park, areaKm2: 7.3962 }))} />);
+    triggerMapLoad();
+    fireEvent.click(markerElements[0]);
+    expect(document.querySelector(".maplibregl-popup")).toHaveTextContent("7,4 km²");
+  });
+
   it("shows trail length in the map popup", () => {
     render(<ParkMap parks={parks.map((park) => ({ ...park, areaKm2: null, lengthKm: 2.4 }))} />);
     triggerMapLoad();

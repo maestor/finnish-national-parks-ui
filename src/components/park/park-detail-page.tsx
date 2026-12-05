@@ -44,7 +44,12 @@ import { apiAuthFetch } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { fetchPublicParkDetail, fetchPublicParkVisits } from "@/lib/frontend-summaries";
 import { buildOptimizedShareImagePath, buildPageMetadata } from "@/lib/page-metadata";
-import { getParkTypeDisplayName, type ParkDetail, type ParkVisits } from "@/lib/parks";
+import {
+  formatParkAreaValue,
+  getParkTypeDisplayName,
+  type ParkDetail,
+  type ParkVisits,
+} from "@/lib/parks";
 import { appRoutes, createPathWithSearchParams } from "@/lib/routes";
 
 import { getVisitSeason, SEASONS } from "@/lib/seasons";
@@ -251,7 +256,9 @@ export const ParkDetailPage = async ({ params, authenticated = false }: ParkDeta
                     {publicPark.areaKm2 !== null && (
                       <PublicMetaBadge label={t("area")}>
                         <Scan className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{publicPark.areaKm2} km²</span>
+                        <span>
+                          {t("areaSize", { size: formatParkAreaValue(publicPark.areaKm2) })}
+                        </span>
                       </PublicMetaBadge>
                     )}
                     {publicPark.lengthKm != null && (

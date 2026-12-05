@@ -56,7 +56,13 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("next-intl", () => {
   const createT = (namespace?: string) => {
-    const t = (key: string) => (namespace ? `${namespace}.${key}` : key);
+    const t = (key: string, values?: Record<string, string>) => {
+      if (namespace === "park" && key === "areaSize" && values?.size !== undefined) {
+        return `${values.size} km²`;
+      }
+
+      return namespace ? `${namespace}.${key}` : key;
+    };
     t.rich = (key: string) => (namespace ? `${namespace}.${key}` : key);
     t.raw = (key: string) => (namespace ? `${namespace}.${key}` : key);
     return t;

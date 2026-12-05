@@ -4,7 +4,7 @@ import { PUBLIC_META_BADGE_CLASS_NAME } from "@/components/layout/public-page-st
 import { ParkTypeBadge } from "@/components/park/park-type-badge";
 import { PublicMemoryCard } from "@/components/ui/public-memory-card";
 import type { HomeSummary } from "@/lib/frontend-summaries";
-import { getParkTypeDisplayName } from "@/lib/parks";
+import { formatParkAreaValue, getParkTypeDisplayName } from "@/lib/parks";
 import { appRoutes } from "@/lib/routes";
 
 export const HomeParkMemoryCard = ({
@@ -43,7 +43,7 @@ export const HomeParkMemoryCard = ({
             <span className={PUBLIC_META_BADGE_CLASS_NAME} title={parkT("area")}>
               <Scan className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="sr-only">{parkT("area")} </span>
-              {park.areaKm2.toLocaleString("fi-FI")} km²
+              {parkT("areaSize", { size: formatParkAreaValue(park.areaKm2) })}
             </span>
           )}
           {park.lengthKm != null && (

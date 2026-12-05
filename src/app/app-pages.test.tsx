@@ -109,6 +109,10 @@ vi.mock("next-intl/server", () => ({
         return `Tarkastele paikan ${values.park} tietoja ja vierailuja Reissuvihkossa.`;
       }
 
+      if (namespace === "park" && key === "areaSize" && values?.size !== undefined) {
+        return `${values.size} km²`;
+      }
+
       return namespace ? `${namespace}.${key}` : key;
     };
   }),
@@ -1557,7 +1561,11 @@ describe("App pages", () => {
 
   it("keeps key facts in the covered hero and location details below it", async () => {
     vi.mocked(apiFetch)
-      .mockResolvedValueOnce({ ...publicPark, featuredImage: personalVisit.images[0] })
+      .mockResolvedValueOnce({
+        ...publicPark,
+        areaKm2: 14.2345,
+        featuredImage: personalVisit.images[0],
+      })
       .mockResolvedValueOnce({ visits: [] });
     await renderPublicRoute(await ParkDetailPage({ params: Promise.resolve({ slug: "pallas" }) }));
     const title = screen.getByRole("heading", { name: "Pallas-Yllästunturi" });
@@ -1571,13 +1579,13 @@ describe("App pages", () => {
     const trail = within(hero).getByRole("navigation", { name: "layout.breadcrumbs.label" });
     expect(trail.parentElement?.firstElementChild).toBe(trail);
     expect(within(hero).getByText("park.eyebrow")).toBeInTheDocument();
-    expect(within(hero).getByText("14 km²")).toBeInTheDocument();
+    expect(within(hero).getByText("14,23 km²")).toBeInTheDocument();
     const user = userEvent.setup();
     const yearBadge = within(hero).getByText("1938").parentElement as HTMLElement;
     await user.hover(yearBadge);
     expect(screen.getByRole("tooltip")).toHaveTextContent("park.established");
     await user.unhover(yearBadge);
-    const areaBadge = within(hero).getByText("14 km²").parentElement as HTMLElement;
+    const areaBadge = within(hero).getByText("14,23 km²").parentElement as HTMLElement;
     await user.click(areaBadge);
     expect(areaBadge).toHaveFocus();
     expect(screen.getByRole("tooltip")).toHaveTextContent("park.area");

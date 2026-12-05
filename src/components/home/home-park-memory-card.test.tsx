@@ -14,7 +14,7 @@ it("shows the visit count on the cover while retaining the park facts", () => {
           name: "Nuuksio",
           slug: "nuuksio",
           visitCount: 9,
-          areaKm2: 55,
+          areaKm2: 55.1245,
           lengthKm: null,
           establishmentYear: 1994,
           type: { code: 1, id: 1, name: "Kansallispuisto", slug: "national-park" },
@@ -28,7 +28,7 @@ it("shows the visit count on the cover while retaining the park facts", () => {
   expect(screen.getByText("9 käyntiä")).toBeVisible();
   expect(screen.getByText("9 käyntiä").closest(".aspect-video")).not.toBeNull();
   expect(screen.getByText("1994")).toBeVisible();
-  expect(screen.getByText("55 km²")).toBeVisible();
+  expect(screen.getByText("55,12 km²")).toBeVisible();
 });
 
 it("shows a trail length with an accessible label", () => {
