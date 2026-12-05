@@ -358,6 +358,7 @@ describe("ParkBoundaryMap", () => {
     const areas = [
       ...props.linkedAreas,
       { ...props.linkedAreas[0], id: 9, slug: "aulanko", name: "Aulanko", areaKm2: null },
+      { ...props.linkedAreas[0], id: 10, slug: "ukonvuori", name: "Ukonvuori", areaKm2: 0.0018 },
     ];
     const mapProps = {
       ...props,
@@ -402,7 +403,7 @@ describe("ParkBoundaryMap", () => {
       layers: ["park-subareas-fill"],
     });
     expect(onPreview).toHaveBeenCalledWith("langinkoski");
-    expect(screen.getByText("Langinkoski · 0,0125 km²")).toBeVisible();
+    expect(screen.getByText("Langinkoski · 0,01 km²")).toBeVisible();
     expect(mockMap.getCanvas().style.cursor).toBe("pointer");
     expect(screen.queryByText("Käyty")).not.toBeInTheDocument();
     expect(mockMap.setFilter).toHaveBeenCalledWith("park-subareas-visited-halo", [
@@ -442,6 +443,11 @@ describe("ParkBoundaryMap", () => {
     ]);
     act(() => move(point));
     expect(screen.getByText("Aulanko", { exact: true })).toBeVisible();
+    mockMap.queryRenderedFeatures.mockReturnValue([
+      { properties: { slug: "ukonvuori" }, geometry: { type: "Polygon", coordinates: [] } },
+    ]);
+    act(() => move(point));
+    expect(screen.getByText("Ukonvuori · <0,01 km²")).toBeVisible();
     mockMap.queryRenderedFeatures.mockReturnValue([]);
     act(() => move(point));
     expect(onPreview).toHaveBeenLastCalledWith(null);

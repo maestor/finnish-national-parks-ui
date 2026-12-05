@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { resolveTooltipPosition, TOOLTIP_CONTENT_CLASS_NAME } from "@/components/ui/tooltip";
-import type { ParkDetail } from "@/lib/parks";
+import { formatParkAreaValue, type ParkDetail } from "@/lib/parks";
 import { ThreeDotPulse } from "../ui/three-dot-pulse";
 import { MAP_FLOATING_CONTROL_BUTTON_CLASS_NAME } from "./map-floating-control-styles";
 import { getMapOptions } from "./map-options";
@@ -105,6 +105,7 @@ export const ParkBoundaryMap = ({
   const markerRef = useRef<maplibregl.Marker | null>(null);
   const destroyedRef = useRef(false);
   const t = useTranslations("map");
+  const parkT = useTranslations("park");
   const [isMapLoaded, setIsMapLoaded] = useState(false);
   const callbacksRef = useRef({ onPreview, onPick });
   callbacksRef.current = { onPreview, onPick };
@@ -694,9 +695,7 @@ export const ParkBoundaryMap = ({
                 ? ` · ${hoveredLength.toLocaleString("fi-FI")} km`
                 : ""}
               {hoveredAreaSize != null && hoveredAreaSize > 0
-                ? ` · ${t("hoverAreaSize", {
-                    size: hoveredAreaSize.toLocaleString("fi-FI", { maximumFractionDigits: 20 }),
-                  })}`
+                ? ` · ${parkT("areaSize", { size: formatParkAreaValue(hoveredAreaSize) })}`
                 : ""}
             </strong>
           </span>

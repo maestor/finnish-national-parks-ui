@@ -170,6 +170,14 @@ export const mergeParksWithVisitSummaries = (parks: Park[], visits: VisitWithPar
   }));
 };
 
+const parkAreaNumberFormat = new Intl.NumberFormat("fi-FI", { maximumFractionDigits: 2 });
+const smallestDisplayedAreaKm2 = 0.01;
+
+export const formatParkAreaValue = (areaKm2: number): string =>
+  areaKm2 > 0 && areaKm2 < smallestDisplayedAreaKm2
+    ? `<${parkAreaNumberFormat.format(smallestDisplayedAreaKm2)}`
+    : parkAreaNumberFormat.format(areaKm2);
+
 export const getParkTypeDisplayName = (park: ParkTypeDisplayNameSource): string =>
   park.displayTypeName ?? park.type.name;
 
