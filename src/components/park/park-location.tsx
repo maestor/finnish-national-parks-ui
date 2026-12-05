@@ -294,7 +294,7 @@ export const ParkLocation = ({
                   </>
                 )}
               </ParkLocationBadge>
-              {!!address && (
+              {!!address && address !== selectedLocation.name && (
                 <ParkLocationBadge kind="address">
                   <span className="min-w-0 wrap-break-word">{address}</span>
                 </ParkLocationBadge>
