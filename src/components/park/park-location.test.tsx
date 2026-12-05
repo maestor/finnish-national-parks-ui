@@ -65,6 +65,46 @@ const props = {
 };
 
 describe("ParkLocation", () => {
+  it("starts with both desktop lists expanded and toggles each independently", async () => {
+    const user = userEvent.setup();
+    render(
+      <ParkLocation
+        {...props}
+        linkedAreas={[
+          { id: 1, name: "Langinkoski", slug: "langinkoski", boundaryGeoJson: geometry },
+        ]}
+      />,
+      { wrapper: I18nProvider },
+    );
+    const choices = within(screen.getByRole("group", { name: "Karttavalinta" }));
+    const areas = choices.getByRole("button", { name: "Alueet (1)", expanded: true });
+    const routes = choices.getByRole("button", { name: "Reitit (3)", expanded: true });
+    const areaList = document.getElementById(areas.getAttribute("aria-controls") ?? "");
+    const routeList = document.getElementById(routes.getAttribute("aria-controls") ?? "");
+    expect(areaList).toContainElement(choices.getByRole("button", { name: "Langinkoski" }));
+    expect(routeList).toContainElement(choices.getByRole("button", { name: "Tunnettu reitti" }));
+    expect(areaList).not.toHaveAttribute("inert");
+    expect(routeList).not.toHaveAttribute("inert");
+
+    await user.click(within(areas).getByText("Alueet (1)"));
+    expect(choices.getByRole("button", { name: "Alueet (1)", expanded: false })).toHaveFocus();
+    expect(areaList).toHaveAttribute("inert");
+    expect(routes).toHaveAttribute("aria-expanded", "true");
+    expect(routeList).not.toHaveAttribute("inert");
+    await user.click(within(routes).getByText("Reitit (3)"));
+    expect(choices.getByRole("button", { name: "Reitit (3)", expanded: false })).toHaveFocus();
+    expect(routeList).toHaveAttribute("inert");
+
+    areas.focus();
+    await user.keyboard("{Enter}");
+    expect(areas).toHaveAttribute("aria-expanded", "true");
+    expect(areaList).not.toHaveAttribute("inert");
+    expect(routes).toHaveAttribute("aria-expanded", "false");
+    await user.click(routes);
+    expect(routes).toHaveAttribute("aria-expanded", "true");
+    expect(routeList).not.toHaveAttribute("inert");
+  });
+
   it("orders the whole area, subareas and trails and fits repeat selections", async () => {
     const user = userEvent.setup();
     render(
@@ -77,9 +117,11 @@ describe("ParkLocation", () => {
       { wrapper: I18nProvider },
     );
     const group = screen.getByRole("group", { name: "Karttavalinta" });
-    expect(within(group).getAllByRole("button").slice(0, 3)).toEqual([
+    expect(within(group).getAllByRole("button").slice(0, 5)).toEqual([
       within(group).getByRole("button", { name: "Koko kohde" }),
+      within(group).getByRole("button", { name: "Alueet (1)" }),
       within(group).getByRole("button", { name: "Langinkoski" }),
+      within(group).getByRole("button", { name: "Reitit (3)" }),
       within(group).getByRole("button", { name: "Tunnettu reitti" }),
     ]);
     expect(within(group).getByText("Alueet (1)")).toBeVisible();
@@ -344,7 +386,9 @@ describe("ParkLocation", () => {
     }));
     render(<ParkLocation {...props} linkedTrails={items} />, { wrapper: I18nProvider });
     const group = screen.getByRole("group", { name: "Karttavalinta" });
-    const buttons = within(group).getAllByRole("button");
+    const buttons = within(group)
+      .getAllByRole("button")
+      .filter((button) => button.hasAttribute("aria-pressed"));
     expect(within(group).getByRole("heading", { name: `Reitit (${count})` })).toBeVisible();
     expect(buttons).toHaveLength(count + 1);
     expect(buttons[0]).toHaveAccessibleName("Koko kohde");
@@ -430,6 +474,7 @@ describe("ParkLocation", () => {
     expect(opener).toHaveTextContent(/^Koko kohde$/);
     await user.click(opener);
     const dialog = screen.getByRole("dialog");
+    expect(within(dialog).queryByRole("button", { expanded: true })).not.toBeInTheDocument();
     fireEvent(dialog, new Event("cancel", { bubbles: true, cancelable: true }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
