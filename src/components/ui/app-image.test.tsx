@@ -55,14 +55,10 @@ describe("AppImage", () => {
       />,
     );
 
-    const imageProps = nextImageMock.mock.calls[1]?.[0] as
-      | {
-          loader?: unknown;
-          unoptimized?: boolean;
-        }
-      | undefined;
+    expect(nextImageMock).toHaveBeenCalledTimes(1);
 
-    expect(imageProps?.unoptimized).toBe(true);
+    const [imageProps] = nextImageMock.mock.lastCall ?? [];
+    expect(imageProps).toMatchObject({ unoptimized: true });
     expect(imageProps?.loader).toBeUndefined();
   });
 });

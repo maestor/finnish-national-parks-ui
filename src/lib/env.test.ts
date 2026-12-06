@@ -37,14 +37,10 @@ describe("env", () => {
 
   it("validates browser environment variables without attempting dynamic code evaluation", async () => {
     process.env.NEXT_PUBLIC_API_URL = "http://localhost:3004";
-    const evaluate = vi.spyOn(globalThis, "Function").mockImplementation(
-      class extends Function {
-        constructor() {
-          super();
-          throw new EvalError("Blocked by Content Security Policy");
-        }
-      },
-    );
+    const evaluate = vi.fn(function blockedEvaluation() {
+      throw new EvalError("Blocked by Content Security Policy");
+    });
+    vi.stubGlobal("Function", evaluate);
 
     const { env } = await importEnvModule();
 
