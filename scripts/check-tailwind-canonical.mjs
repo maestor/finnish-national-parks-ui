@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { parse } from "@babel/parser";
 import defaultTheme from "tailwindcss/defaultTheme";
-import ts from "typescript";
 
 const SHOULD_WRITE = process.argv.includes("--write");
 const ROOT_DIR = process.cwd();
@@ -113,15 +113,9 @@ const issues = [];
 
 for (const filePath of filePaths) {
   const sourceText = fs.readFileSync(filePath, "utf8");
-  const sourceFile = ts.createSourceFile(
-    filePath,
-    sourceText,
-    ts.ScriptTarget.Latest,
-    true,
-    filePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-  );
+  const program = parseSource(sourceText, filePath);
 
-  const fragments = collectClassFragments(sourceFile, sourceText);
+  const fragments = collectClassFragments(program, sourceText);
   if (fragments.length === 0) {
     continue;
   }
@@ -129,7 +123,7 @@ for (const filePath of filePaths) {
   const fileEdits = [];
 
   for (const fragment of fragments) {
-    const fragmentIssues = findFragmentIssues(fragment, sourceFile, filePath);
+    const fragmentIssues = findFragmentIssues(fragment);
     if (fragmentIssues.length === 0) {
       continue;
     }
@@ -202,135 +196,113 @@ function collectSourceFiles(directoryPath) {
   return collectedPaths;
 }
 
-function collectClassFragments(sourceFile, sourceText) {
+function parseSource(sourceText, filePath) {
+  const plugins = [["typescript", { dts: filePath.endsWith(".d.ts") }]];
+  if (filePath.endsWith(".tsx")) {
+    plugins.push("jsx");
+  }
+
+  try {
+    return parse(sourceText, {
+      attachComment: false,
+      createParenthesizedExpressions: true,
+      plugins,
+      sourceType: "unambiguous",
+    }).program;
+  } catch (error) {
+    throw new Error(`Could not parse ${toRelativePath(filePath)}`, { cause: error });
+  }
+}
+
+function collectClassFragments(program, sourceText) {
   const fragments = [];
 
-  const visit = (node) => {
-    if (isClassLikeLiteralNode(node) === true) {
-      const fragment = getFragment(node, sourceFile, sourceText);
+  const visit = (node, parent, inClassContext) => {
+    if (!node?.type) {
+      return;
+    }
+
+    const isClassContext = getClassContext(node, parent) ?? inClassContext;
+    if (isClassContext) {
+      const fragment = getFragment(node, sourceText);
       if (fragment !== null) {
         fragments.push(fragment);
       }
     }
 
-    ts.forEachChild(node, visit);
+    for (const child of Object.values(node)) {
+      if (Array.isArray(child)) {
+        for (const item of child) {
+          visit(item, node, isClassContext);
+        }
+      } else {
+        visit(child, node, isClassContext);
+      }
+    }
   };
 
-  visit(sourceFile);
-
-  return fragments;
+  visit(program, null, false);
+  // Babel stores template text and interpolations in separate arrays.
+  return fragments.sort((left, right) => left.start - right.start);
 }
 
-function isClassLikeLiteralNode(node) {
-  if (
-    ts.isStringLiteral(node) === false &&
-    ts.isNoSubstitutionTemplateLiteral(node) === false &&
-    ts.isTemplateHead(node) === false &&
-    ts.isTemplateMiddle(node) === false &&
-    ts.isTemplateTail(node) === false
-  ) {
-    return false;
+function getClassContext(node, parent) {
+  if (node.type === "JSXAttribute") {
+    return isClassProperty(node.name.name);
   }
 
-  let currentNode = node;
-  while (currentNode.parent !== undefined) {
-    currentNode = currentNode.parent;
-
-    if (ts.isJsxAttribute(currentNode)) {
-      const attributeName = currentNode.name.text;
-      return attributeName === "class" || attributeName === "className";
-    }
-
-    if (ts.isPropertyAssignment(currentNode)) {
-      const propertyName = getPropertyName(currentNode.name);
-      if (propertyName !== null) {
-        return propertyName === "class" || propertyName === "className";
-      }
-    }
-
-    if (ts.isVariableDeclaration(currentNode) && ts.isIdentifier(currentNode.name)) {
-      return (
-        /(?:^|_)(CLASS_NAME|CLASS_NAMES)$/.test(currentNode.name.text) ||
-        currentNode.name.text.endsWith("ClassName")
-      );
-    }
-
-    if (ts.isCallExpression(currentNode)) {
-      const calleeName = getCalleeName(currentNode.expression);
-      if (calleeName !== null && CLASS_CALL_NAMES.has(calleeName)) {
-        return true;
-      }
+  if (node.type === "ObjectProperty" && parent.type === "ObjectExpression" && !node.computed) {
+    if (node.key.type === "Identifier" || node.key.type === "StringLiteral") {
+      return isClassProperty(node.key.name ?? node.key.value);
     }
   }
 
-  return false;
-}
+  if (node.type === "VariableDeclarator" && node.id.type === "Identifier") {
+    const name = node.id.name;
+    return /(?:^|_)(CLASS_NAME|CLASS_NAMES)$/.test(name) || name.endsWith("ClassName");
+  }
 
-function getPropertyName(node) {
-  if (ts.isIdentifier(node) || ts.isStringLiteral(node)) {
-    return node.text;
+  if (node.type === "CallExpression" || node.type === "OptionalCallExpression") {
+    const { callee } = node;
+    if (callee.type === "Identifier" && CLASS_CALL_NAMES.has(callee.name)) {
+      return true;
+    }
+    if (
+      (callee.type === "MemberExpression" || callee.type === "OptionalMemberExpression") &&
+      !callee.computed &&
+      CLASS_CALL_NAMES.has(callee.property.name)
+    ) {
+      return true;
+    }
   }
 
   return null;
 }
 
-function getCalleeName(expression) {
-  if (ts.isIdentifier(expression)) {
-    return expression.text;
-  }
-
-  if (ts.isPropertyAccessExpression(expression)) {
-    return expression.name.text;
-  }
-
-  return null;
+function isClassProperty(name) {
+  return name === "class" || name === "className";
 }
 
-function getFragment(node, sourceFile, sourceText) {
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-    const start = node.getStart(sourceFile) + 1;
-    const end = node.end - 1;
-    return {
-      end,
-      start,
-      text: sourceText.slice(start, end),
-    };
+function getFragment(node, sourceText) {
+  const isQuoted = node.type === "StringLiteral" || node.type === "DirectiveLiteral";
+  if (!isQuoted && node.type !== "TemplateElement") {
+    return null;
   }
 
-  if (ts.isTemplateHead(node)) {
-    const start = node.getStart(sourceFile) + 1;
-    const end = node.end - 2;
-    return {
-      end,
-      start,
-      text: sourceText.slice(start, end),
-    };
-  }
-
-  if (ts.isTemplateMiddle(node)) {
-    const start = node.getStart(sourceFile) + 1;
-    const end = node.end - 2;
-    return {
-      end,
-      start,
-      text: sourceText.slice(start, end),
-    };
-  }
-
-  if (ts.isTemplateTail(node)) {
-    const start = node.getStart(sourceFile) + 1;
-    const end = node.end - 1;
-    return {
-      end,
-      start,
-      text: sourceText.slice(start, end),
-    };
-  }
-
-  return null;
+  // Babel's template ranges already exclude the delimiters.
+  const quoteWidth = isQuoted ? 1 : 0;
+  const start = node.start + quoteWidth;
+  const end = node.end - quoteWidth;
+  return {
+    column: node.loc.start.column + quoteWidth,
+    end,
+    line: node.loc.start.line,
+    start,
+    text: sourceText.slice(start, end),
+  };
 }
 
-function findFragmentIssues(fragment, sourceFile, filePath) {
+function findFragmentIssues(fragment) {
   const tokenMatches = [...fragment.text.matchAll(/\S+/g)];
   if (tokenMatches.length === 0) {
     return [];
@@ -368,14 +340,15 @@ function findFragmentIssues(fragment, sourceFile, filePath) {
   }
 
   return replacements.map((replacement) => {
-    const position = sourceFile.getLineAndCharacterOfPosition(
-      fragment.start + replacement.startOffset,
-    );
+    const precedingLines = fragment.text
+      .slice(0, replacement.startOffset)
+      .split(/\r\n|[\n\r\u2028\u2029]/);
+    const column =
+      precedingLines.at(-1).length + (precedingLines.length === 1 ? fragment.column : 0);
 
     return {
-      column: position.character + 1,
-      filePath,
-      line: position.line + 1,
+      column: column + 1,
+      line: fragment.line + precedingLines.length - 1,
       nextFragmentText,
       suggestion: replacement.suggestion,
       token: replacement.token,
