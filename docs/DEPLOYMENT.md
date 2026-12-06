@@ -3,6 +3,7 @@
 ## Overview
 
 This frontend is designed to run on Vercel with a separate backend API.
+`package.json` sets Node.js 26.x for Vercel builds and Functions.
 
 Production env vars required by the frontend:
 
