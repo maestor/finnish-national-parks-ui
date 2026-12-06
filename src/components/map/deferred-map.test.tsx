@@ -22,6 +22,8 @@ class MockIntersectionObserver {
   };
 }
 
+const DeferredMapContent = () => <div data-testid="deferred-map-content" />;
+
 describe("DeferredMap", () => {
   beforeEach(() => {
     observers.length = 0;
@@ -38,8 +40,6 @@ describe("DeferredMap", () => {
         <DeferredMapContent />
       </DeferredMap>,
     );
-
-  const DeferredMapContent = () => <div data-testid="deferred-map-content" />;
 
   it("waits for visibility before mounting the map", () => {
     renderDeferredMap();

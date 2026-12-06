@@ -4,6 +4,62 @@ import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { resolveTooltipPosition, Tooltip } from "./tooltip";
 
+const ToggleStatusTooltip = () => {
+  const [isStatusOpen, setIsStatusOpen] = useState(false);
+
+  return (
+    <>
+      <Tooltip
+        content={isStatusOpen ? "Linkki kopioitu" : "Kopioi linkki"}
+        open={isStatusOpen}
+        role={isStatusOpen ? "status" : "tooltip"}
+        suppressInteractionAfterOpen
+        tone={isStatusOpen ? "success" : "default"}
+      >
+        {({ isOpen, tooltipId }) => (
+          <button
+            type="button"
+            aria-describedby={isOpen ? tooltipId : undefined}
+            onClick={() => setIsStatusOpen((current) => !current)}
+          >
+            Avaa
+          </button>
+        )}
+      </Tooltip>
+      <button type="button">Toinen</button>
+    </>
+  );
+};
+
+const DismissibleStatusTooltip = () => {
+  const [isStatusOpen, setIsStatusOpen] = useState(false);
+
+  return (
+    <>
+      <Tooltip
+        content={isStatusOpen ? "Linkki kopioitu" : "Kopioi linkki"}
+        open={isStatusOpen}
+        role={isStatusOpen ? "status" : "tooltip"}
+        suppressInteractionAfterOpen
+        tone={isStatusOpen ? "success" : "default"}
+      >
+        {({ isOpen, tooltipId }) => (
+          <button
+            type="button"
+            aria-describedby={isOpen ? tooltipId : undefined}
+            onClick={() => setIsStatusOpen(true)}
+          >
+            Avaa
+          </button>
+        )}
+      </Tooltip>
+      <button type="button" onClick={() => setIsStatusOpen(false)}>
+        Sulje
+      </button>
+    </>
+  );
+};
+
 describe("Tooltip", () => {
   it("shows tooltip content when the trigger receives keyboard focus", async () => {
     const user = userEvent.setup();
@@ -57,34 +113,7 @@ describe("Tooltip", () => {
   it("suppresses the interaction tooltip after a controlled-open status closes until pointer exit", async () => {
     const user = userEvent.setup();
 
-    const TooltipHarness = () => {
-      const [isStatusOpen, setIsStatusOpen] = useState(false);
-
-      return (
-        <>
-          <Tooltip
-            content={isStatusOpen ? "Linkki kopioitu" : "Kopioi linkki"}
-            open={isStatusOpen}
-            role={isStatusOpen ? "status" : "tooltip"}
-            suppressInteractionAfterOpen
-            tone={isStatusOpen ? "success" : "default"}
-          >
-            {({ isOpen, tooltipId }) => (
-              <button
-                type="button"
-                aria-describedby={isOpen ? tooltipId : undefined}
-                onClick={() => setIsStatusOpen((current) => !current)}
-              >
-                Avaa
-              </button>
-            )}
-          </Tooltip>
-          <button type="button">Toinen</button>
-        </>
-      );
-    };
-
-    render(<TooltipHarness />);
+    render(<ToggleStatusTooltip />);
 
     const trigger = screen.getByRole("button", { name: "Avaa" });
 
@@ -130,36 +159,7 @@ describe("Tooltip", () => {
   it("keeps the default tooltip suppressed when focus leaves the browser after copying", async () => {
     const user = userEvent.setup();
 
-    const TooltipHarness = () => {
-      const [isStatusOpen, setIsStatusOpen] = useState(false);
-
-      return (
-        <>
-          <Tooltip
-            content={isStatusOpen ? "Linkki kopioitu" : "Kopioi linkki"}
-            open={isStatusOpen}
-            role={isStatusOpen ? "status" : "tooltip"}
-            suppressInteractionAfterOpen
-            tone={isStatusOpen ? "success" : "default"}
-          >
-            {({ isOpen, tooltipId }) => (
-              <button
-                type="button"
-                aria-describedby={isOpen ? tooltipId : undefined}
-                onClick={() => setIsStatusOpen(true)}
-              >
-                Avaa
-              </button>
-            )}
-          </Tooltip>
-          <button type="button" onClick={() => setIsStatusOpen(false)}>
-            Sulje
-          </button>
-        </>
-      );
-    };
-
-    render(<TooltipHarness />);
+    render(<DismissibleStatusTooltip />);
 
     const trigger = screen.getByRole("button", { name: "Avaa" });
 

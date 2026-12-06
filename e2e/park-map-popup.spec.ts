@@ -40,7 +40,9 @@ for (const { viewport, colorScheme } of [
       expect((await latestVisit.boundingBox())?.height).toBe(
         (await parkPageLink.boundingBox())?.height,
       );
-      const date = (await latestVisit.innerText()).replace("Viimeisin käynti · ", "");
+      const date = ((await latestVisit.textContent()) ?? "")
+        .trim()
+        .replace("Viimeisin käynti · ", "");
       await latestVisit.tap();
       await expect(page).toHaveURL(
         /\/paikka\/pyha-hakin-kansallispuisto\?visit=\d+#visit-history$/,

@@ -20,7 +20,8 @@ test("a direct-entry visitor can follow the mobile trip trail back to the archiv
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto(href as string);
   const trail = page.getByRole("navigation", { name: "Murupolku" });
-  const title = await page.getByRole("heading", { level: 1 }).innerText();
+  const title = (await page.getByRole("heading", { level: 1 }).textContent()) ?? "";
+  expect(title).toMatch(/\S/);
   const hero = trail.locator("xpath=ancestor::section[1]");
   await expect(hero.getByRole("heading", { level: 1 })).toHaveText(title);
   await expect(trail.locator('[aria-current="page"]')).toHaveText(title);

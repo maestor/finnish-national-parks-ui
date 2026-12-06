@@ -41,7 +41,8 @@ for (const viewport of [
         el.scrollTop = 0;
       });
       const trail = choices.locator("button[aria-pressed]").nth(1);
-      const name = await trail.innerText();
+      const name = (await trail.locator("span").first().textContent()) ?? "";
+      expect(name).toMatch(/\S/);
       await trail.click();
       await expect(location.getByTestId("selection-details")).toContainText(name);
       await expect(location.getByTestId("selection-details")).not.toContainText("Knutersintie");
@@ -171,7 +172,8 @@ test("map touch and overlapping lines select directly", async ({ browser }) => {
     await page.mouse.move(box.x + 354, box.y + 198);
     const label = location.locator("span.pointer-events-none.absolute");
     await expect(label).toBeVisible();
-    const hoveredName = (await label.innerText()).split(" · ")[0];
+    const hoveredName = ((await label.textContent()) ?? "").split(" · ")[0];
+    expect(hoveredName).toMatch(/\S/);
     await page.mouse.click(box.x + 354, box.y + 198);
     await expect(details).toContainText(hoveredName);
     await expect(location.getByRole("button", { name: "Valitse reitti" })).toHaveCount(0);
