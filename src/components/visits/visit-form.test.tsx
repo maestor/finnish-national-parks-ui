@@ -110,7 +110,6 @@ describe("VisitForm", () => {
       method: "POST",
       body: JSON.stringify({
         visitedOn: "2024-06-16",
-        route: null,
         author: null,
         location: null,
         note: null,
@@ -172,8 +171,8 @@ describe("VisitForm", () => {
     expect(screen.getByLabelText(/controlPanel.visits.form.parkLabel/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/controlPanel.visits.form.dateLabel/i)).toBeInTheDocument();
     expect(
-      screen.getByLabelText(/controlPanel.visits.form.routeLabel/i),
-    ).toHaveAccessibleDescription("controlPanel.visits.form.routeHelp");
+      screen.getByLabelText(/controlPanel.visits.form.additionalAreasLabel/i),
+    ).toHaveAccessibleDescription("controlPanel.visits.form.additionalAreasHelp");
     expect(screen.getByLabelText(/controlPanel.visits.form.authorLabel/i)).toBeInTheDocument();
     expect(screen.getByText(/controlPanel.visits.form.noteLabel/i)).toBeInTheDocument();
     expect(
@@ -233,13 +232,16 @@ describe("VisitForm", () => {
     });
     expect(submitButton).toBeDisabled();
 
-    await userEvent.clear(screen.getByLabelText(/controlPanel.visits.form.routeLabel/i));
-    await userEvent.type(screen.getByLabelText(/controlPanel.visits.form.routeLabel/i), "Hetta");
+    await userEvent.clear(screen.getByLabelText(/controlPanel.visits.form.additionalAreasLabel/i));
+    await userEvent.type(
+      screen.getByLabelText(/controlPanel.visits.form.additionalAreasLabel/i),
+      "Hetta",
+    );
     expect(submitButton).toBeEnabled();
 
-    await userEvent.clear(screen.getByLabelText(/controlPanel.visits.form.routeLabel/i));
+    await userEvent.clear(screen.getByLabelText(/controlPanel.visits.form.additionalAreasLabel/i));
     await userEvent.type(
-      screen.getByLabelText(/controlPanel.visits.form.routeLabel/i),
+      screen.getByLabelText(/controlPanel.visits.form.additionalAreasLabel/i),
       "Pallas-Yllästunturin reitti",
     );
     expect(submitButton).toBeDisabled();
@@ -251,8 +253,11 @@ describe("VisitForm", () => {
 
     render(<VisitForm parks={parks} visitToEdit={visitToEdit} />);
 
-    await userEvent.clear(screen.getByLabelText(/controlPanel.visits.form.routeLabel/i));
-    await userEvent.type(screen.getByLabelText(/controlPanel.visits.form.routeLabel/i), "Hetta");
+    await userEvent.clear(screen.getByLabelText(/controlPanel.visits.form.additionalAreasLabel/i));
+    await userEvent.type(
+      screen.getByLabelText(/controlPanel.visits.form.additionalAreasLabel/i),
+      "Hetta",
+    );
 
     await userEvent.click(screen.getByRole("button", { name: /controlPanel.visits.form.submit/i }));
 
@@ -260,7 +265,7 @@ describe("VisitForm", () => {
       method: "PATCH",
       body: JSON.stringify({
         visitedOn: "2024-06-15",
-        route: "Hetta",
+        additionalAreas: ["Hetta"],
         author: "Maija Meikäläinen",
         location: { lat: 67.55, lon: 24.12 },
         note: "Great hike",
@@ -274,7 +279,7 @@ describe("VisitForm", () => {
     });
     expect(mockRefresh).toHaveBeenCalled();
     expect(mockRevalidatePublicCache).toHaveBeenCalledWith({
-      expireImmediately: false,
+      expireImmediately: true,
       parkSlug: "pallas",
       tripSlug: "keski-suomen-kesaretki",
     });
@@ -288,8 +293,11 @@ describe("VisitForm", () => {
     vi.mocked(apiFetch).mockResolvedValueOnce(undefined);
 
     render(<VisitForm parks={parks} visitToEdit={visitToEdit} />);
-    await userEvent.clear(screen.getByLabelText(/controlPanel.visits.form.routeLabel/i));
-    await userEvent.type(screen.getByLabelText(/controlPanel.visits.form.routeLabel/i), "Hetta");
+    await userEvent.clear(screen.getByLabelText(/controlPanel.visits.form.additionalAreasLabel/i));
+    await userEvent.type(
+      screen.getByLabelText(/controlPanel.visits.form.additionalAreasLabel/i),
+      "Hetta",
+    );
     await userEvent.click(
       screen.getByRole("button", { name: /controlPanel.visits.form.saveAndPreview/i }),
     );
@@ -298,7 +306,7 @@ describe("VisitForm", () => {
       method: "PATCH",
       body: JSON.stringify({
         visitedOn: "2024-06-15",
-        route: "Hetta",
+        additionalAreas: ["Hetta"],
         author: "Maija Meikäläinen",
         location: { lat: 67.55, lon: 24.12 },
         note: "Great hike",
@@ -370,7 +378,6 @@ describe("VisitForm", () => {
       method: "POST",
       body: JSON.stringify({
         visitedOn: "2024-06-15",
-        route: null,
         author: null,
         location: { lat: 68.1, lon: 24.9 },
         note: null,
@@ -493,7 +500,7 @@ describe("VisitForm", () => {
 
     const { rerender } = render(<VisitForm parks={parks} visitToEdit={visitToEdit} />);
 
-    const routeField = screen.getByLabelText(/controlPanel.visits.form.routeLabel/i);
+    const routeField = screen.getByLabelText(/controlPanel.visits.form.additionalAreasLabel/i);
     await userEvent.clear(routeField);
     await userEvent.type(routeField, "Hetta");
 

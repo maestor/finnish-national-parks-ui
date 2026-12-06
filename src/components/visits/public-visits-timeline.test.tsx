@@ -722,13 +722,14 @@ describe("PublicVisitsTimeline", () => {
     expect(screen.queryByLabelText("visits.item.note")).not.toBeInTheDocument();
   });
 
-  it("uses a shared row with the free-text kohde before linked trails", () => {
+  it("uses a shared row with a compact badge for each location type", () => {
     renderTimeline(
       [
         {
           ...visits[0],
           featuredImage: { url: "https://example.test/loose-thumb.jpg" },
           imageCount: 3,
+          additionalTrails: ["Metsäpolku"],
           trails: [
             { id: 10, name: "Haukankierros", slug: "haukankierros" },
             { id: 11, name: "Klassarinkierros", slug: "klassarinkierros" },
@@ -749,24 +750,23 @@ describe("PublicVisitsTimeline", () => {
     const badgeRow = within(nuuksioCard).getByText("Punarinnankierros").closest(".flex.flex-wrap");
     assert(badgeRow);
     expect(badgeRow).toHaveClass("flex", "flex-wrap");
-    expect(Array.from(badgeRow.children, (badge) => badge.textContent)).toEqual([
-      "Punarinnankierros",
-      "Haukankierros",
-      "Klassarinkierros",
-    ]);
+    expect(badgeRow.children).toHaveLength(2);
+    expect(badgeRow.children[0]).toHaveTextContent("Punarinnankierros");
+    expect(badgeRow.children[1]).toHaveTextContent("Haukankierros");
+    expect(within(nuuksioCard).getByText("+2")).toBeVisible();
 
     const tripCard = screen.getByRole("heading", { name: "Pallas-Yllastunturi" }).closest("li");
     assert(tripCard);
-    const tripTrail = within(tripCard).getByText("Taivaskeron kierros");
-    const tripPhotoCount = within(tripCard).getByLabelText("visits.item.imageCount");
-    expect(tripTrail.parentElement?.previousElementSibling).toBe(tripPhotoCount);
+    expect(within(tripCard).getByText("Taivaskeron kierros")).toBeVisible();
+    expect(within(tripCard).getByLabelText("visits.item.imageCount")).toBeVisible();
   });
 
-  it("summarizes linked areas in place of the free-text target on a visit card", () => {
+  it("counts a migrated additional area alongside linked areas on a visit card", () => {
     renderTimeline(
       [
         {
           ...visits[0],
+          additionalAreas: ["Punarinnankierros"],
           areas: [
             { id: 20, name: "Aulanko", slug: "aulanko" },
             { id: 21, name: "Linnanpuisto", slug: "linnanpuisto" },
@@ -778,7 +778,7 @@ describe("PublicVisitsTimeline", () => {
     const card = screen.getByRole("link", { name: /Nuuksio/ }).closest("li");
     assert(card);
     expect(within(card).getByText("Aulanko")).toBeVisible();
-    expect(within(card).getByText("+1")).toBeVisible();
+    expect(within(card).getByText("+2")).toBeVisible();
     expect(within(card).getByText("park.additionalAreas")).toBeInTheDocument();
     expect(card).not.toHaveTextContent("Punarinnankierros");
     expect(card).not.toHaveTextContent("Linnanpuisto");

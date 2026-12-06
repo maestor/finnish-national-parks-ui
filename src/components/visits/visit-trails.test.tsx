@@ -70,13 +70,16 @@ it("saves selected park trails with a new visit and resets choices when the park
   await user.click(screen.getByRole("checkbox", { name: "Aulanko" }));
   await user.click(screen.getByRole("checkbox", { name: "Langinkoski" }));
   await user.click(screen.getByRole("checkbox", { name: "Lyhyt polku" }));
+  await user.type(screen.getByLabelText("Lisäalueet"), "Rantaniitty\nVanha kylä");
+  await user.type(screen.getByLabelText("Lisäreitit"), "Metsäpolku\nHarjupolku");
   await user.click(screen.getByRole("button", { name: "Julkaise" }));
   const request = vi.mocked(apiFetch).mock.calls.find(([, options]) => options?.method === "POST");
   expect(request?.[0]).toBe("/api/parks/alue/visits");
   expect(JSON.parse(request?.[1]?.body as string)).toMatchObject({
     trailIds: [20],
     areaIds: [40, 50],
-    route: null,
+    additionalAreas: ["Rantaniitty", "Vanha kylä"],
+    additionalTrails: ["Metsäpolku", "Harjupolku"],
   });
 });
 
@@ -96,14 +99,20 @@ it("offers to switch a linked subarea to its main park before saving a visit", a
   expect(await screen.findByRole("checkbox", { name: "Aulanko" })).toBeEnabled();
 });
 
-it("lets admins clear existing trails without changing the free-text route", async () => {
+it("lets admins clear linked trails and areas while preserving the saved additional areas", async () => {
   const user = userEvent.setup();
   vi.mocked(apiFetch).mockImplementation(async (_path, options) =>
     options?.method === "PATCH" ? {} : { trails, areas },
   );
-  render(<VisitForm parks={parks} visitToEdit={{ ...visit, areas: [areas[2]] }} />, {
-    wrapper: I18nProvider,
-  });
+  render(
+    <VisitForm
+      parks={parks}
+      visitToEdit={{ ...visit, areas: [areas[2]], additionalTrails: ["Oma polku"] }}
+    />,
+    {
+      wrapper: I18nProvider,
+    },
+  );
   const checkbox = await screen.findByRole("checkbox", { name: "Pitkä polku" });
   expect(checkbox).toBeChecked();
   const save = screen.getByRole("button", { name: "Tallenna muutokset" });
@@ -112,14 +121,16 @@ it("lets admins clear existing trails without changing the free-text route", asy
   const inactive = screen.getByRole("checkbox", { name: /^Vanha alue/ });
   expect(inactive).toBeChecked();
   await user.click(inactive);
+  await user.clear(screen.getByLabelText("Lisäreitit"));
   await user.click(save);
   await waitFor(() => expect(save).toBeDisabled());
   const request = vi.mocked(apiFetch).mock.calls.find(([, options]) => options?.method === "PATCH");
   expect(JSON.parse(request?.[1]?.body as string)).toMatchObject({
     trailIds: [],
     areaIds: [],
-    route: "Alkuperäinen reitti",
+    additionalTrails: [],
   });
+  expect(JSON.parse(request?.[1]?.body as string)).not.toHaveProperty("additionalAreas");
 });
 
 it("announces trail loading failure and supports retry without changing selections", async () => {
@@ -170,4 +181,27 @@ it("ignores a late trail response after the park changes and retains unavailable
   await waitFor(() =>
     expect(screen.getByRole("checkbox", { name: "Pitkä polku" })).toBeInTheDocument(),
   );
+});
+
+it("identifies an overlong name on the field and allows correction", async () => {
+  const user = userEvent.setup();
+  vi.mocked(apiFetch).mockResolvedValue({ trails, areas });
+  render(<VisitForm parks={parks} visitToEdit={visit} />, { wrapper: I18nProvider });
+  const field = screen.getByLabelText("Lisäreitit");
+  const save = screen.getByRole("button", { name: "Tallenna muutokset" });
+  fireEvent.change(field, { target: { value: "A".repeat(81) } });
+  await user.click(save);
+  expect(field).toBeInvalid();
+  expect(field).toHaveAccessibleDescription(/Nimi voi olla enintään 80 merkkiä/);
+  expect(vi.mocked(apiFetch).mock.calls.some(([, options]) => options?.method === "PATCH")).toBe(
+    false,
+  );
+  await user.clear(field);
+  await user.type(field, "  Harjupolku  ");
+  await user.click(save);
+  expect(field).not.toBeInvalid();
+  const request = vi.mocked(apiFetch).mock.calls.find(([, options]) => options?.method === "PATCH");
+  expect(JSON.parse(request?.[1]?.body as string)).toMatchObject({
+    additionalTrails: ["Harjupolku"],
+  });
 });

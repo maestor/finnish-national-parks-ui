@@ -3270,6 +3270,8 @@ export interface paths {
                                 visited: boolean;
                             };
                             visits: {
+                                additionalAreas?: string[];
+                                additionalTrails?: string[];
                                 areas?: {
                                     id: number;
                                     name: string;
@@ -3298,6 +3300,7 @@ export interface paths {
                                     lon: number;
                                 } | null;
                                 note: string | null;
+                                /** @deprecated */
                                 route: string | null;
                                 trails?: {
                                     id: number;
@@ -3345,6 +3348,8 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": {
+                        additionalAreas?: string[];
+                        additionalTrails?: string[];
                         areaIds?: number[];
                         trailIds?: number[];
                         author?: string | null;
@@ -3354,6 +3359,7 @@ export interface paths {
                             lon: number;
                         } | null;
                         note?: string | null;
+                        /** @deprecated */
                         route?: string | null;
                         /** @enum {string} */
                         status?: "draft" | "published";
@@ -3371,6 +3377,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            additionalAreas?: string[];
+                            additionalTrails?: string[];
                             areas?: {
                                 id: number;
                                 name: string;
@@ -3399,6 +3407,7 @@ export interface paths {
                                 lon: number;
                             } | null;
                             note: string | null;
+                            /** @deprecated */
                             route: string | null;
                             trails?: {
                                 id: number;
@@ -3500,6 +3509,8 @@ export interface paths {
                     content: {
                         "application/json": {
                             visits: {
+                                additionalAreas?: string[];
+                                additionalTrails?: string[];
                                 areas?: {
                                     id: number;
                                     name: string;
@@ -3528,6 +3539,7 @@ export interface paths {
                                     lon: number;
                                 } | null;
                                 note: string | null;
+                                /** @deprecated */
                                 route: string | null;
                                 trails?: {
                                     id: number;
@@ -3906,6 +3918,8 @@ export interface paths {
                                 visitCount: number;
                             } | null;
                             latestStandaloneVisit: {
+                                additionalAreas?: string[];
+                                additionalTrails?: string[];
                                 areas?: {
                                     id: number;
                                     name: string;
@@ -3917,8 +3931,14 @@ export interface paths {
                                     slug: string;
                                 };
                                 visitedOn: string;
+                                /** @deprecated */
                                 route: string | null;
                                 imageCount: number;
+                                trails?: {
+                                    id: number;
+                                    name: string;
+                                    slug: string;
+                                }[];
                                 descriptionExcerpt: string | null;
                                 featuredImage: {
                                     height: number | null;
@@ -3928,6 +3948,8 @@ export interface paths {
                                 } | null;
                             } | null;
                             featuredVisit: {
+                                additionalAreas?: string[];
+                                additionalTrails?: string[];
                                 areas?: {
                                     id: number;
                                     name: string;
@@ -3939,8 +3961,14 @@ export interface paths {
                                     slug: string;
                                 };
                                 visitedOn: string;
+                                /** @deprecated */
                                 route: string | null;
                                 imageCount: number;
+                                trails?: {
+                                    id: number;
+                                    name: string;
+                                    slug: string;
+                                }[];
                                 descriptionExcerpt: string | null;
                                 featuredImage: {
                                     height: number | null;
@@ -4149,6 +4177,8 @@ export interface paths {
                     content: {
                         "application/json": {
                             visits: {
+                                additionalAreas?: string[];
+                                additionalTrails?: string[];
                                 areas?: {
                                     id: number;
                                     name: string;
@@ -4167,6 +4197,7 @@ export interface paths {
                                     slug: string;
                                     typeLabel: string;
                                 };
+                                /** @deprecated */
                                 route: string | null;
                                 trails?: {
                                     id: number;
@@ -4920,6 +4951,8 @@ export interface paths {
                                             name: string;
                                             slug: string;
                                         } | null;
+                                        additionalAreas?: string[];
+                                        additionalTrails?: string[];
                                         areas?: {
                                             id: number;
                                             name: string;
@@ -4951,6 +4984,8 @@ export interface paths {
                                             name: string;
                                             slug: string;
                                         };
+                                        additionalAreas?: string[];
+                                        additionalTrails?: string[];
                                         areas?: {
                                             id: number;
                                             name: string;
@@ -4984,6 +5019,8 @@ export interface paths {
                                         };
                                         previousVisitDate: string;
                                         revisitCount: number;
+                                        additionalAreas?: string[];
+                                        additionalTrails?: string[];
                                         areas?: {
                                             id: number;
                                             name: string;
@@ -5026,6 +5063,8 @@ export interface paths {
                                                 typeLabel: string;
                                                 typeSlug: string;
                                             };
+                                            additionalAreas?: string[];
+                                            additionalTrails?: string[];
                                             areas?: {
                                                 id: number;
                                                 name: string;
@@ -5050,6 +5089,8 @@ export interface paths {
                                             typeLabel: string;
                                             typeSlug: string;
                                         };
+                                        additionalAreas?: string[];
+                                        additionalTrails?: string[];
                                         areas?: {
                                             id: number;
                                             name: string;
@@ -5644,6 +5685,8 @@ export interface paths {
                                             name: string;
                                             slug: string;
                                         } | null;
+                                        additionalAreas?: string[];
+                                        additionalTrails?: string[];
                                         areas?: {
                                             id: number;
                                             name: string;
@@ -5675,6 +5718,8 @@ export interface paths {
                                             name: string;
                                             slug: string;
                                         };
+                                        additionalAreas?: string[];
+                                        additionalTrails?: string[];
                                         areas?: {
                                             id: number;
                                             name: string;
@@ -5708,6 +5753,8 @@ export interface paths {
                                         };
                                         previousVisitDate: string;
                                         revisitCount: number;
+                                        additionalAreas?: string[];
+                                        additionalTrails?: string[];
                                         areas?: {
                                             id: number;
                                             name: string;
@@ -5750,6 +5797,8 @@ export interface paths {
                                                 typeLabel: string;
                                                 typeSlug: string;
                                             };
+                                            additionalAreas?: string[];
+                                            additionalTrails?: string[];
                                             areas?: {
                                                 id: number;
                                                 name: string;
@@ -5774,6 +5823,8 @@ export interface paths {
                                             typeLabel: string;
                                             typeSlug: string;
                                         };
+                                        additionalAreas?: string[];
+                                        additionalTrails?: string[];
                                         areas?: {
                                             id: number;
                                             name: string;
@@ -5910,6 +5961,8 @@ export interface paths {
                                             name: string;
                                             slug: string;
                                         } | null;
+                                        additionalAreas?: string[];
+                                        additionalTrails?: string[];
                                         areas?: {
                                             id: number;
                                             name: string;
@@ -5950,6 +6003,8 @@ export interface paths {
                                             name: string;
                                             slug: string;
                                         } | null;
+                                        additionalAreas?: string[];
+                                        additionalTrails?: string[];
                                         areas?: {
                                             id: number;
                                             name: string;
@@ -6018,6 +6073,8 @@ export interface paths {
                                             name: string;
                                             slug: string;
                                         };
+                                        additionalAreas?: string[];
+                                        additionalTrails?: string[];
                                         areas?: {
                                             id: number;
                                             name: string;
@@ -6293,6 +6350,8 @@ export interface paths {
                                             name: string;
                                             slug: string;
                                         } | null;
+                                        additionalAreas?: string[];
+                                        additionalTrails?: string[];
                                         areas?: {
                                             id: number;
                                             name: string;
@@ -6333,6 +6392,8 @@ export interface paths {
                                             name: string;
                                             slug: string;
                                         } | null;
+                                        additionalAreas?: string[];
+                                        additionalTrails?: string[];
                                         areas?: {
                                             id: number;
                                             name: string;
@@ -6401,6 +6462,8 @@ export interface paths {
                                             name: string;
                                             slug: string;
                                         };
+                                        additionalAreas?: string[];
+                                        additionalTrails?: string[];
                                         areas?: {
                                             id: number;
                                             name: string;
@@ -6552,6 +6615,8 @@ export interface paths {
                                 kind: "visit";
                                 tripStopOrder: number;
                                 visit: {
+                                    additionalAreas?: string[];
+                                    additionalTrails?: string[];
                                     areas?: {
                                         id: number;
                                         name: string;
@@ -6576,16 +6641,17 @@ export interface paths {
                                         };
                                         typeLabel: string;
                                     };
-                                    route: string | null;
-                                    /** Format: date-time */
-                                    updatedAt: string;
-                                    visitedOn: string;
-                                    imageCount: number;
                                     trails?: {
                                         id: number;
                                         name: string;
                                         slug: string;
                                     }[];
+                                    /** @deprecated */
+                                    route: string | null;
+                                    /** Format: date-time */
+                                    updatedAt: string;
+                                    visitedOn: string;
+                                    imageCount: number;
                                 };
                             } | {
                                 /** @enum {string} */
@@ -6961,6 +7027,8 @@ export interface paths {
                                 kind: "visit";
                                 tripStopOrder: number;
                                 visit: {
+                                    additionalAreas?: string[];
+                                    additionalTrails?: string[];
                                     areas?: {
                                         id: number;
                                         name: string;
@@ -6980,6 +7048,12 @@ export interface paths {
                                         name: string;
                                         slug: string;
                                     };
+                                    trails?: {
+                                        id: number;
+                                        name: string;
+                                        slug: string;
+                                    }[];
+                                    /** @deprecated */
                                     route: string | null;
                                     /** Format: date-time */
                                     updatedAt: string;
@@ -7299,6 +7373,8 @@ export interface paths {
                                 kind: "visit";
                                 tripStopOrder: number;
                                 visit: {
+                                    additionalAreas?: string[];
+                                    additionalTrails?: string[];
                                     areas?: {
                                         id: number;
                                         name: string;
@@ -7318,6 +7394,12 @@ export interface paths {
                                         name: string;
                                         slug: string;
                                     };
+                                    trails?: {
+                                        id: number;
+                                        name: string;
+                                        slug: string;
+                                    }[];
+                                    /** @deprecated */
                                     route: string | null;
                                     /** Format: date-time */
                                     updatedAt: string;
@@ -7499,6 +7581,8 @@ export interface paths {
                                 kind: "visit";
                                 tripStopOrder: number;
                                 visit: {
+                                    additionalAreas?: string[];
+                                    additionalTrails?: string[];
                                     areas?: {
                                         id: number;
                                         name: string;
@@ -7523,16 +7607,17 @@ export interface paths {
                                         };
                                         typeLabel: string;
                                     };
-                                    route: string | null;
-                                    /** Format: date-time */
-                                    updatedAt: string;
-                                    visitedOn: string;
-                                    imageCount: number;
                                     trails?: {
                                         id: number;
                                         name: string;
                                         slug: string;
                                     }[];
+                                    /** @deprecated */
+                                    route: string | null;
+                                    /** Format: date-time */
+                                    updatedAt: string;
+                                    visitedOn: string;
+                                    imageCount: number;
                                 };
                             } | {
                                 /** @enum {string} */
@@ -8585,6 +8670,8 @@ export interface paths {
                     content: {
                         "application/json": {
                             visits: {
+                                additionalAreas?: string[];
+                                additionalTrails?: string[];
                                 areas?: {
                                     id: number;
                                     name: string;
@@ -8613,6 +8700,7 @@ export interface paths {
                                     lon: number;
                                 } | null;
                                 note: string | null;
+                                /** @deprecated */
                                 route: string | null;
                                 trails?: {
                                     id: number;
@@ -8672,6 +8760,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            additionalAreas?: string[];
+                            additionalTrails?: string[];
                             areas?: {
                                 id: number;
                                 name: string;
@@ -8700,6 +8790,7 @@ export interface paths {
                                 lon: number;
                             } | null;
                             note: string | null;
+                            /** @deprecated */
                             route: string | null;
                             trails?: {
                                 id: number;
@@ -8809,6 +8900,8 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": {
+                        additionalAreas?: string[];
+                        additionalTrails?: string[];
                         areaIds?: number[];
                         trailIds?: number[];
                         author?: string | null;
@@ -8818,6 +8911,7 @@ export interface paths {
                             lon: number;
                         } | null;
                         note?: string | null;
+                        /** @deprecated */
                         route?: string | null;
                         /** @enum {string} */
                         status?: "draft" | "published";
@@ -8835,6 +8929,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            additionalAreas?: string[];
+                            additionalTrails?: string[];
                             areas?: {
                                 id: number;
                                 name: string;
@@ -8863,6 +8959,7 @@ export interface paths {
                                 lon: number;
                             } | null;
                             note: string | null;
+                            /** @deprecated */
                             route: string | null;
                             trails?: {
                                 id: number;
@@ -8958,6 +9055,8 @@ export interface paths {
                     content: {
                         "application/json": {
                             visits: {
+                                additionalAreas?: string[];
+                                additionalTrails?: string[];
                                 areas?: {
                                     id: number;
                                     name: string;
@@ -8986,6 +9085,7 @@ export interface paths {
                                     lon: number;
                                 } | null;
                                 note: string | null;
+                                /** @deprecated */
                                 route: string | null;
                                 trails?: {
                                     id: number;
@@ -9071,6 +9171,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            additionalAreas?: string[];
+                            additionalTrails?: string[];
                             areas?: {
                                 id: number;
                                 name: string;
@@ -9099,6 +9201,7 @@ export interface paths {
                                 lon: number;
                             } | null;
                             note: string | null;
+                            /** @deprecated */
                             route: string | null;
                             trails?: {
                                 id: number;

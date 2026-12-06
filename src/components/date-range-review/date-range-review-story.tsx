@@ -29,7 +29,7 @@ import { useStoryProgressNavigation } from "@/components/story/use-story-progres
 import { AppImage } from "@/components/ui/app-image";
 import { Button } from "@/components/ui/button";
 import { PROGRESS_FILL_CLASS_NAME, PROGRESS_TRACK_CLASS_NAME } from "@/components/ui/theme-styles";
-import { VisitTarget } from "@/components/visits/visit-target";
+import { VisitAreaNames } from "@/components/visits/visit-target";
 import { cn } from "@/lib/cn";
 import type {
   DateRangeReviewCard,
@@ -38,6 +38,7 @@ import type {
   DateRangeReviewStoryVisit,
 } from "@/lib/date-range-review";
 import { formatFinnishDate, formatFinnishDateRange, formatFinnishLongDate } from "@/lib/fi-date";
+import { getVisitTrails } from "@/lib/public-visits";
 import { appRoutes } from "@/lib/routes";
 
 interface DateRangeReviewStoryProps {
@@ -222,6 +223,7 @@ const ReviewVisitList = ({
   title: string;
   visits?: DateRangeReviewStoryVisit[];
 }) => {
+  const t = useTranslations("dateRangeReview");
   const normalizedVisits = visits ?? [];
 
   if (normalizedVisits.length === 0) {
@@ -268,7 +270,12 @@ const ReviewVisitList = ({
                     {formatFinnishDate(visit.visitedOn)}
                   </span>
                 </div>
-                <ReviewStoryTrails trails={visit.trails} />
+                <VisitAreaNames
+                  visit={visit}
+                  label={t("story.areasLabel")}
+                  className="block text-sm text-muted-foreground"
+                />
+                <ReviewStoryTrails trails={getVisitTrails(visit)} />
               </div>
             </div>
           </li>
@@ -653,12 +660,12 @@ export const DateRangeReviewStory = ({
                               value={card.totalImageCount}
                             />
                           </div>
-                          <VisitTarget
+                          <VisitAreaNames
                             visit={card.visit}
-                            label={t("story.routeLabel")}
+                            label={t("story.areasLabel")}
                             className="block text-sm text-muted-foreground"
                           />
-                          <ReviewStoryTrails trails={card.visit.trails} />
+                          <ReviewStoryTrails trails={getVisitTrails(card.visit)} />
                           {card.visit.trip !== null && (
                             <p className="text-sm text-muted-foreground">
                               <span className="font-semibold">{t("story.tripLabel")}:</span>{" "}
@@ -739,7 +746,16 @@ export const DateRangeReviewStory = ({
                         }
                         name={park.park.name}
                         dateText={formatFinnishLongDate(park.visitedOn)}
-                        extraContent={<ReviewStoryTrails trails={park.trails} />}
+                        extraContent={
+                          <>
+                            <VisitAreaNames
+                              visit={park}
+                              label={t("story.areasLabel")}
+                              className="block text-sm text-muted-foreground"
+                            />
+                            <ReviewStoryTrails trails={getVisitTrails(park)} />
+                          </>
+                        }
                         className={cn(
                           "border-border bg-control shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.12)]",
                           getMediaRevealClassName(shouldAnimateCardEntry),
@@ -817,7 +833,12 @@ export const DateRangeReviewStory = ({
                         dateText={formatFinnishLongDate(park.visitedOn)}
                         extraContent={
                           <>
-                            <ReviewStoryTrails trails={park.trails} />
+                            <VisitAreaNames
+                              visit={park}
+                              label={t("story.areasLabel")}
+                              className="block text-sm text-muted-foreground"
+                            />
+                            <ReviewStoryTrails trails={getVisitTrails(park)} />
                             <p className="text-sm text-muted-foreground">
                               {t("story.revisitedParkPreviousVisit", {
                                 date: formatFinnishLongDate(park.previousVisitDate),

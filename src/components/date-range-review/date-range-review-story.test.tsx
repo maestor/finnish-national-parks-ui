@@ -330,7 +330,7 @@ const setScrollState = ({
 };
 
 describe("DateRangeReviewStory", () => {
-  it("shows assigned trails alongside the destination on visit and park cards", () => {
+  it("shows additional and linked locations on visit and park cards", () => {
     const trails = [{ id: 91, name: "Metsäpolku", slug: "metsapolku" }];
     const trailStory = {
       ...story,
@@ -345,7 +345,8 @@ describe("DateRangeReviewStory", () => {
               route: "Leiripaikka",
               trip: null,
               visitedOn: "2024-06-01",
-              trails: [...trails, { id: 92, name: "Rantapolku", slug: "rantapolku" }],
+              trails,
+              additionalTrails: ["Rantapolku"],
             },
           };
         }
@@ -357,6 +358,7 @@ describe("DateRangeReviewStory", () => {
                 featuredImage: null,
                 park: { name: "Nuuksio", slug: "nuuksio" },
                 visitedOn: "2024-06-01",
+                additionalAreas: ["Rantaniitty"],
                 trails,
               },
             ],
@@ -390,6 +392,7 @@ describe("DateRangeReviewStory", () => {
     };
     render(<DateRangeReviewStory story={trailStory} mode="public" overview={overview} />);
     expect(screen.getByText("Leiripaikka")).toBeInTheDocument();
+    expect(screen.getByText("Rantaniitty")).toBeVisible();
     expect(screen.getByText("trailsLabel:").parentElement).toHaveTextContent(
       "Metsäpolku, Rantapolku",
     );

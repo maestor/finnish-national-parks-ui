@@ -1,82 +1,81 @@
-import { MapPin } from "lucide-react";
+import { MapPin, Route } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/cn";
-import type { Visit } from "@/lib/parks";
+import { getVisitAreas, getVisitTrails, type VisitLocations } from "@/lib/public-visits";
 
-type Target = Pick<Visit, "route" | "areas">;
-
-export const hasVisitTarget = (visit: Target) =>
-  Boolean(visit.route?.trim() || visit.areas?.length);
-
-export const VisitTarget = ({
+export const VisitAreaNames = ({
   visit,
   label,
   className,
   primaryClassName,
 }: {
-  visit: Target;
+  visit: VisitLocations;
   label?: string;
   className?: string;
   primaryClassName?: string;
 }) => {
-  if (!hasVisitTarget(visit)) return null;
-  const text = visit.route?.trim() || visit.areas?.map(({ name }) => name).join(", ");
+  const names = getVisitAreas(visit)
+    .map(({ name }) => name)
+    .join(", ");
+  if (!names) return null;
   return (
     <span className={className}>
       <span className="min-w-0 wrap-anywhere">
         {label !== undefined && <span className="mr-1 font-semibold">{label}</span>}
-        <span className={primaryClassName}>{text}</span>
+        <span className={primaryClassName}>{names}</span>
       </span>
     </span>
   );
 };
 
-export const VisitTargetBadges = ({
-  visit,
-  className,
-  primaryClassName,
-  variant = "card",
-}: {
-  visit: Target;
+interface VisitLocationBadgeProps {
+  locations: { name: string }[];
+  kind: "area" | "trail";
   className: string;
   primaryClassName?: string;
-  variant?: "header" | "card";
-}) => {
-  const t = useTranslations("park");
-  const text = visit.route?.trim();
-  const areas = visit.areas ?? [];
-  const firstArea = areas[0];
-  const additionalAreaCount = areas.length - 1;
-  const showText = Boolean(text) && (variant === "header" || firstArea === undefined);
-  const textClassName = cn("min-w-0 wrap-anywhere", primaryClassName);
+}
 
+export const VisitLocationBadge = ({
+  locations,
+  kind,
+  className,
+  primaryClassName,
+}: VisitLocationBadgeProps) => {
+  const t = useTranslations("park");
+  const first = locations[0];
+  if (!first) return null;
+
+  const count = locations.length - 1;
+  const Icon = kind === "area" ? MapPin : Route;
+  const countLabel = kind === "area" ? "additionalAreas" : "additionalTrails";
   return (
-    <>
-      {firstArea !== undefined && (
-        <span className={className}>
-          <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className={textClassName}>
-            {firstArea.name}
-            {additionalAreaCount > 0 && (
-              <>
-                {" "}
-                <span className="text-xs font-medium text-muted-foreground">
-                  <span aria-hidden="true">+{additionalAreaCount}</span>
-                  <span className="sr-only">
-                    {t("additionalAreas", { count: additionalAreaCount })}
-                  </span>
-                </span>
-              </>
-            )}
-          </span>
-        </span>
-      )}
-      {showText === true && (
-        <span className={className}>
-          <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className={textClassName}>{text}</span>
-        </span>
-      )}
-    </>
+    <span className={className}>
+      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+      <span className={cn("min-w-0 wrap-anywhere", primaryClassName)}>
+        {first.name}
+        {count > 0 && (
+          <>
+            {" "}
+            <span className="text-xs font-medium text-muted-foreground">
+              <span aria-hidden="true">+{count}</span>
+              <span className="sr-only">{t(countLabel, { count })}</span>
+            </span>
+          </>
+        )}
+      </span>
+    </span>
   );
 };
+
+export const VisitLocationBadges = ({
+  visit,
+  className,
+}: {
+  visit: VisitLocations;
+  className: string;
+}) => (
+  <>
+    <VisitLocationBadge kind="area" locations={getVisitAreas(visit)} className={className} />
+    <VisitLocationBadge kind="trail" locations={getVisitTrails(visit)} className={className} />
+  </>
+);

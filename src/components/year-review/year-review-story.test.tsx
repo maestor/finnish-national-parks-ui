@@ -518,7 +518,7 @@ describe("YearReviewStory", () => {
     );
   });
 
-  it("shows assigned trails alongside the destination on visit and park cards", () => {
+  it("shows additional and linked locations on visit and park cards", () => {
     const trails = [{ id: 91, name: "Metsäpolku", slug: "metsapolku" }];
     const trailStory = {
       ...fallbackStory,
@@ -533,7 +533,8 @@ describe("YearReviewStory", () => {
               route: "Leiripaikka",
               trip: null,
               visitedOn: "2024-06-01",
-              trails: [...trails, { id: 92, name: "Rantapolku", slug: "rantapolku" }],
+              trails,
+              additionalTrails: ["Rantapolku"],
             },
           };
         }
@@ -545,6 +546,7 @@ describe("YearReviewStory", () => {
                 featuredImage: null,
                 park: { name: "Nuuksio", slug: "nuuksio" },
                 visitedOn: "2024-06-01",
+                additionalAreas: ["Rantaniitty"],
                 trails,
               },
             ],
@@ -556,6 +558,7 @@ describe("YearReviewStory", () => {
     };
     render(<YearReviewStory story={trailStory} mode="public" />);
     expect(screen.getByText("Leiripaikka")).toBeInTheDocument();
+    expect(screen.getByText("Rantaniitty")).toBeVisible();
     expect(screen.getByText("trailsLabel:").parentElement).toHaveTextContent(
       "Metsäpolku, Rantapolku",
     );

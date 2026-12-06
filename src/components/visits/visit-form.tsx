@@ -28,6 +28,7 @@ import type {
   VisitWithPark,
 } from "@/lib/parks";
 import { revalidatePublicCache } from "@/lib/public-cache";
+import { getAdditionalVisitAreas } from "@/lib/public-visits";
 import { appRoutes, createPathWithSearchParams } from "@/lib/routes";
 
 interface VisitFormProps {
@@ -35,6 +36,17 @@ interface VisitFormProps {
   visitToEdit?: VisitWithPark;
   defaultParkSlug?: string;
 }
+
+const MAX_ADDITIONAL_LOCATIONS = 50;
+const MAX_ADDITIONAL_LOCATION_NAME_LENGTH = 80;
+const parseAdditionalLocations = (value: string) => [
+  ...new Set(
+    value
+      .split("\n")
+      .map((name) => name.trim())
+      .filter(Boolean),
+  ),
+];
 
 export const VisitForm = ({ parks, visitToEdit, defaultParkSlug }: VisitFormProps) => {
   const t = useTranslations("controlPanel.visits.form");
@@ -47,7 +59,12 @@ export const VisitForm = ({ parks, visitToEdit, defaultParkSlug }: VisitFormProp
   const [visitedOn, setVisitedOn] = useState(
     () => visitToEdit?.visitedOn ?? getCurrentFinnishDate(),
   );
-  const [route, setRoute] = useState(visitToEdit?.route ?? "");
+  const [additionalAreasText, setAdditionalAreasText] = useState(() =>
+    getAdditionalVisitAreas(visitToEdit ?? {}).join("\n"),
+  );
+  const [additionalTrailsText, setAdditionalTrailsText] = useState(
+    () => visitToEdit?.additionalTrails?.join("\n") ?? "",
+  );
   const [trailIds, setTrailIds] = useState<number[]>(
     () => visitToEdit?.trails?.map((trail) => trail.id) ?? [],
   );
@@ -72,17 +89,21 @@ export const VisitForm = ({ parks, visitToEdit, defaultParkSlug }: VisitFormProp
   const [cacheRefreshFailed, setCacheRefreshFailed] = useState(false);
   const [savedSnapshot, setSavedSnapshot] = useState({
     visitedOn: visitToEdit?.visitedOn ?? "",
-    route: visitToEdit?.route ?? "",
+    additionalAreasText,
+    additionalTrailsText,
     author: visitToEdit?.author ?? "",
     location: formatCoordinateInputValue(visitToEdit?.location ?? null),
     note: visitToEdit?.note ?? "",
   });
+  const additionalAreasChanged = additionalAreasText !== savedSnapshot.additionalAreasText;
+  const additionalTrailsChanged = additionalTrailsText !== savedSnapshot.additionalTrailsText;
   const isEditDirty =
     !visitToEdit ||
     trailsChanged ||
     areasChanged ||
     visitedOn !== savedSnapshot.visitedOn ||
-    route !== savedSnapshot.route ||
+    additionalAreasChanged ||
+    additionalTrailsChanged ||
     author !== savedSnapshot.author ||
     location.lat !== savedSnapshot.location.lat ||
     location.lon !== savedSnapshot.location.lon ||
@@ -166,6 +187,24 @@ export const VisitForm = ({ parks, visitToEdit, defaultParkSlug }: VisitFormProp
       validationErrors.location = t("validation.locationInvalid");
     }
 
+    const additionalAreas = parseAdditionalLocations(additionalAreasText);
+    const additionalTrails = parseAdditionalLocations(additionalTrailsText);
+    for (const [field, names, changed] of [
+      ["additionalAreas", additionalAreas, additionalAreasChanged],
+      ["additionalTrails", additionalTrails, additionalTrailsChanged],
+    ] as const) {
+      if (isEditing && !changed) continue;
+      if (
+        names.length > MAX_ADDITIONAL_LOCATIONS ||
+        names.some((name) => name.length > MAX_ADDITIONAL_LOCATION_NAME_LENGTH)
+      ) {
+        validationErrors[field] = t("validation.additionalLocations", {
+          count: MAX_ADDITIONAL_LOCATIONS,
+          length: MAX_ADDITIONAL_LOCATION_NAME_LENGTH,
+        });
+      }
+    }
+
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
@@ -181,7 +220,8 @@ export const VisitForm = ({ parks, visitToEdit, defaultParkSlug }: VisitFormProp
       if (isEditing && visitToEdit) {
         const payload: VisitUpdateRequest = {
           visitedOn,
-          route: route || null,
+          ...(additionalAreasChanged ? { additionalAreas } : {}),
+          ...(additionalTrailsChanged ? { additionalTrails } : {}),
           author: author || null,
           location: parsedLocation.kind === "value" ? parsedLocation.value : null,
           note: note || null,
@@ -194,7 +234,12 @@ export const VisitForm = ({ parks, visitToEdit, defaultParkSlug }: VisitFormProp
           body: JSON.stringify(payload),
         });
         const cacheRefreshed = await revalidateVisitPublicViews({
-          expireImmediately: requestedStatus !== undefined || trailsChanged || areasChanged,
+          expireImmediately:
+            requestedStatus !== undefined ||
+            trailsChanged ||
+            areasChanged ||
+            additionalAreasChanged ||
+            additionalTrailsChanged,
           parkSlug: visitToEdit.park.slug,
           previousTripSlug: visitToEdit.trip?.slug ?? null,
           nextTripSlug: visitToEdit.trip?.slug ?? null,
@@ -205,7 +250,8 @@ export const VisitForm = ({ parks, visitToEdit, defaultParkSlug }: VisitFormProp
         if (requestedStatus) setStatus(requestedStatus);
         setSavedSnapshot({
           visitedOn,
-          route: route || "",
+          additionalAreasText,
+          additionalTrailsText,
           author: author || "",
           location: formatCoordinateInputValue(
             parsedLocation.kind === "value" ? parsedLocation.value : null,
@@ -225,7 +271,8 @@ export const VisitForm = ({ parks, visitToEdit, defaultParkSlug }: VisitFormProp
       } else {
         const payload: VisitCreateRequest = {
           visitedOn,
-          route: route || null,
+          ...(additionalAreas.length > 0 ? { additionalAreas } : {}),
+          ...(additionalTrails.length > 0 ? { additionalTrails } : {}),
           author: author || null,
           location: parsedLocation.kind === "value" ? parsedLocation.value : null,
           note: note || null,
@@ -365,21 +412,38 @@ export const VisitForm = ({ parks, visitToEdit, defaultParkSlug }: VisitFormProp
         />
       )}
 
-      <div className="space-y-2">
-        <Label htmlFor="route">{t("routeLabel")}</Label>
-        <input
-          id="route"
-          aria-describedby="visit-route-help"
-          type="text"
-          value={route}
-          onChange={(e) => setRoute(e.target.value)}
-          placeholder={t("routePlaceholder")}
-          className={`${inputClassName} h-10`}
-        />
-        <p id="visit-route-help" className="text-sm text-muted-foreground">
-          {t("routeHelp")}
-        </p>
-      </div>
+      {(
+        [
+          ["additionalAreas", additionalAreasText, setAdditionalAreasText],
+          ["additionalTrails", additionalTrailsText, setAdditionalTrailsText],
+        ] as const
+      ).map(([field, value, setValue]) => {
+        const inputId = `visit-${field}`;
+        const error = errors[field];
+        return (
+          <div className="space-y-2" key={field}>
+            <Label htmlFor={inputId}>{t(`${field}Label`)}</Label>
+            <textarea
+              id={inputId}
+              aria-describedby={error ? `${inputId}-help ${inputId}-error` : `${inputId}-help`}
+              aria-invalid={Boolean(error)}
+              className={`${inputClassName} min-h-20`}
+              disabled={isSubmitting}
+              rows={3}
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+            />
+            <p id={`${inputId}-help`} className="text-sm text-muted-foreground">
+              {t(`${field}Help`)}
+            </p>
+            {error !== undefined && (
+              <p id={`${inputId}-error`} className="text-sm text-destructive" role="alert">
+                {error}
+              </p>
+            )}
+          </div>
+        );
+      })}
 
       <div className="space-y-2">
         <CoordinateOverrideFields

@@ -10,6 +10,7 @@ for (const width of [1280, 354]) {
     });
     try {
       const page = await context.newPage();
+      page.setDefaultTimeout(7500);
       await page.route("**/auth/session", (route) =>
         route.fulfill({
           json: {
@@ -26,7 +27,10 @@ for (const width of [1280, 354]) {
                 visitedOn: "2026-11-12",
                 createdAt: "2026-11-12",
                 updatedAt: "2026-11-12",
-                route: "Alkuperäinen reitti",
+                route: "Rantaniitty",
+                areas: [{ id: 4, slug: "byabackenin-laakso", name: "Byabäckenin laakso" }],
+                additionalAreas: ["Rantaniitty"],
+                additionalTrails: ["Oma polku"],
                 note: "Käynnin muistiinpanot",
                 author: null,
                 status: "draft",
@@ -37,7 +41,7 @@ for (const width of [1280, 354]) {
                 excludeFromRoute: false,
                 trails: [
                   { id: 1, slug: "byabackenin-polku", name: "Byabäckenin polku" },
-                  { id: 2, slug: "osm-relation-16799804", name: "Bakunkärrin kierros" },
+                  { id: 2, slug: "bakunkarr-rengasreitti", name: "Bakunkärr rengasreitti" },
                   {
                     id: 3,
                     slug: "missing-geometry",
@@ -49,16 +53,29 @@ for (const width of [1280, 354]) {
           },
         }),
       );
-      await page.goto("/paikka/sipoonkorven-kansallispuisto");
+      await page.route("**/api/admin/parks/sipoonkorven-kansallispuisto/visibility", (route) =>
+        route.fulfill({ json: { visibility: "visible" } }),
+      );
+      await page.goto("/paikka/sipoonkorven-kansallispuisto?visit=999999#visit-history");
       const visit = page.locator("#park-visit-999999");
-      await expect(visit.getByRole("heading", { name: "Reitit", exact: true })).toBeVisible();
-      await expect(visit.getByText("Alkuperäinen reitti")).toBeVisible();
-      await expect(visit.locator("h3").first()).toHaveText("Reitit");
-      await visit.scrollIntoViewIfNeeded();
-      await page.screenshot({ path: testInfo.outputPath(`visit-trails-${width}.png`) });
+      const locations = visit.locator("section").filter({
+        has: page.getByRole("heading", { name: "Alueet ja reitit", exact: true }),
+      });
+      await expect(locations.getByText("Rantaniitty")).toBeVisible();
+      await expect(locations.getByText("Oma polku")).toBeVisible();
+      await expect(locations.getByRole("button", { name: /Rantaniitty|Oma polku/ })).toHaveCount(0);
+      await expect(locations.getByRole("link", { name: /Rantaniitty|Oma polku/ })).toHaveCount(0);
+      await expect(visit.getByText("Rantaniitty", { exact: true })).toHaveCount(1);
+      await expect(visit.getByText("Oma polku", { exact: true })).toHaveCount(1);
+      await expect(visit.getByText("+1", { exact: true })).toBeVisible();
+      await expect(visit.getByText("+3", { exact: true })).toHaveCount(0);
+      await expect(visit.getByRole("button", { name: "Piilota lisätiedot" })).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+      await visit.screenshot({ path: testInfo.outputPath(`visit-trails-${width}.png`) });
       const trail = visit.getByRole("button", { name: "Näytä Byabäckenin polku kartalla" });
-      await trail.focus();
-      await page.keyboard.press("Enter");
+      await trail.press("Enter");
       const location = page.locator("#park-location");
       await expect(location).toBeFocused();
       await expect(location.getByTestId("selection-details")).toContainText("Byabäckenin polku");
@@ -69,8 +86,10 @@ for (const width of [1280, 354]) {
       await trail.click();
       await expect(location).toBeFocused();
       await expect(location.getByTestId("selection-details")).toContainText("Byabäckenin polku");
-      await visit.getByRole("button", { name: "Näytä Bakunkärrin kierros kartalla" }).click();
-      await expect(location.getByTestId("selection-details")).toContainText("Bakunkärrin kierros");
+      await visit.getByRole("button", { name: "Näytä Bakunkärr rengasreitti kartalla" }).click();
+      await expect(location.getByTestId("selection-details")).toContainText(
+        "Bakunkärr rengasreitti",
+      );
       await expect(location.locator(".maplibregl-map")).toHaveCount(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
       await visit.getByRole("button", { name: "Piilota lisätiedot" }).click();
