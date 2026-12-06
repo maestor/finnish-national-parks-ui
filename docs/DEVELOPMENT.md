@@ -486,13 +486,13 @@ Saved-content previews live at the canonical Finnish URLs `/hallinta/kaynnit/[id
 
 ## Regenerating API Types
 
-When the backend OpenAPI spec changes:
+When the backend OpenAPI spec changes, run the sibling API on port `3004` with R2 configured or `MEMORY_STORAGE=true` so the schema includes image routes. To generate against a disposable local API, run `PORT=3004 DATABASE_URL=:memory: MEMORY_STORAGE=true npm start` from the API repository.
 
 ```bash
 npm run generate:api-types
 ```
 
-This fetches `http://localhost:3004/openapi.json` and overwrites `src/lib/api-types.ts`.
+The command uses the pinned `openapi-typesafe` CLI to fetch `http://localhost:3004/openapi.json` and overwrite `src/lib/api-types.ts`.
 
 **Do not hand-edit generated files.**
 
