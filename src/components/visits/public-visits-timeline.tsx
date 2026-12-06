@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, CalendarRange, Footprints, Images, Route, TentTree } from "lucide-react";
+import { ArrowUp, CalendarRange, Footprints, Images, TentTree } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -27,13 +27,14 @@ import {
 } from "@/components/ui/public-memory-card-styles";
 import { Select } from "@/components/ui/select";
 import { IMAGE_OVERLAY_LABEL_CLASS_NAME } from "@/components/ui/theme-styles";
-import { hasVisitTarget, VisitTargetBadges } from "@/components/visits/visit-target";
+import { VisitLocationBadges } from "@/components/visits/visit-target";
 import { cn } from "@/lib/cn";
 import { formatFinnishDate, formatFinnishDateRange } from "@/lib/fi-date";
 import { renderMultilineText } from "@/lib/multiline-text";
 import {
   createParkVisitHref,
   createPublicVisitsHref,
+  hasVisitLocations,
   type PublicVisitedMagnetParksModel,
   type PublicVisitMonthOption,
   type PublicVisitsMapMarker,
@@ -311,11 +312,11 @@ const PublicVisitsTimelineContent = ({
 
   const renderVisitBadges = (visit: PublicVisitTimelineVisitItem["visit"]) => {
     const showImageCount = visit.imageCount > 0 && visit.featuredImage === null;
-    if (!hasVisitTarget(visit) && !visit.trails?.length && !showImageCount) return null;
+    if (!hasVisitLocations(visit) && !showImageCount) return null;
 
     return (
       <div className="mt-2 flex flex-wrap gap-1.5">
-        <VisitTargetBadges visit={visit} className={PUBLIC_ROUTE_BADGE_CLASS_NAME} />
+        <VisitLocationBadges visit={visit} className={PUBLIC_ROUTE_BADGE_CLASS_NAME} />
         {showImageCount === true && (
           <span
             aria-label={t("item.imageCount", { count: visit.imageCount })}
@@ -326,12 +327,6 @@ const PublicVisitsTimelineContent = ({
             {visit.imageCount}
           </span>
         )}
-        {visit.trails?.map((trail) => (
-          <span key={trail.id} className={PUBLIC_ROUTE_BADGE_CLASS_NAME}>
-            <Route className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 wrap-break-word">{trail.name}</span>
-          </span>
-        ))}
       </div>
     );
   };

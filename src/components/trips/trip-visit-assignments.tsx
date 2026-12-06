@@ -14,6 +14,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { AdminTableFilters } from "@/components/admin/admin-table-filters";
+import { PUBLIC_META_BADGE_CLASS_NAME } from "@/components/layout/public-page-styles";
 import { LocationSuggestionInput } from "@/components/location/location-suggestion-input";
 import { useSnackbar } from "@/components/providers/snackbar-provider";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,7 @@ import {
   LONG_TEXTAREA_MAX_LENGTH,
   TextareaWithCounter,
 } from "@/components/ui/textarea-with-counter";
-import { VisitTarget } from "@/components/visits/visit-target";
+import { VisitLocationBadges } from "@/components/visits/visit-target";
 import { apiFetch } from "@/lib/api";
 import { formatFinnishDate } from "@/lib/fi-date";
 import {
@@ -33,6 +34,7 @@ import {
 } from "@/lib/location";
 import type { VisitUpdateRequest, VisitWithPark } from "@/lib/parks";
 import { revalidatePublicCache } from "@/lib/public-cache";
+import { getVisitAreas, getVisitTrails, hasVisitLocations } from "@/lib/public-visits";
 import {
   getTripStopDisplayName,
   type TripDetail,
@@ -544,8 +546,8 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
       const matchesPark = selectedParkSlug ? visit.park.slug === selectedParkSlug : true;
       const haystack = [
         visit.park.name,
-        visit.route ?? "",
-        ...(visit.areas?.map(({ name }) => name) ?? []),
+        ...getVisitAreas(visit).map(({ name }) => name),
+        ...getVisitTrails(visit).map(({ name }) => name),
         visit.visitedOn,
         visit.author ?? "",
       ]
@@ -1151,6 +1153,9 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
           park: visit.park,
           route: visit.route,
           areas: visit.areas,
+          trails: visit.trails,
+          additionalAreas: visit.additionalAreas,
+          additionalTrails: visit.additionalTrails,
           updatedAt: visit.updatedAt,
           visitedOn: visit.visitedOn,
         },
@@ -2139,10 +2144,14 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
                             </div>
                             {isVisit ? (
                               <>
-                                <VisitTarget
-                                  visit={item.visit}
-                                  className="block text-sm text-muted-foreground"
-                                />
+                                {hasVisitLocations(item.visit) && (
+                                  <div className="flex flex-wrap gap-1">
+                                    <VisitLocationBadges
+                                      visit={item.visit}
+                                      className={PUBLIC_META_BADGE_CLASS_NAME}
+                                    />
+                                  </div>
+                                )}
                                 {item.visit.excludeFromRoute === true && (
                                   <p className="text-sm font-medium text-link">
                                     {t("excludedFromRoute")}
@@ -2294,10 +2303,14 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
                         <td className="px-4 py-3">
                           <div className="space-y-1">
                             <p className="font-medium">{visit.park.name}</p>
-                            <VisitTarget
-                              visit={visit}
-                              className="block text-sm text-muted-foreground"
-                            />
+                            {hasVisitLocations(visit) && (
+                              <div className="flex flex-wrap gap-1">
+                                <VisitLocationBadges
+                                  visit={visit}
+                                  className={PUBLIC_META_BADGE_CLASS_NAME}
+                                />
+                              </div>
+                            )}
                           </div>
                         </td>
                         <td className="w-28 px-4 py-3 align-top whitespace-nowrap text-muted-foreground">

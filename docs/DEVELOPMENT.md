@@ -470,16 +470,22 @@ or trail or focusing its chooser button strengthens its outline and fades the
 other areas and trails. When the preview ends, the map restores the selection.
 The mobile **Karttavalinta** dialog keeps page scrolling locked while its
 list scrolls independently. Area hover labels show the name and
-the stored size in square kilometres when available. Park and trip visit
-headers follow the date with the first linked area, a count of any additional
-areas, and the trimmed **Kohde** text when set. Both badges use a map pin.
-Timeline and home visit cards
-prefer the linked-area badge and fall back to **Kohde**. When a park or trip
-visit has linked areas or trails, its expanded details show both types in one
-**Alueet ja reitit** section, with areas first.
-Assignments still contribute to the visited marks and date links when a visit has
-free text. Review shares read area references from their saved snapshots. Refresh
-or republish a share to pick up later edits.
+the stored size in square kilometres when available.
+
+**Lisäalueet** and **Lisäreitit** accept one name per line on the visit form.
+Public visit cards show the first area and trail with a count of the remaining
+names in each group. Park visit headers show a single area badge with the first
+area and a count of the remaining linked and manually entered areas. Trip visit
+locations appear in the expanded details. Expanded park and trip visits show
+every name in **Alueet ja reitit**, with linked names first within each type.
+Linked locations retain their map or park navigation where available.
+Manually entered names appear as plain badges.
+
+Apply the API migration and deploy the API before rolling out the UI. Expire
+the home, visits timeline, park detail and trip detail cache tags during
+rollout. Edits to either list request immediate expiry through the existing
+authenticated revalidation flow. Review shares continue to display their saved
+snapshots. Refresh or republish a share to pick up later edits.
 
 Saved-content previews live at the canonical Finnish URLs `/hallinta/kaynnit/[id]/esikatselu` and `/hallinta/retket/[id]/esikatselu`. Their English implementation routes are under `/control-panel/.../preview`. Both are dynamic, noindex, and fetch private no-store API data. Trip preview route and gallery requests use authenticated preview endpoints; preview images bypass Next image optimization so private signed URLs do not create shared derivatives. Public trip rendering keeps its existing anonymous endpoints and cache tags.
 

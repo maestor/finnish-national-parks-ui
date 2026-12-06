@@ -292,7 +292,32 @@ export const createPublicVisitsHref = ({
   return query ? `${appRoutes.visits}?${query}` : appRoutes.visits;
 };
 
-export const getVisitDetailAreas = (visit: Pick<Visit, "areas">) => visit.areas;
+export type VisitLocations = Pick<
+  Visit,
+  "areas" | "additionalAreas" | "trails" | "additionalTrails"
+> & {
+  route?: Visit["route"];
+};
+
+type VisitLocation = { id?: number; name: string; slug?: string };
+
+export const getAdditionalVisitAreas = ({ additionalAreas, route }: VisitLocations) => {
+  const legacyArea = route?.trim();
+  return additionalAreas ?? (legacyArea ? [legacyArea] : []);
+};
+
+export const getVisitAreas = (visit: VisitLocations): VisitLocation[] => [
+  ...(visit.areas ?? []),
+  ...getAdditionalVisitAreas(visit).map((name) => ({ name })),
+];
+
+export const getVisitTrails = (visit: VisitLocations): VisitLocation[] => [
+  ...(visit.trails ?? []),
+  ...(visit.additionalTrails ?? []).map((name) => ({ name })),
+];
+
+export const hasVisitLocations = (visit: VisitLocations) =>
+  getVisitAreas(visit).length > 0 || getVisitTrails(visit).length > 0;
 
 export const createParkVisitHref = ({
   parkSlug,

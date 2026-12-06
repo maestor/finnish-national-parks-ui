@@ -37,7 +37,6 @@ import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { VisitImageGallery } from "@/components/visits/visit-image-gallery";
 import { VisitLocationSections } from "@/components/visits/visit-location-sections";
-import { VisitTargetBadges } from "@/components/visits/visit-target";
 import { useAuth } from "@/hooks/use-auth";
 import { apiPublicFetch } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -84,8 +83,6 @@ interface ImageDetailsState extends PublicTripVisitImagesResponse {
   status: "loading" | "ready" | "error";
 }
 
-const VISIT_TARGET_BADGE_CLASS_NAME =
-  "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border theme-memory px-2.5 py-1 text-sm leading-tight font-semibold text-emerald-900 shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.55)] dark:text-emerald-200 dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.08)]";
 const IMAGE_BADGE_CLASS_NAME =
   "inline-flex items-center gap-1.5 rounded-full border border-border theme-memory px-2.5 py-1 text-sm leading-none font-semibold text-link shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.55)] dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.08)]";
 const ITINERARY_NUMBER_BADGE_CLASS_NAME =
@@ -744,19 +741,12 @@ export const PublicTripPage = ({ trip, isPreview = false }: PublicTripPageProps)
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                               <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                                  <time
-                                    dateTime={item.visit.visitedOn}
-                                    className="text-sm font-medium text-link"
-                                  >
-                                    {formatFinnishDate(item.visit.visitedOn)}
-                                  </time>
-                                  <VisitTargetBadges
-                                    visit={item.visit}
-                                    variant="header"
-                                    className={VISIT_TARGET_BADGE_CLASS_NAME}
-                                  />
-                                </div>
+                                <time
+                                  dateTime={item.visit.visitedOn}
+                                  className="block text-sm font-medium text-link"
+                                >
+                                  {formatFinnishDate(item.visit.visitedOn)}
+                                </time>
                                 <div className="mt-2">
                                   <span className={VISIT_KIND_BADGE_CLASS_NAME}>
                                     {t("visitLabel")}

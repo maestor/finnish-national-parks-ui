@@ -21,7 +21,7 @@ describe("VisitAccordion", () => {
     {
       id: 1,
       visitedOn: "2024-01-15",
-      route: "Talvireitti",
+      route: null,
       excludeFromRoute: false,
       author: null,
       location: null,
@@ -135,61 +135,49 @@ describe("VisitAccordion", () => {
       />,
     );
     expect(screen.getByRole("heading", { name: "park.areasAndTrailsTitle" })).toBeInTheDocument();
-    expect(screen.getByText("Polku")).toBeInTheDocument();
+    expect(screen.getByText("Polku")).toBeVisible();
     expect(screen.getByRole("button", { name: "park.hideDetails" })).toHaveAttribute(
       "aria-expanded",
       "true",
     );
   });
 
-  it("shows linked areas and free text after the date and keeps the full details available", () => {
+  it("counts linked and additional areas together in the header and shows every location in details", () => {
     const visit = {
       ...visits[0],
+      route: "Rantaniitty",
+      additionalAreas: ["Rantaniitty", "Saarenkärki"],
+      additionalTrails: ["Metsäpolku"],
       areas: [
         { id: 9, name: "Aulanko", slug: "aulanko" },
         { id: 10, name: "Linnanpuisto", slug: "linnanpuisto" },
       ],
+      trails: [{ id: 11, name: "Polku", slug: "polku" }],
     };
-    const { rerender } = render(<VisitAccordion visits={[visit]} parkSlug="pallas" />);
+    render(<VisitAccordion visits={[visit]} parkSlug="pallas" />);
     const details = document.getElementById("visit-details-1");
     if (!details) throw new Error("Expected expandable visit details");
     const panel = within(details);
     const date = screen.getByText("15.1.2024");
     const headerArea = screen.getAllByText("Aulanko")[0];
-    const target = screen.getByText("Talvireitti");
     expect(date.compareDocumentPosition(headerArea)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(headerArea.compareDocumentPosition(target)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(screen.getByText("+1")).toBeVisible();
+    expect(screen.getByText("+3")).toBeVisible();
+    expect(screen.queryByText("+1")).not.toBeInTheDocument();
+    expect(screen.getByText("Rantaniitty")).toBe(panel.getByText("Rantaniitty"));
+    expect(screen.getByText("Saarenkärki")).toBe(panel.getByText("Saarenkärki"));
+    expect(screen.getByText("Polku")).toBe(panel.getByText("Polku"));
     expect(panel.getByRole("heading", { name: "park.areasAndTrailsTitle" })).toBeVisible();
-    expect(panel.getByText("Aulanko")).toBeVisible();
-    expect(panel.getByText("Linnanpuisto")).toBeVisible();
-    expect(panel.queryByText("Talvireitti")).not.toBeInTheDocument();
-
-    rerender(
-      <VisitAccordion
-        parkSlug="pallas"
-        visits={[{ ...visit, route: "  ", trails: [{ id: 11, name: "Polku", slug: "polku" }] }]}
-      />,
-    );
-    expect(screen.getAllByText("Aulanko").length).toBeGreaterThan(0);
-    expect(panel.getByRole("heading", { name: "park.areasAndTrailsTitle" })).toBeVisible();
-    expect(panel.getByText("Linnanpuisto")).toBeVisible();
-    expect(panel.getByText("Polku")).toBeVisible();
-    expect(
-      within(panel.getByRole("list"))
-        .getAllByRole("listitem")
-        .map((item) => item.textContent),
-    ).toEqual(["Aulanko", "Linnanpuisto", "Polku"]);
-
-    rerender(
-      <VisitAccordion
-        parkSlug="pallas"
-        visits={[{ ...visit, trails: [{ id: 11, name: "Polku", slug: "polku" }] }]}
-      />,
-    );
-    expect(panel.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
-      "park.areasAndTrailsTitle",
+    expect(panel.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Aulanko",
+      "Linnanpuisto",
+      "Rantaniitty",
+      "Saarenkärki",
+      "Polku",
+      "Metsäpolku",
     ]);
+    expect(panel.getByRole("link", { name: "Aulanko" })).toHaveAttribute("href", "/paikka/aulanko");
+    expect(panel.getByText("Rantaniitty").closest("a, button")).toBeNull();
+    expect(panel.getByText("Metsäpolku").closest("a, button")).toBeNull();
   });
 
   it("shows expandable items for visits with notes, images or authors", () => {
@@ -270,11 +258,11 @@ describe("VisitAccordion", () => {
     expect(screen.getAllByRole("button", { name: "park.hideDetails" })).toHaveLength(1);
   });
 
-  it("displays route badge when present", () => {
+  it("displays an area badge for a legacy target", () => {
     render(<VisitAccordion visits={visits} parkSlug="pallas" />);
 
-    expect(screen.getByText("Pallas-reitti")).toBeInTheDocument();
-    expect(screen.getByText("Nuuksion reitti")).toBeInTheDocument();
+    expect(screen.getAllByText("Pallas-reitti")[0]).toBeVisible();
+    expect(screen.getAllByText("Nuuksion reitti")[0]).toBeVisible();
   });
 
   it("displays author details with Finnish creation and update dates", () => {

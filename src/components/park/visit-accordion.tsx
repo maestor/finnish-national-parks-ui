@@ -10,10 +10,10 @@ import { MarkdownContent } from "@/components/ui/markdown-content";
 import { EditVisitLink } from "@/components/visits/edit-visit-link";
 import { VisitImageGallery } from "@/components/visits/visit-image-gallery";
 import { VisitLocationSections } from "@/components/visits/visit-location-sections";
-import { hasVisitTarget, VisitTargetBadges } from "@/components/visits/visit-target";
+import { VisitLocationBadge } from "@/components/visits/visit-target";
 import { formatFinnishDate } from "@/lib/fi-date";
 import type { Visit } from "@/lib/parks";
-import { createParkVisitHref, getVisitDetailAreas } from "@/lib/public-visits";
+import { createParkVisitHref, getVisitAreas, hasVisitLocations } from "@/lib/public-visits";
 import { appRoutes } from "@/lib/routes";
 import { getVisitSeason, SEASON_EMOJIS } from "@/lib/seasons";
 
@@ -51,14 +51,7 @@ const HEADER_ACTION_CLASS_NAME =
 
 const hasExpandableContent = (visit: Visit, hasTrip: boolean) => {
   const hasImages = (visit.images?.length ?? 0) > 0;
-  return (
-    !!visit.note ||
-    !!visit.author ||
-    hasTrip ||
-    hasImages ||
-    (getVisitDetailAreas(visit)?.length ?? 0) > 0 ||
-    (visit.trails?.length ?? 0) > 0
-  );
+  return !!visit.note || !!visit.author || hasTrip || hasImages || hasVisitLocations(visit);
 };
 
 const getSeasonPresentation = (dateStr: string): SeasonPresentation => {
@@ -184,6 +177,7 @@ export const VisitAccordion = ({
         const number = visitNumbers.get(visit.id) ?? 0;
         const imageCount = visit.images?.length ?? 0;
         const hasImages = imageCount > 0;
+        const areas = getVisitAreas(visit);
         const trip = isPreview ? null : visit.trip;
         const isExpandable = visitHasExpandableContent(visit);
         const isHighlighted = initialOpenVisitId === visit.id;
@@ -226,11 +220,11 @@ export const VisitAccordion = ({
                   {formatFinnishDate(visit.visitedOn)}
                 </time>
               </div>
-              {(hasVisitTarget(visit) || hasImages || isDraft) && (
+              {(areas.length > 0 || hasImages || isDraft) && (
                 <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 @xl:col-span-1 @xl:col-start-2 @xl:row-start-1 @xl:min-h-8">
-                  <VisitTargetBadges
-                    visit={visit}
-                    variant="header"
+                  <VisitLocationBadge
+                    kind="area"
+                    locations={areas}
                     className={`${WRAPPING_BADGE_CLASS_NAME} border-emerald-200/70 text-emerald-900 dark:border-emerald-300/15 dark:text-emerald-200`}
                     primaryClassName="text-balance"
                   />

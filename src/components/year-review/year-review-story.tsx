@@ -26,9 +26,10 @@ import { useStoryProgressNavigation } from "@/components/story/use-story-progres
 import { AppImage } from "@/components/ui/app-image";
 import { Button } from "@/components/ui/button";
 import { PROGRESS_FILL_CLASS_NAME, PROGRESS_TRACK_CLASS_NAME } from "@/components/ui/theme-styles";
-import { hasVisitTarget, VisitTarget } from "@/components/visits/visit-target";
+import { VisitAreaNames } from "@/components/visits/visit-target";
 import { cn } from "@/lib/cn";
 import { formatFinnishDateRange, formatFinnishLongDate } from "@/lib/fi-date";
+import { getVisitAreas, getVisitTrails } from "@/lib/public-visits";
 import { appRoutes } from "@/lib/routes";
 import { SEASON_EMOJIS } from "@/lib/seasons";
 import type {
@@ -635,12 +636,12 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                       ) : null}
 
                       <div className="grid content-start gap-3">
-                        {hasVisitTarget(card.visit) && (
+                        {getVisitAreas(card.visit).length > 0 && (
                           <div className={METRIC_TILE_CLASS_NAME}>
                             <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                              {t("story.routeLabel")}
+                              {t("story.areasLabel")}
                             </p>
-                            <VisitTarget
+                            <VisitAreaNames
                               visit={card.visit}
                               className="mt-2 block text-foreground"
                               primaryClassName="text-xl font-semibold"
@@ -648,7 +649,7 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                           </div>
                         )}
                         <ReviewStoryTrails
-                          trails={card.visit.trails}
+                          trails={getVisitTrails(card.visit)}
                           className={METRIC_TILE_CLASS_NAME}
                           variant="tile"
                         />
@@ -767,12 +768,12 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                                 </p>
                               </div>
                             </div>
-                            <VisitTarget
+                            <VisitAreaNames
                               visit={card.visit}
-                              label={t("story.routeLabel")}
+                              label={t("story.areasLabel")}
                               className="block text-sm text-muted-foreground"
                             />
-                            <ReviewStoryTrails trails={card.visit.trails} />
+                            <ReviewStoryTrails trails={getVisitTrails(card.visit)} />
                             {card.visit.trip !== null && (
                               <p className="text-sm text-muted-foreground">
                                 <span className="font-semibold">{t("story.tripLabel")}:</span>{" "}
@@ -1040,7 +1041,16 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                           }
                           name={parkMoment.park.name}
                           dateText={formatVisitDate(parkMoment.visitedOn)}
-                          extraContent={<ReviewStoryTrails trails={parkMoment.trails} />}
+                          extraContent={
+                            <>
+                              <VisitAreaNames
+                                visit={parkMoment}
+                                label={t("story.areasLabel")}
+                                className="block text-sm text-muted-foreground"
+                              />
+                              <ReviewStoryTrails trails={getVisitTrails(parkMoment)} />
+                            </>
+                          }
                         />
                       ))}
                     </div>

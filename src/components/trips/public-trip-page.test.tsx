@@ -428,9 +428,6 @@ describe("PublicTripPage", () => {
     expect(screen.queryByRole("button", { name: "map.loadDeferredMap" })).not.toBeInTheDocument();
     expect(screen.getByText("tripPage.routeDistanceLabel")).toBeInTheDocument();
     expect(screen.getByText("tripPage.itineraryDescription")).toBeInTheDocument();
-    expect(screen.getByText("Punarinnankierros").closest(".text-emerald-900")).toHaveClass(
-      "text-emerald-900",
-    );
     expect(screen.getByText("1 tripPage.imageCount")).toHaveClass("text-link");
     expect(screen.queryByText("Helsinki")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "tripPage.copyTripPageLink" })).toBeInTheDocument();
@@ -846,7 +843,7 @@ describe("PublicTripPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("puts linked areas and free text after a trip visit date and expands to show all areas", async () => {
+  it("shows all visit locations only in the expanded trip visit details", async () => {
     const user = userEvent.setup();
     const base = createTripWithoutExpandableThirdVisit();
     render(
@@ -859,7 +856,10 @@ describe("PublicTripPage", () => {
                   ...item,
                   visit: {
                     ...item.visit,
-                    route: "Iltakierros",
+                    route: "Rantaniitty",
+                    additionalAreas: ["Rantaniitty", "Saarenkärki"],
+                    additionalTrails: ["Metsäpolku"],
+                    trails: [{ id: 11, name: "Rantareitti", slug: "rantareitti" }],
                     areas: [
                       { id: 9, name: "Aulanko", slug: "aulanko" },
                       { id: 10, name: "Linnanpuisto", slug: "linnanpuisto" },
@@ -874,20 +874,24 @@ describe("PublicTripPage", () => {
     const visitCard = screen.getByRole("link", { name: "Pallas-Yllästunturi" }).closest("li");
     if (!visitCard) throw new Error("Expected visit card");
     const card = within(visitCard);
-    const date = card.getByText("18.6.2024");
-    const headerArea = card.getAllByText("Aulanko")[0];
-    const target = card.getByText("Iltakierros");
-    expect(date.compareDocumentPosition(headerArea)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(headerArea.compareDocumentPosition(target)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(card.getByText("+1")).toBeVisible();
+    expect(card.getByText("18.6.2024")).toBeVisible();
+    const details = card.getByText("Aulanko").closest("[inert]");
+    expect(details).toContainElement(card.getByText("Rantaniitty"));
+    expect(details).toContainElement(card.getByText("Saarenkärki"));
+    expect(details).toContainElement(card.getByText("Rantareitti"));
+    expect(details).toContainElement(card.getByText("Metsäpolku"));
+    expect(card.queryByText(/^\+\d+$/)).not.toBeInTheDocument();
     expect(card.queryByRole("link", { name: /Aulanko/ })).not.toBeInTheDocument();
     expect(
       card.queryByRole("heading", { name: "park.areasAndTrailsTitle" }),
     ).not.toBeInTheDocument();
     await user.click(card.getByRole("button", { name: "tripPage.showVisit" }));
     expect(card.getByRole("heading", { name: "park.areasAndTrailsTitle", level: 4 })).toBeVisible();
-    expect(card.getAllByText("Aulanko").length).toBeGreaterThan(0);
-    expect(card.getAllByText("Linnanpuisto").length).toBeGreaterThan(0);
+    expect(details).not.toHaveAttribute("inert");
+    expect(card.getByText("Linnanpuisto")).toBeVisible();
+    expect(card.getByText("Rantaniitty")).toBeVisible();
+    expect(card.getByText("Saarenkärki").closest("a, button")).toBeNull();
+    expect(card.getByText("Metsäpolku").closest("a, button")).toBeNull();
     expect(card.getByRole("link", { name: /Aulanko/ })).toHaveAttribute("href", "/paikka/aulanko");
     expect(mockFetch).not.toHaveBeenCalled();
   });

@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { AdminTableFilters } from "@/components/admin/admin-table-filters";
+import { PUBLIC_META_BADGE_CLASS_NAME } from "@/components/layout/public-page-styles";
 import { EditVisitLink } from "@/components/visits/edit-visit-link";
-import { hasVisitTarget, VisitTarget } from "@/components/visits/visit-target";
+import { VisitLocationBadges } from "@/components/visits/visit-target";
 import type { VisitWithPark } from "@/lib/parks";
+import { getVisitAreas, getVisitTrails, hasVisitLocations } from "@/lib/public-visits";
 import { appRoutes } from "@/lib/routes";
 
 interface VisitListProps {
@@ -66,8 +68,8 @@ export const VisitList = ({ visits }: VisitListProps) => {
       : true;
     const haystack = [
       visit.park.name,
-      visit.route ?? "",
-      ...(visit.areas?.map(({ name }) => name) ?? []),
+      ...getVisitAreas(visit).map(({ name }) => name),
+      ...getVisitTrails(visit).map(({ name }) => name),
       visit.visitedOn,
     ]
       .join(" ")
@@ -137,7 +139,7 @@ export const VisitList = ({ visits }: VisitListProps) => {
             <thead className="bg-control">
               <tr>
                 <th className="px-4 py-3 text-left font-medium">{t("parkName")}</th>
-                <th className="px-4 py-3 text-left font-medium">{t("route")}</th>
+                <th className="px-4 py-3 text-left font-medium">{t("locations")}</th>
                 <th className="px-4 py-3 text-left font-medium">{t("visitDate")}</th>
                 <th className="px-4 py-3 text-left font-medium">{t("publicationStatus")}</th>
                 <th className="px-4 py-3 text-center font-medium">{t("noteStatus")}</th>
@@ -154,7 +156,16 @@ export const VisitList = ({ visits }: VisitListProps) => {
                     </Link>
                   </td>
                   <td className="px-4 py-3">
-                    {hasVisitTarget(visit) ? <VisitTarget visit={visit} /> : "–"}
+                    {hasVisitLocations(visit) ? (
+                      <div className="flex flex-wrap gap-1">
+                        <VisitLocationBadges
+                          visit={visit}
+                          className={PUBLIC_META_BADGE_CLASS_NAME}
+                        />
+                      </div>
+                    ) : (
+                      "–"
+                    )}
                   </td>
                   <td className="px-4 py-3">{visit.visitedOn}</td>
                   <td className="px-4 py-3">

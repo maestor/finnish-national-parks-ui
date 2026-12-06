@@ -348,7 +348,7 @@ describe("ParkLocation", () => {
       );
       const headings = screen.getAllByRole("heading", { level: 3 });
       expect(headings[0]).toHaveTextContent("Reitit");
-      expect(screen.getByText("Original route")).toBeInTheDocument();
+      expect(screen.getAllByText("Original route")[0]).toBeVisible();
       expect(screen.getByText("Ei geometriaa")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Ei geometriaa/ })).not.toBeInTheDocument();
       const link = screen.getByRole("button", { name: "Näytä Tunnettu reitti kartalla" });
