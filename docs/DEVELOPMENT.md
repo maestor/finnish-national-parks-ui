@@ -106,6 +106,7 @@ Tailwind class naming rule:
 - Use the important suffix form (`max-w-none!`) instead of the prefix form (`!max-w-none`).
 - Prefer named or scale-based utilities such as `rounded-3xl`, `pt-6.5`, `h-104`, and `min-h-30` over equivalent arbitrary values like `rounded-[1.5rem]`, `pt-[26px]`, `h-[26rem]`, or `min-h-[120px]`.
 - `scripts/check-tailwind-canonical.mjs` is the repo's source of truth for this rule and runs as part of `npm run lint` and `npm run verify`.
+- The checker parses `.ts` and `.tsx` files with `@babel/parser` independently of the TypeScript compiler. Fix any reported syntax errors before rerunning the checker.
 
 Workflow shorthand:
 
