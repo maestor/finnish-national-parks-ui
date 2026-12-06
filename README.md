@@ -64,7 +64,7 @@ Canonical URLs are Finnish-only (`/paikat`, `/kaynnit`, `/retket`, `/retki/[slug
 
 ### Prerequisites
 
-- Node.js 24+
+- Node.js 26.x (`nvm install` and `nvm use` read `.nvmrc`).
 - Backend API running at `http://localhost:3004`
 
 ### Installation
