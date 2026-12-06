@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ParkDetail } from "@/lib/parks";
 import { I18nProvider } from "@/test/i18n";
 import { ParkBoundaryMap } from "./park-boundary-map";
 
@@ -129,12 +130,12 @@ const mockLinkedTrail = {
   address: null,
   lengthKm: 42,
   boundaryGeoJson: {
-    type: "FeatureCollection" as const,
+    type: "FeatureCollection",
     features: [
       {
-        type: "Feature" as const,
+        type: "Feature",
         geometry: {
-          type: "LineString" as const,
+          type: "LineString",
           coordinates: [
             [24.2, 60.2],
             [24.5, 60.7],
@@ -142,9 +143,9 @@ const mockLinkedTrail = {
         },
       },
       {
-        type: "Feature" as const,
+        type: "Feature",
         geometry: {
-          type: "LineString" as const,
+          type: "LineString",
           coordinates: [
             [23, 59],
             [27, 62],
@@ -154,7 +155,7 @@ const mockLinkedTrail = {
       ...mockBoundaryGeoJson.features,
     ],
   },
-};
+} satisfies NonNullable<ParkDetail["linkedTrails"]>[number];
 
 describe("ParkBoundaryMap", () => {
   beforeEach(() => {

@@ -2813,11 +2813,17 @@ export interface paths {
                             boundaryGeoJson?: {
                                 features: {
                                     geometry: {
-                                        coordinates: number[][][];
+                                        coordinates: [
+                                            number,
+                                            number
+                                        ][][];
                                         /** @enum {string} */
                                         type: "Polygon";
                                     } | {
-                                        coordinates: number[][];
+                                        coordinates: [
+                                            number,
+                                            number
+                                        ][];
                                         /** @enum {string} */
                                         type: "LineString";
                                     };
@@ -2837,11 +2843,17 @@ export interface paths {
                                 boundaryGeoJson: {
                                     features: {
                                         geometry: {
-                                            coordinates: number[][][];
+                                            coordinates: [
+                                                number,
+                                                number
+                                            ][][];
                                             /** @enum {string} */
                                             type: "Polygon";
                                         } | {
-                                            coordinates: number[][];
+                                            coordinates: [
+                                                number,
+                                                number
+                                            ][];
                                             /** @enum {string} */
                                             type: "LineString";
                                         };
@@ -2883,11 +2895,17 @@ export interface paths {
                                 boundaryGeoJson: {
                                     features: {
                                         geometry: {
-                                            coordinates: number[][][];
+                                            coordinates: [
+                                                number,
+                                                number
+                                            ][][];
                                             /** @enum {string} */
                                             type: "Polygon";
                                         } | {
-                                            coordinates: number[][];
+                                            coordinates: [
+                                                number,
+                                                number
+                                            ][];
                                             /** @enum {string} */
                                             type: "LineString";
                                         };
@@ -3044,11 +3062,17 @@ export interface paths {
                             boundaryGeoJson?: {
                                 features: {
                                     geometry: {
-                                        coordinates: number[][][];
+                                        coordinates: [
+                                            number,
+                                            number
+                                        ][][];
                                         /** @enum {string} */
                                         type: "Polygon";
                                     } | {
-                                        coordinates: number[][];
+                                        coordinates: [
+                                            number,
+                                            number
+                                        ][];
                                         /** @enum {string} */
                                         type: "LineString";
                                     };
@@ -3068,11 +3092,17 @@ export interface paths {
                                 boundaryGeoJson: {
                                     features: {
                                         geometry: {
-                                            coordinates: number[][][];
+                                            coordinates: [
+                                                number,
+                                                number
+                                            ][][];
                                             /** @enum {string} */
                                             type: "Polygon";
                                         } | {
-                                            coordinates: number[][];
+                                            coordinates: [
+                                                number,
+                                                number
+                                            ][];
                                             /** @enum {string} */
                                             type: "LineString";
                                         };
@@ -3114,11 +3144,17 @@ export interface paths {
                                 boundaryGeoJson: {
                                     features: {
                                         geometry: {
-                                            coordinates: number[][][];
+                                            coordinates: [
+                                                number,
+                                                number
+                                            ][][];
                                             /** @enum {string} */
                                             type: "Polygon";
                                         } | {
-                                            coordinates: number[][];
+                                            coordinates: [
+                                                number,
+                                                number
+                                            ][];
                                             /** @enum {string} */
                                             type: "LineString";
                                         };
@@ -6582,7 +6618,10 @@ export interface paths {
                                     distanceMeters: number;
                                     durationSeconds: number;
                                     geometry: {
-                                        coordinates: number[][];
+                                        coordinates: [
+                                            number,
+                                            number
+                                        ][];
                                         /** @enum {string} */
                                         type: "LineString";
                                     };
@@ -6671,7 +6710,10 @@ export interface paths {
                                 distanceMeters: number;
                                 durationSeconds: number;
                                 geometry: {
-                                    coordinates: number[][];
+                                    coordinates: [
+                                        number,
+                                        number
+                                    ][];
                                     /** @enum {string} */
                                     type: "LineString";
                                 };
@@ -7523,7 +7565,10 @@ export interface paths {
                                     distanceMeters: number;
                                     durationSeconds: number;
                                     geometry: {
-                                        coordinates: number[][];
+                                        coordinates: [
+                                            number,
+                                            number
+                                        ][];
                                         /** @enum {string} */
                                         type: "LineString";
                                     };
@@ -7636,7 +7681,10 @@ export interface paths {
                                 distanceMeters: number;
                                 durationSeconds: number;
                                 geometry: {
-                                    coordinates: number[][];
+                                    coordinates: [
+                                        number,
+                                        number
+                                    ][];
                                     /** @enum {string} */
                                     type: "LineString";
                                 };
@@ -8143,7 +8191,10 @@ export interface paths {
                                 distanceMeters: number;
                                 durationSeconds: number;
                                 geometry: {
-                                    coordinates: number[][];
+                                    coordinates: [
+                                        number,
+                                        number
+                                    ][];
                                     /** @enum {string} */
                                     type: "LineString";
                                 };
