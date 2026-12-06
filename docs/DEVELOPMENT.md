@@ -17,8 +17,8 @@ Authentication is Google OAuth with an allowlist managed by the backend. The bac
 
 | Layer       | Technology                                      |
 | ----------- | ----------------------------------------------- |
-| Framework   | Next.js 16 (App Router, Turbopack)              |
-| Language    | TypeScript 5 (strict mode)                      |
+| Framework   | Next.js 16 (App Router, Turbopack dev, Webpack build) |
+| Language    | TypeScript 7 (strict mode)                      |
 | Styling     | Tailwind CSS v4 + CSS variables                 |
 | UI Icons    | Lucide React                                    |
 | i18n        | next-intl (Finnish `fi` hardcoded)              |
@@ -98,7 +98,7 @@ Dependency security exceptions
 - `@tailwindcss/typography@0.5.20` pins `postcss-selector-parser@6.0.10`. The scoped override in `package.json` selects the patched `6.1.6` without downgrading typography. Remove the override when typography adopts a patched parser. See [GHSA-rj75-hqrm-r3gf](https://github.com/advisories/GHSA-rj75-hqrm-r3gf).
 - [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) affects all published `picomatch` versions through `4.0.7`; no patched release is available. It remains in the Vitest/Vite tooling tree and through `next-intl` → `@parcel/watcher`, so even `npm audit --omit=dev` reports it. The latter is used by next-intl's optional message-extraction watcher, which this project's plugin configuration does not enable. No request-supplied glob patterns were identified in application code. Keep both the full audit and production-only audit visible, avoid untrusted glob configuration, and update when a compatible patch is published; the audit workflow continues to fail at high severity.
 
-`npm run typecheck` intentionally clears `.next/types` and `.next/dev/types`, then rebuilds the current branch's route and App Router typings through `next typegen` before running `tsc`. This keeps local verification aligned with the checked-out implementation instead of stale generated artifacts from another branch.
+`npm run typecheck` clears `.next/types` and `.next/dev/types`, then regenerates route and App Router typings through `next typegen` before running the project-local TypeScript 7 `tsc`. The Webpack production build also checks types via Next.js's default `tsc` CLI integration.
 
 Tailwind class naming rule:
 
@@ -493,7 +493,7 @@ When the backend OpenAPI spec changes, run the sibling API on port `3004` with R
 npm run generate:api-types
 ```
 
-The command uses the pinned `openapi-typesafe` CLI to fetch `http://localhost:3004/openapi.json` and overwrite `src/lib/api-types.ts`.
+The command uses the pinned `openapi-typesafe` CLI to fetch `http://localhost:3004/openapi.json` and overwrite `src/lib/api-types.ts`. It runs with the TypeScript 7 dependency tree installed by `npm ci`.
 
 **Do not hand-edit generated files.**
 

@@ -63,7 +63,7 @@
     "jsdom": "^30.0.1",
     "openapi-typesafe": "1.0.0-rc.16",
     "tailwindcss": "^4",
-    "typescript": "^5.9.3",
+    "typescript": "7.0.2",
     "vitest": "^4.1.12"
   },
   "overrides": {
