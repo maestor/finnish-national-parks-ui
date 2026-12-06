@@ -53,7 +53,7 @@ for (const width of [1280, 354]) {
       const visit = page.locator("#park-visit-999999");
       await expect(visit.getByRole("heading", { name: "Reitit", exact: true })).toBeVisible();
       await expect(visit.getByText("Alkuperäinen reitti")).toBeVisible();
-      expect(await visit.locator("h3").first().innerText()).toBe("Reitit");
+      await expect(visit.locator("h3").first()).toHaveText("Reitit");
       await visit.scrollIntoViewIfNeeded();
       await page.screenshot({ path: testInfo.outputPath(`visit-trails-${width}.png`) });
       const trail = visit.getByRole("button", { name: "Näytä Byabäckenin polku kartalla" });

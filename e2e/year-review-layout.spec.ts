@@ -55,7 +55,7 @@ for (const [width, colorScheme] of [
       await expect(story).toBeVisible();
       const intro = story.locator('[data-card-index="0"]');
       const tripLabel = intro.getByText("Retkiä yhteensä", { exact: true });
-      const tripTotal = await tripLabel.locator("..").locator("p").last().innerText();
+      const tripTotal = (await tripLabel.locator("..").locator("p").last().textContent()) ?? "";
       expect(tripTotal).toMatch(/^\d+$/);
       await expect(intro.getByText("Paikat yhteensä", { exact: true })).toHaveCount(0);
       const summary = story.locator("[data-card-index]").last();
@@ -68,7 +68,7 @@ for (const [width, colorScheme] of [
         "Kuvaa",
         "Aktiivista kuukautta",
       ]);
-      expect(await summaryTrip.locator("..").locator("p").last().innerText()).toBe(tripTotal);
+      await expect(summaryTrip.locator("..").locator("p").last()).toHaveText(tripTotal);
       const statPositions = await summaryTiles.evaluate((grid) =>
         [...grid.children].map((tile) => ({
           rowTop: tile.getBoundingClientRect().top,
