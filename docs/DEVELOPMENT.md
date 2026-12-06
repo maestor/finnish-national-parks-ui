@@ -569,6 +569,7 @@ See `AGENTS.md` for the full convention list. Key rules:
 - Runtime caching is intentionally narrow: only same-origin `/_next/static/` assets, app icons, and the favicon may enter Cache Storage. API, auth, admin, review-share, RSC/navigation, optimized-image, signed-media, and cross-origin requests are NetworkOnly. Worker activation removes the old broad runtime caches (`apis`, page/RSC, cross-origin, and image caches) while preserving the active precache and unrelated origin storage.
 - Development disables worker registration and removes leftover registrations matching this app's worker URL, their scoped `serwist-precache-v2` caches and `public-static-v2`; unrelated caches, cookies and other browser storage are preserved. After running a local production build, hard-refresh once if normal refreshes combine stale client bundles with current server HTML. See [service worker verification](DEPLOYMENT.md#service-worker-verification).
 - `@serwist/turbopack` currently pins Browserslist exactly. The root `browserslist` override holds its transitive build-tool dependency at the patched 4.28.9 release until Serwist ships a compatible update; do not remove it without rerunning `npm audit --omit=dev` and the production build.
+- The Next.js server build leaves Browserslist external so Node.js can resolve its dynamic CommonJS imports while Serwist determines the service worker's browser targets.
 
 ---
 

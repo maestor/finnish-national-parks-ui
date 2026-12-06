@@ -94,6 +94,9 @@ const isDevelopment = process.env.NODE_ENV === "development";
 const publicApiOrigin = getPublicApiOrigin();
 
 const nextConfig: NextConfig = {
+  // Serwist uses Browserslist on the server to target the service worker.
+  // Let Node resolve its dynamic CommonJS imports.
+  serverExternalPackages: ["browserslist"],
   // The /serwist/* route is prerendered at build time, but if it is ever
   // invoked dynamically Vercel still needs the config files traced into the
   // server bundle, since `@serwist/turbopack` loads Next config on startup.
