@@ -1,11 +1,11 @@
 "use client";
-import { Check, Map as MapIcon, MapPin, Route } from "lucide-react";
+import { Check, Map as MapIcon, MapPin, Park, Route } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
 interface Props {
-  trails: { name: string; slug: string }[];
+  trails: { name: string; slug: string; isRestStop?: boolean }[];
   kind?: "area" | "trail";
   visitedSlugs?: string[];
   areaLabel?: string;
@@ -33,6 +33,11 @@ export const ParkTrailChoices = ({
           variant="ghost"
           type="button"
           aria-pressed={selectedSlug === trail.slug}
+          aria-label={
+            kind === "area" && "isRestStop" in trail && trail.isRestStop === true
+              ? `${trail.name}, ${t("restStop")}`
+              : undefined
+          }
           className={cn(
             "h-auto min-h-11 w-full justify-start whitespace-normal px-2 text-left",
             previewSlug === trail.slug && trail.slug !== null && "bg-accent",
@@ -47,6 +52,8 @@ export const ParkTrailChoices = ({
         >
           {trail.slug === null ? (
             <MapIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+          ) : kind === "area" && trail.isRestStop === true ? (
+            <Park className="h-4 w-4 shrink-0" aria-hidden="true" />
           ) : kind === "area" ? (
             <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
           ) : (

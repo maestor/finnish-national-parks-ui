@@ -41,6 +41,7 @@ it("adds an active hidden area and keeps it linked when a draft visit blocks rem
   expect(revalidatePublicCache).toHaveBeenCalledWith({
     expireImmediately: true,
     parkSlugs: ["kotka", "langinkoski"],
+    refreshTripDetails: true,
   });
 
   await user.click(screen.getByRole("button", { name: "Poista alue Langinkoski" }));
@@ -54,4 +55,34 @@ it("adds an active hidden area and keeps it linked when a draft visit blocks rem
   await waitFor(() =>
     expect(screen.queryByRole("link", { name: "Langinkoski" })).not.toBeInTheDocument(),
   );
+});
+
+it("updates the rest-stop designation without moving focus or changing the confirmed value on failure", async () => {
+  vi.mocked(apiFetch).mockReset();
+  vi.mocked(revalidatePublicCache).mockReset().mockResolvedValue(true);
+  const user = userEvent.setup();
+  const linkedArea = { ...area, isRestStop: false };
+  vi.mocked(apiFetch)
+    .mockResolvedValueOnce({ ...linkedArea, isRestStop: true })
+    .mockRejectedValueOnce(new Error("Offline"));
+  render(<ParkAreas slug="kotka" initialAreas={[linkedArea]} />, { wrapper: I18nProvider });
+
+  const checkbox = screen.getByRole("checkbox", { name: "Merkitse Langinkoski taukopaikaksi" });
+  await user.click(checkbox);
+  expect(await screen.findByRole("status")).toHaveTextContent("merkitty taukopaikaksi");
+  expect(checkbox).toBeChecked();
+  expect(checkbox).toHaveFocus();
+  expect(apiFetch).toHaveBeenCalledWith("/api/admin/parks/kotka/subareas/3", {
+    method: "PATCH",
+    body: JSON.stringify({ isRestStop: true }),
+  });
+  expect(revalidatePublicCache).toHaveBeenCalledWith({
+    parkSlugs: ["kotka", "langinkoski"],
+    refreshTripDetails: true,
+    expireImmediately: true,
+  });
+
+  await user.click(checkbox);
+  expect(await screen.findByRole("alert")).toHaveTextContent("päivitys epäonnistui");
+  expect(checkbox).toBeChecked();
 });

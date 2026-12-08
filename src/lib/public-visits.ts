@@ -299,17 +299,22 @@ export type VisitLocations = Pick<
   route?: Visit["route"];
 };
 
-type VisitLocation = { id?: number; name: string; slug?: string };
+type VisitLocation = { id?: number; isRestStop?: boolean; name: string; slug?: string };
 
 export const getAdditionalVisitAreas = ({ additionalAreas, route }: VisitLocations) => {
   const legacyArea = route?.trim();
   return additionalAreas ?? (legacyArea ? [legacyArea] : []);
 };
 
-export const getVisitAreas = (visit: VisitLocations): VisitLocation[] => [
-  ...(visit.areas ?? []),
-  ...getAdditionalVisitAreas(visit).map((name) => ({ name })),
-];
+export const getVisitAreas = (visit: VisitLocations): VisitLocation[] => {
+  const linkedAreas = [...(visit.areas ?? [])].sort(
+    (first, second) =>
+      Number(first.isRestStop === true) - Number(second.isRestStop === true) ||
+      first.name.localeCompare(second.name, "fi-FI") ||
+      first.id - second.id,
+  );
+  return [...linkedAreas, ...getAdditionalVisitAreas(visit).map((name) => ({ name }))];
+};
 
 export const getVisitTrails = (visit: VisitLocations): VisitLocation[] => [
   ...(visit.trails ?? []),

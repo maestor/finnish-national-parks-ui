@@ -13,3 +13,4 @@ const update = async (request: Request, { params }: Context) => {
 
 export const PUT = update;
 export const DELETE = update;
+export const PATCH = update;

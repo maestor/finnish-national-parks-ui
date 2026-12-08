@@ -1,4 +1,4 @@
-import { MapPin, Route } from "lucide-react";
+import { MapPin, Park, Route } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/cn";
 import { getVisitAreas, getVisitTrails, type VisitLocations } from "@/lib/public-visits";
@@ -14,15 +14,29 @@ export const VisitAreaNames = ({
   className?: string;
   primaryClassName?: string;
 }) => {
-  const names = getVisitAreas(visit)
-    .map(({ name }) => name)
-    .join(", ");
+  const t = useTranslations("park");
+  const areas = getVisitAreas(visit);
+  const names = areas.map(({ name }) => name).join(", ");
   if (!names) return null;
   return (
     <span className={className}>
       <span className="min-w-0 wrap-anywhere">
         {label !== undefined && <span className="mr-1 font-semibold">{label}</span>}
-        <span className={primaryClassName}>{names}</span>
+        <span className={primaryClassName}>
+          {areas.map((area, index) => (
+            <span key={area.id ?? `manual-${area.name}`}>
+              {index > 0 && ", "}
+              {area.name}
+              {area.isRestStop === true && (
+                <>
+                  {" "}
+                  <Park className="inline size-3.5" aria-hidden="true" />
+                  <span className="sr-only"> ({t("restStop")})</span>
+                </>
+              )}
+            </span>
+          ))}
+        </span>
       </span>
     </span>
   );

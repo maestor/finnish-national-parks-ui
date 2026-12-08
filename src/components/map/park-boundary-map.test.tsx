@@ -319,6 +319,7 @@ describe("ParkBoundaryMap", () => {
           id: 8,
           slug: "langinkoski",
           name: "Langinkoski",
+          isRestStop: true,
           areaKm2: 0.0125,
           boundaryGeoJson: {
             type: "FeatureCollection" as const,
@@ -358,7 +359,14 @@ describe("ParkBoundaryMap", () => {
     };
     const areas = [
       ...props.linkedAreas,
-      { ...props.linkedAreas[0], id: 9, slug: "aulanko", name: "Aulanko", areaKm2: null },
+      {
+        ...props.linkedAreas[0],
+        id: 9,
+        slug: "aulanko",
+        name: "Aulanko",
+        isRestStop: false,
+        areaKm2: null,
+      },
       { ...props.linkedAreas[0], id: 10, slug: "ukonvuori", name: "Ukonvuori", areaKm2: 0.0018 },
     ];
     const mapProps = {
@@ -370,22 +378,31 @@ describe("ParkBoundaryMap", () => {
     expect(mockMap.addSource).toHaveBeenCalledWith("park-subareas", {
       type: "geojson",
       data: expect.objectContaining({
-        features: areas.flatMap(({ slug, boundaryGeoJson }) =>
-          boundaryGeoJson.features.map((feature) => ({ ...feature, properties: { slug } })),
+        features: areas.flatMap(({ slug, isRestStop, boundaryGeoJson }) =>
+          boundaryGeoJson.features.map((feature) => ({
+            ...feature,
+            properties: { slug, isRestStop },
+          })),
         ),
       }),
     });
     expect(mockMap.addLayer).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "park-subareas-fill",
-        paint: expect.objectContaining({ "fill-opacity": 0.14 }),
+        paint: expect.objectContaining({
+          "fill-color": ["case", ["get", "isRestStop"], "#8b5cf6", "#2174ba"],
+          "fill-opacity": 0.14,
+        }),
       }),
       undefined,
     );
     expect(mockMap.addLayer).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "park-subareas-visited-line",
-        paint: expect.objectContaining({ "line-color": "#155f9c", "line-width": 3.5 }),
+        paint: expect.objectContaining({
+          "line-color": ["case", ["get", "isRestStop"], "#6d28d9", "#155f9c"],
+          "line-width": 3.5,
+        }),
       }),
       undefined,
     );
