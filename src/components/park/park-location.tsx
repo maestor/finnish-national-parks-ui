@@ -308,7 +308,13 @@ export const ParkLocation = ({
         {status}
       </span>
       <SelectionDetails
-        label={selected ? t("selectedTrail") : selectedArea ? t("selectedArea") : t("wholeArea")}
+        label={
+          selected
+            ? t("selectedTrail")
+            : selectedArea
+              ? t(selectedArea.isRestStop === true ? "selectedRestStop" : "selectedArea")
+              : t("wholeArea")
+        }
         labelAction={
           !!officialUrl && (
             <a
@@ -332,7 +338,12 @@ export const ParkLocation = ({
         {selectedLocation ? (
           <>
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              <ParkLocationBadge kind={selected ? "trail" : "area"}>
+              <ParkLocationBadge
+                kind={selected ? "trail" : selectedArea?.isRestStop === true ? "restStop" : "area"}
+              >
+                {selectedArea?.isRestStop === true && (
+                  <span className="sr-only">{t("restStop")}</span>
+                )}
                 <span className="min-w-0 wrap-break-word">{selectedLocation.name}</span>
                 {selectedVisits.length > 0 && (
                   <>

@@ -28,14 +28,16 @@ it("counts manual and linked names together in the area and trail badges", () =>
     <VisitLocationBadges
       className="badge"
       visit={{
-        areas,
+        areas: [...areas, { id: 4, name: "Sapokka", slug: "sapokka", isRestStop: true }],
         additionalAreas: ["Rantaniitty"],
         trails: [{ id: 3, name: "Pitkä polku", slug: "pitka" }],
         additionalTrails: ["Harjupolku"],
       }}
     />,
   );
-  expect(screen.getByText("Aulanko").closest(".badge")).toHaveTextContent("+2");
+  const areaBadge = screen.getByText("Aulanko").closest(".badge");
+  expect(areaBadge).toHaveTextContent("+3");
+  expect(areaBadge?.querySelector("svg.lucide-park")).not.toBeInTheDocument();
   expect(screen.getByText("Pitkä polku").closest(".badge")).toHaveTextContent("+1");
   expect(screen.getByText("park.additionalAreas")).toBeInTheDocument();
   expect(screen.getByText("park.additionalTrails")).toBeInTheDocument();
@@ -45,6 +47,16 @@ it("counts manual and linked names together in the area and trail badges", () =>
   rerender(<VisitLocationBadges className="badge" visit={{ additionalTrails: ["Harjupolku"] }} />);
   expect(screen.getByText("Harjupolku")).toBeVisible();
   expect(screen.queryByText("+1")).not.toBeInTheDocument();
+  rerender(
+    <VisitLocationBadges
+      className="badge"
+      visit={{ areas: [{ id: 4, name: "Sapokka", slug: "sapokka", isRestStop: true }] }}
+    />,
+  );
+  const restStopBadge = screen.getByText("Sapokka").closest(".badge");
+  expect(restStopBadge).toBeInTheDocument();
+  expect(restStopBadge?.querySelector("svg.lucide-map-pin")).toBeInTheDocument();
+  expect(restStopBadge?.querySelector("svg.lucide-park")).not.toBeInTheDocument();
   rerender(<VisitLocationBadges className="badge" visit={{}} />);
   expect(container).toBeEmptyDOMElement();
 });

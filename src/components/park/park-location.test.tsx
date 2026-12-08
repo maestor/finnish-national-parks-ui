@@ -65,6 +65,59 @@ const props = {
 };
 
 describe("ParkLocation", () => {
+  it("labels rest stops with the park icon in the chooser and selected details", async () => {
+    const user = userEvent.setup();
+    render(
+      <ParkLocation
+        {...props}
+        linkedAreas={[
+          {
+            id: 1,
+            name: "Taukopaikka",
+            slug: "taukopaikka",
+            isRestStop: true,
+            boundaryGeoJson: geometry,
+          },
+        ]}
+      />,
+      { wrapper: I18nProvider },
+    );
+    const chooser = within(screen.getByRole("group", { name: "Karttavalinta" }));
+    const stopChoice = chooser.getByRole("button", { name: "Taukopaikka, Taukopaikka" });
+    expect(stopChoice.querySelector("svg.lucide-park")).toBeInTheDocument();
+    await user.click(stopChoice);
+    expect(
+      within(screen.getByTestId("selection-details")).getByText("Taukopaikka", {
+        selector: ".sr-only",
+      }),
+    ).toBeInTheDocument();
+    const details = screen.getByTestId("selection-details");
+    expect(within(details).getByText("Valittu paikka")).toBeVisible();
+    expect(details.querySelector("svg.lucide-park")).toBeInTheDocument();
+    expect(details.querySelector("svg.lucide-map-pin")).not.toBeInTheDocument();
+  });
+
+  it("labels a selected regular linked area as an area", async () => {
+    const user = userEvent.setup();
+    render(
+      <ParkLocation
+        {...props}
+        linkedAreas={[
+          { id: 1, name: "Langinkoski", slug: "langinkoski", boundaryGeoJson: geometry },
+        ]}
+      />,
+      { wrapper: I18nProvider },
+    );
+
+    await user.click(
+      within(screen.getByRole("group", { name: "Karttavalinta" })).getByRole("button", {
+        name: "Langinkoski",
+      }),
+    );
+
+    expect(within(screen.getByTestId("selection-details")).getByText("Valittu alue")).toBeVisible();
+  });
+
   it("starts with both desktop lists expanded and toggles each independently", async () => {
     const user = userEvent.setup();
     render(
@@ -77,7 +130,7 @@ describe("ParkLocation", () => {
       { wrapper: I18nProvider },
     );
     const choices = within(screen.getByRole("group", { name: "Karttavalinta" }));
-    const areas = choices.getByRole("button", { name: "Alueet (1)", expanded: true });
+    const areas = choices.getByRole("button", { name: "Alueet/Paikat (1)", expanded: true });
     const routes = choices.getByRole("button", { name: "Reitit (3)", expanded: true });
     const areaList = document.getElementById(areas.getAttribute("aria-controls") ?? "");
     const routeList = document.getElementById(routes.getAttribute("aria-controls") ?? "");
@@ -86,8 +139,10 @@ describe("ParkLocation", () => {
     expect(areaList).not.toHaveAttribute("inert");
     expect(routeList).not.toHaveAttribute("inert");
 
-    await user.click(within(areas).getByText("Alueet (1)"));
-    expect(choices.getByRole("button", { name: "Alueet (1)", expanded: false })).toHaveFocus();
+    await user.click(within(areas).getByText("Alueet/Paikat (1)"));
+    expect(
+      choices.getByRole("button", { name: "Alueet/Paikat (1)", expanded: false }),
+    ).toHaveFocus();
     expect(areaList).toHaveAttribute("inert");
     expect(routes).toHaveAttribute("aria-expanded", "true");
     expect(routeList).not.toHaveAttribute("inert");
@@ -119,12 +174,12 @@ describe("ParkLocation", () => {
     const group = screen.getByRole("group", { name: "Karttavalinta" });
     expect(within(group).getAllByRole("button").slice(0, 5)).toEqual([
       within(group).getByRole("button", { name: "Koko kohde" }),
-      within(group).getByRole("button", { name: "Alueet (1)" }),
+      within(group).getByRole("button", { name: "Alueet/Paikat (1)" }),
       within(group).getByRole("button", { name: "Langinkoski" }),
       within(group).getByRole("button", { name: "Reitit (3)" }),
       within(group).getByRole("button", { name: "Tunnettu reitti" }),
     ]);
-    expect(within(group).getByText("Alueet (1)")).toBeVisible();
+    expect(within(group).getByText("Alueet/Paikat (1)")).toBeVisible();
     expect(within(group).getByText("Reitit (3)")).toBeVisible();
     const choice = within(group).getByRole("button", { name: "Langinkoski" });
     act(() => choice.focus());
@@ -483,7 +538,7 @@ describe("ParkLocation", () => {
       name: /^Tunnettu reitti$/,
     });
     await user.click(sameNameChoices[0]);
-    expect(opener).toHaveTextContent(/^Alue: Tunnettu reitti$/);
+    expect(opener).toHaveTextContent(/^Alue\/Paikka: Tunnettu reitti$/);
     expect(opener).toHaveFocus();
     await user.click(opener);
     await user.click(

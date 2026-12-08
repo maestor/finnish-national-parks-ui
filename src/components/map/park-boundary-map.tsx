@@ -236,10 +236,10 @@ export const ParkBoundaryMap = ({
 
     const data: FeatureCollection = {
       type: "FeatureCollection",
-      features: linkedAreas.flatMap(({ slug, boundaryGeoJson }) =>
+      features: linkedAreas.flatMap(({ slug, isRestStop = false, boundaryGeoJson }) =>
         boundaryGeoJson.features
           .filter(({ geometry }) => geometry.type === "Polygon")
-          .map((feature) => ({ ...feature, properties: { slug } })),
+          .map((feature) => ({ ...feature, properties: { slug, isRestStop } })),
       ),
     };
     const beforeTrail = map.getLayer(TRAIL_HALO_ID) ? TRAIL_HALO_ID : undefined;
@@ -249,7 +249,10 @@ export const ParkBoundaryMap = ({
         id: AREA_FILL_ID,
         type: "fill",
         source: AREA_SOURCE_ID,
-        paint: { "fill-color": "#2174ba", "fill-opacity": AREA_FILL_OPACITY },
+        paint: {
+          "fill-color": ["case", ["get", "isRestStop"], "#8b5cf6", "#2174ba"],
+          "fill-opacity": AREA_FILL_OPACITY,
+        },
       },
       beforeTrail,
     );
@@ -269,11 +272,19 @@ export const ParkBoundaryMap = ({
         type: "line",
         source: AREA_SOURCE_ID,
         layout: TRAIL_LINE_LAYOUT,
-        paint: { "line-color": "#155f9c", "line-width": 3 },
+        paint: {
+          "line-color": ["case", ["get", "isRestStop"], "#6d28d9", "#155f9c"],
+          "line-width": 3,
+        },
       },
       beforeTrail,
     );
-    const addAreaStateLayer = (id: string, color: string, width: number, opacity: number) => {
+    const addAreaStateLayer = (
+      id: string,
+      color: string | maplibregl.ExpressionSpecification,
+      width: number,
+      opacity: number,
+    ) => {
       map.addLayer(
         {
           id,
@@ -287,11 +298,26 @@ export const ParkBoundaryMap = ({
       );
     };
     addAreaStateLayer(AREA_VISITED_HALO_ID, TRAIL_HALO_COLOR, TRAIL_HALO_WIDTH, TRAIL_HALO_OPACITY);
-    addAreaStateLayer(AREA_VISITED_LINE_ID, "#155f9c", 3.5, 1);
+    addAreaStateLayer(
+      AREA_VISITED_LINE_ID,
+      ["case", ["get", "isRestStop"], "#6d28d9", "#155f9c"],
+      3.5,
+      1,
+    );
     addAreaStateLayer(AREA_PREVIEW_HALO_ID, TRAIL_HALO_COLOR, 7.5, 1);
-    addAreaStateLayer(AREA_PREVIEW_LINE_ID, "#2174ba", 4.5, 1);
+    addAreaStateLayer(
+      AREA_PREVIEW_LINE_ID,
+      ["case", ["get", "isRestStop"], "#8b5cf6", "#2174ba"],
+      4.5,
+      1,
+    );
     addAreaStateLayer(AREA_ACTIVE_HALO_ID, TRAIL_HALO_COLOR, TRAIL_HALO_WIDTH, TRAIL_HALO_OPACITY);
-    addAreaStateLayer(AREA_ACTIVE_LINE_ID, "#0b4578", 3.5, 1);
+    addAreaStateLayer(
+      AREA_ACTIVE_LINE_ID,
+      ["case", ["get", "isRestStop"], "#5b21b6", "#0b4578"],
+      3.5,
+      1,
+    );
     return () => {
       if (destroyedRef.current) return;
       map.removeLayer(AREA_ACTIVE_LINE_ID);

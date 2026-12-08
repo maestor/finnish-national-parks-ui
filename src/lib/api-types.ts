@@ -1308,6 +1308,7 @@ export interface paths {
                                 id: number;
                                 name: string;
                                 slug: string;
+                                isRestStop: boolean;
                                 active: boolean;
                                 removed: boolean;
                             }[];
@@ -1423,6 +1424,7 @@ export interface paths {
                                 id: number;
                                 name: string;
                                 slug: string;
+                                isRestStop: boolean;
                                 active: boolean;
                                 removed: boolean;
                                 /** @enum {string|null} */
@@ -1538,6 +1540,7 @@ export interface paths {
                             id: number;
                             name: string;
                             slug: string;
+                            isRestStop: boolean;
                             active: boolean;
                             removed: boolean;
                         };
@@ -1652,6 +1655,7 @@ export interface paths {
                             id: number;
                             name: string;
                             slug: string;
+                            isRestStop: boolean;
                             active: boolean;
                             removed: boolean;
                         };
@@ -1745,7 +1749,108 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        patch?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: string;
+                    areaId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        isRestStop: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated linked-area designation */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: number;
+                            name: string;
+                            slug: string;
+                            isRestStop: boolean;
+                            active: boolean;
+                            removed: boolean;
+                        };
+                    };
+                };
+                /** @description Invalid request parameters */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: false;
+                            error: {
+                                name: string;
+                                message: string;
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Admin session required */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Park or area not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Invalid park or area */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Authentication unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/api/admin/parks/{slug}/visit-trails": {
@@ -1794,6 +1899,7 @@ export interface paths {
                                 id: number;
                                 name: string;
                                 slug: string;
+                                isRestStop: boolean;
                                 active: boolean;
                                 removed: boolean;
                             }[];
@@ -2837,6 +2943,7 @@ export interface paths {
                                 id: number;
                                 name: string;
                                 slug: string;
+                                isRestStop?: boolean;
                                 address?: string;
                                 areaKm2?: number | null;
                                 parkUrl?: string | null;
@@ -3086,6 +3193,7 @@ export interface paths {
                                 id: number;
                                 name: string;
                                 slug: string;
+                                isRestStop?: boolean;
                                 address?: string;
                                 areaKm2?: number | null;
                                 parkUrl?: string | null;
@@ -3276,6 +3384,7 @@ export interface paths {
                                     id: number;
                                     name: string;
                                     slug: string;
+                                    isRestStop?: boolean;
                                 }[];
                                 author: string | null;
                                 createdAt: string;
@@ -3383,6 +3492,7 @@ export interface paths {
                                 id: number;
                                 name: string;
                                 slug: string;
+                                isRestStop?: boolean;
                             }[];
                             author: string | null;
                             createdAt: string;
@@ -3515,6 +3625,7 @@ export interface paths {
                                     id: number;
                                     name: string;
                                     slug: string;
+                                    isRestStop?: boolean;
                                 }[];
                                 author: string | null;
                                 createdAt: string;
@@ -3924,6 +4035,7 @@ export interface paths {
                                     id: number;
                                     name: string;
                                     slug: string;
+                                    isRestStop?: boolean;
                                 }[];
                                 id: number;
                                 park: {
@@ -3954,6 +4066,7 @@ export interface paths {
                                     id: number;
                                     name: string;
                                     slug: string;
+                                    isRestStop?: boolean;
                                 }[];
                                 id: number;
                                 park: {
@@ -4183,6 +4296,7 @@ export interface paths {
                                     id: number;
                                     name: string;
                                     slug: string;
+                                    isRestStop?: boolean;
                                 }[];
                                 featuredImage: {
                                     /** Format: uri */
@@ -4957,6 +5071,7 @@ export interface paths {
                                             id: number;
                                             name: string;
                                             slug: string;
+                                            isRestStop?: boolean;
                                         }[];
                                         trails?: {
                                             id: number;
@@ -4990,6 +5105,7 @@ export interface paths {
                                             id: number;
                                             name: string;
                                             slug: string;
+                                            isRestStop?: boolean;
                                         }[];
                                         trails?: {
                                             id: number;
@@ -5025,6 +5141,7 @@ export interface paths {
                                             id: number;
                                             name: string;
                                             slug: string;
+                                            isRestStop?: boolean;
                                         }[];
                                         trails?: {
                                             id: number;
@@ -5069,6 +5186,7 @@ export interface paths {
                                                 id: number;
                                                 name: string;
                                                 slug: string;
+                                                isRestStop?: boolean;
                                             }[];
                                             trails?: {
                                                 id: number;
@@ -5095,6 +5213,7 @@ export interface paths {
                                             id: number;
                                             name: string;
                                             slug: string;
+                                            isRestStop?: boolean;
                                         }[];
                                         trails?: {
                                             id: number;
@@ -5691,6 +5810,7 @@ export interface paths {
                                             id: number;
                                             name: string;
                                             slug: string;
+                                            isRestStop?: boolean;
                                         }[];
                                         trails?: {
                                             id: number;
@@ -5724,6 +5844,7 @@ export interface paths {
                                             id: number;
                                             name: string;
                                             slug: string;
+                                            isRestStop?: boolean;
                                         }[];
                                         trails?: {
                                             id: number;
@@ -5759,6 +5880,7 @@ export interface paths {
                                             id: number;
                                             name: string;
                                             slug: string;
+                                            isRestStop?: boolean;
                                         }[];
                                         trails?: {
                                             id: number;
@@ -5803,6 +5925,7 @@ export interface paths {
                                                 id: number;
                                                 name: string;
                                                 slug: string;
+                                                isRestStop?: boolean;
                                             }[];
                                             trails?: {
                                                 id: number;
@@ -5829,6 +5952,7 @@ export interface paths {
                                             id: number;
                                             name: string;
                                             slug: string;
+                                            isRestStop?: boolean;
                                         }[];
                                         trails?: {
                                             id: number;
@@ -5967,6 +6091,7 @@ export interface paths {
                                             id: number;
                                             name: string;
                                             slug: string;
+                                            isRestStop?: boolean;
                                         }[];
                                         trails?: {
                                             id: number;
@@ -6009,6 +6134,7 @@ export interface paths {
                                             id: number;
                                             name: string;
                                             slug: string;
+                                            isRestStop?: boolean;
                                         }[];
                                         trails?: {
                                             id: number;
@@ -6079,6 +6205,7 @@ export interface paths {
                                             id: number;
                                             name: string;
                                             slug: string;
+                                            isRestStop?: boolean;
                                         }[];
                                         trails?: {
                                             id: number;
@@ -6356,6 +6483,7 @@ export interface paths {
                                             id: number;
                                             name: string;
                                             slug: string;
+                                            isRestStop?: boolean;
                                         }[];
                                         trails?: {
                                             id: number;
@@ -6398,6 +6526,7 @@ export interface paths {
                                             id: number;
                                             name: string;
                                             slug: string;
+                                            isRestStop?: boolean;
                                         }[];
                                         trails?: {
                                             id: number;
@@ -6468,6 +6597,7 @@ export interface paths {
                                             id: number;
                                             name: string;
                                             slug: string;
+                                            isRestStop?: boolean;
                                         }[];
                                         trails?: {
                                             id: number;
@@ -6621,6 +6751,7 @@ export interface paths {
                                         id: number;
                                         name: string;
                                         slug: string;
+                                        isRestStop?: boolean;
                                     }[];
                                     author: string | null;
                                     /** Format: date-time */
@@ -7033,6 +7164,7 @@ export interface paths {
                                         id: number;
                                         name: string;
                                         slug: string;
+                                        isRestStop?: boolean;
                                     }[];
                                     author: string | null;
                                     /** Format: date-time */
@@ -7379,6 +7511,7 @@ export interface paths {
                                         id: number;
                                         name: string;
                                         slug: string;
+                                        isRestStop?: boolean;
                                     }[];
                                     author: string | null;
                                     /** Format: date-time */
@@ -7587,6 +7720,7 @@ export interface paths {
                                         id: number;
                                         name: string;
                                         slug: string;
+                                        isRestStop?: boolean;
                                     }[];
                                     author: string | null;
                                     /** Format: date-time */
@@ -8676,6 +8810,7 @@ export interface paths {
                                     id: number;
                                     name: string;
                                     slug: string;
+                                    isRestStop?: boolean;
                                 }[];
                                 author: string | null;
                                 createdAt: string;
@@ -8766,6 +8901,7 @@ export interface paths {
                                 id: number;
                                 name: string;
                                 slug: string;
+                                isRestStop?: boolean;
                             }[];
                             author: string | null;
                             createdAt: string;
@@ -8935,6 +9071,7 @@ export interface paths {
                                 id: number;
                                 name: string;
                                 slug: string;
+                                isRestStop?: boolean;
                             }[];
                             author: string | null;
                             createdAt: string;
@@ -9061,6 +9198,7 @@ export interface paths {
                                     id: number;
                                     name: string;
                                     slug: string;
+                                    isRestStop?: boolean;
                                 }[];
                                 author: string | null;
                                 createdAt: string;
@@ -9177,6 +9315,7 @@ export interface paths {
                                 id: number;
                                 name: string;
                                 slug: string;
+                                isRestStop?: boolean;
                             }[];
                             author: string | null;
                             createdAt: string;

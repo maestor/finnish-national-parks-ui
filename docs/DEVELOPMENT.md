@@ -463,9 +463,15 @@ The parks admin list uses the tagged `/api/admin/parks/visibility` response. **L
 Visit editors load linked area choices with the existing private visit-trail
 request. Both assignment controls reset when changing parks. The park boundary
 response includes linked polygons, addresses, sizes and official URLs for the
-**Sijainti** chooser. Linked areas share the trail details layout, including
-visited marks and links to the assigned visits. Visited areas use the same blue
-fill as the active area and have a wider outline. Hovering over a linked area
+**Sijainti** chooser. Linked areas may be marked **Taukopaikka** per park
+membership; this does not change catalog type or standalone visibility. Admin
+classification writes expire the public park, home, map, visit and trip caches
+through the existing authenticated revalidation route. New curated linked areas
+default to regular areas unless their first-import config explicitly opts in.
+Linked areas share the trail details layout, including
+visited marks and links to the assigned visits. Regular areas use blue fills;
+rest stops use violet fills and outlines, including selected, hovered and
+visited states. Hovering over a linked area
 or trail or focusing its chooser button strengthens its outline and fades the
 other areas and trails. When the preview ends, the map restores the selection.
 The mobile **Karttavalinta** dialog keeps page scrolling locked while its
