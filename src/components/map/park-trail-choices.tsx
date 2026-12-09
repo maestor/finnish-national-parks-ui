@@ -25,50 +25,46 @@ export const ParkTrailChoices = ({
   onPreview,
 }: Props) => {
   const t = useTranslations("map");
+  const choices = areaLabel
+    ? [{ slug: null, name: areaLabel, isRestStop: false }, ...trails]
+    : trails;
+  const DefaultIcon = kind === "area" ? MapPin : Route;
   return (
     <div>
-      {[...(areaLabel ? [{ slug: null, name: areaLabel }] : []), ...trails].map((trail) => (
-        <Button
-          key={trail.slug ?? "area"}
-          variant="ghost"
-          type="button"
-          aria-pressed={selectedSlug === trail.slug}
-          aria-label={
-            kind === "area" && "isRestStop" in trail && trail.isRestStop === true
-              ? `${trail.name}, ${t("restStop")}`
-              : undefined
-          }
-          className={cn(
-            "h-auto min-h-11 w-full justify-start whitespace-normal px-2 text-left",
-            previewSlug === trail.slug && trail.slug !== null && "bg-accent",
-            selectedSlug === trail.slug &&
-              "bg-accent text-accent-foreground ring-1 ring-inset ring-ring",
-          )}
-          onClick={() => onSelect(trail.slug)}
-          onMouseEnter={() => onPreview(trail.slug)}
-          onMouseLeave={() => onPreview(null)}
-          onFocus={() => onPreview(trail.slug)}
-          onBlur={() => onPreview(null)}
-        >
-          {trail.slug === null ? (
-            <MapIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-          ) : kind === "area" && trail.isRestStop === true ? (
-            <Park className="h-4 w-4 shrink-0" aria-hidden="true" />
-          ) : kind === "area" ? (
-            <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-          ) : (
-            <Route className="h-4 w-4 shrink-0" aria-hidden="true" />
-          )}
-          <span className="min-w-0 flex-1 wrap-anywhere">{trail.name}</span>
-          {trail.slug !== null && visitedSlugs.includes(trail.slug) && (
-            <>
-              {" "}
-              <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="sr-only">{t("visitedLocation")}</span>
-            </>
-          )}
-        </Button>
-      ))}
+      {choices.map(({ slug, name, isRestStop }) => {
+        const showRestStop = kind === "area" && isRestStop === true;
+        const Icon = slug === null ? MapIcon : showRestStop ? Park : DefaultIcon;
+        return (
+          <Button
+            key={slug ?? "area"}
+            variant="ghost"
+            type="button"
+            aria-pressed={selectedSlug === slug}
+            aria-label={showRestStop ? `${name}, ${t("restStop")}` : undefined}
+            className={cn(
+              "h-auto min-h-11 w-full justify-start whitespace-normal px-2 text-left",
+              previewSlug === slug && slug !== null && "bg-accent",
+              selectedSlug === slug &&
+                "bg-accent text-accent-foreground ring-1 ring-inset ring-ring",
+            )}
+            onClick={() => onSelect(slug)}
+            onMouseEnter={() => onPreview(slug)}
+            onMouseLeave={() => onPreview(null)}
+            onFocus={() => onPreview(slug)}
+            onBlur={() => onPreview(null)}
+          >
+            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1 wrap-anywhere">{name}</span>
+            {slug !== null && visitedSlugs.includes(slug) && (
+              <>
+                {" "}
+                <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="sr-only">{t("visitedLocation")}</span>
+              </>
+            )}
+          </Button>
+        );
+      })}
     </div>
   );
 };

@@ -122,6 +122,7 @@ export const ParkLocation = ({
   const choiceListRef = useRef<HTMLDivElement>(null);
   const selected = linkedTrails.find((trail) => trail.slug === selectedSlug);
   const selectedArea = linkedAreas.find((area) => area.slug === selectedSlug);
+  const isRestStop = selectedArea?.isRestStop === true;
   const selectedLocation = selected ?? selectedArea;
   const selectedName = selectedLocation?.name;
   const address = selectedLocation?.address;
@@ -312,7 +313,7 @@ export const ParkLocation = ({
           selected
             ? t("selectedTrail")
             : selectedArea
-              ? t(selectedArea.isRestStop === true ? "selectedRestStop" : "selectedArea")
+              ? t(isRestStop ? "selectedRestStop" : "selectedArea")
               : t("wholeArea")
         }
         labelAction={
@@ -338,12 +339,8 @@ export const ParkLocation = ({
         {selectedLocation ? (
           <>
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              <ParkLocationBadge
-                kind={selected ? "trail" : selectedArea?.isRestStop === true ? "restStop" : "area"}
-              >
-                {selectedArea?.isRestStop === true && (
-                  <span className="sr-only">{t("restStop")}</span>
-                )}
+              <ParkLocationBadge kind={selected ? "trail" : isRestStop ? "restStop" : "area"}>
+                {isRestStop && <span className="sr-only">{t("restStop")}</span>}
                 <span className="min-w-0 wrap-break-word">{selectedLocation.name}</span>
                 {selectedVisits.length > 0 && (
                   <>

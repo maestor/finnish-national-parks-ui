@@ -30,14 +30,14 @@ export const ParkAreas = ({ slug, initialAreas }: { slug: string; initialAreas: 
   const [searchedQuery, setSearchedQuery] = useState("");
   const [results, setResults] = useState<SearchResponse | null>(null);
   const [pending, setPending] = useState(false);
-  const [restStopPendingId, setRestStopPendingId] = useState<number | null>(null);
+  const [savingRestStop, setSavingRestStop] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [visits, setVisits] = useState<Conflict["visits"]>([]);
   const [staleSlug, setStaleSlug] = useState<string | null>(null);
   const path = `/api/admin/parks/${encodeURIComponent(slug)}`;
-  const statusText =
-    restStopPendingId !== null ? t("restStopSaving") : pending ? t("loading") : success;
+  const statusText = savingRestStop ? t("restStopSaving") : pending ? t("loading") : success;
+  const membershipDisabled = pending || staleSlug !== null;
   const linkedIds = new Set(areas.map(({ id }) => id));
 
   const search = async (term: string, offset = 0) => {
@@ -104,7 +104,7 @@ export const ParkAreas = ({ slug, initialAreas }: { slug: string; initialAreas: 
   };
 
   const updateRestStop = async (area: Area, isRestStop: boolean) => {
-    setRestStopPendingId(area.id);
+    setSavingRestStop(true);
     setError("");
     setSuccess("");
     try {
@@ -118,7 +118,7 @@ export const ParkAreas = ({ slug, initialAreas }: { slug: string; initialAreas: 
     } catch {
       setError(t("restStopUpdateFailed"));
     } finally {
-      setRestStopPendingId(null);
+      setSavingRestStop(false);
     }
   };
 
@@ -151,7 +151,7 @@ export const ParkAreas = ({ slug, initialAreas }: { slug: string; initialAreas: 
                 <input
                   type="checkbox"
                   checked={area.isRestStop ?? false}
-                  disabled={pending || staleSlug !== null || restStopPendingId !== null}
+                  disabled={membershipDisabled || savingRestStop}
                   onChange={({ target }) => void updateRestStop(area, target.checked)}
                   className="size-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   aria-label={t("restStopLabel", { name: area.name })}
@@ -162,7 +162,7 @@ export const ParkAreas = ({ slug, initialAreas }: { slug: string; initialAreas: 
                 type="button"
                 variant="outline"
                 className="ml-auto min-h-11"
-                disabled={pending || staleSlug !== null || restStopPendingId !== null}
+                disabled={membershipDisabled || savingRestStop}
                 onClick={() => void update(area, false)}
                 aria-label={t("removeLabel", { name: area.name })}
               >
@@ -263,7 +263,7 @@ export const ParkAreas = ({ slug, initialAreas }: { slug: string; initialAreas: 
                         type="button"
                         variant="outline"
                         className="ml-auto min-h-11"
-                        disabled={pending || staleSlug !== null}
+                        disabled={membershipDisabled}
                         onClick={() => void update(area, true)}
                         aria-label={t("addLabel", { name: area.name })}
                       >

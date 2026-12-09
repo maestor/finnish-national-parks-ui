@@ -34,18 +34,16 @@ export const VisitLocationSections = ({
         {t("areasAndTrailsTitle")}
       </Heading>
       <ul className="flex flex-wrap gap-2">
-        {locations.map((location) => {
-          const { id, kind, name, slug, isRestStop } = location;
-          const Icon =
-            kind === "area" && isRestStop === true ? Park : kind === "area" ? MapPin : Route;
-          const mapSlugs = kind === "area" ? navigation?.areaSlugs : navigation?.trailSlugs;
+        {locations.map(({ id, kind, name, slug, isRestStop }) => {
+          const isArea = kind === "area";
+          const showRestStop = isArea && isRestStop === true;
+          const Icon = showRestStop ? Park : isArea ? MapPin : Route;
+          const mapSlugs = isArea ? navigation?.areaSlugs : navigation?.trailSlugs;
           const content = (
             <>
               <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="min-w-0 wrap-break-word">{name}</span>
-              {kind === "area" && isRestStop === true && (
-                <span className="sr-only">{t("restStop")}</span>
-              )}
+              {showRestStop ? <span className="sr-only">{t("restStop")}</span> : null}
             </>
           );
           return (
@@ -62,7 +60,7 @@ export const VisitLocationSections = ({
                 >
                   {content}
                 </button>
-              ) : kind === "area" && slug !== undefined ? (
+              ) : isArea && slug !== undefined ? (
                 <Link href={appRoutes.park(slug)} className={interactiveBadgeClassName}>
                   {content}
                 </Link>
