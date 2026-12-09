@@ -71,6 +71,18 @@ const TRAIL_PREVIEW_COLOR = "#a75b34";
 const TRAIL_HALO_WIDTH = 5.5;
 const TRAIL_HALO_OPACITY = 0.95;
 const TRAIL_LINE_LAYOUT = { "line-cap": "round", "line-join": "round" } as const;
+const AREA_FILL_COLOR: maplibregl.ExpressionSpecification = [
+  "case",
+  ["get", "isRestStop"],
+  "#8b5cf6",
+  "#2174ba",
+];
+const AREA_OUTLINE_COLOR: maplibregl.ExpressionSpecification = [
+  "case",
+  ["get", "isRestStop"],
+  "#6d28d9",
+  "#155f9c",
+];
 const MAP_PADDING: maplibregl.PaddingOptions = {
   top: 4,
   right: 40,
@@ -243,92 +255,42 @@ export const ParkBoundaryMap = ({
       ),
     };
     const beforeTrail = map.getLayer(TRAIL_HALO_ID) ? TRAIL_HALO_ID : undefined;
-    map.addSource(AREA_SOURCE_ID, { type: "geojson", data });
-    map.addLayer(
+    const areaLine = (
+      id: string,
+      color: string | maplibregl.ExpressionSpecification,
+      width: number,
+      opacity = 1,
+    ): maplibregl.LineLayerSpecification => ({
+      id,
+      type: "line",
+      source: AREA_SOURCE_ID,
+      layout: TRAIL_LINE_LAYOUT,
+      paint: { "line-color": color, "line-width": width, "line-opacity": opacity },
+    });
+    const stateLines: maplibregl.LineLayerSpecification[] = [
+      areaLine(AREA_VISITED_HALO_ID, TRAIL_HALO_COLOR, TRAIL_HALO_WIDTH, TRAIL_HALO_OPACITY),
+      areaLine(AREA_VISITED_LINE_ID, AREA_OUTLINE_COLOR, 3.5),
+      areaLine(AREA_PREVIEW_HALO_ID, TRAIL_HALO_COLOR, 7.5),
+      areaLine(AREA_PREVIEW_LINE_ID, AREA_FILL_COLOR, 4.5),
+      areaLine(AREA_ACTIVE_HALO_ID, TRAIL_HALO_COLOR, TRAIL_HALO_WIDTH, TRAIL_HALO_OPACITY),
+      areaLine(AREA_ACTIVE_LINE_ID, ["case", ["get", "isRestStop"], "#5b21b6", "#0b4578"], 3.5),
+    ].map((layer) => ({ ...layer, filter: ["==", ["get", "slug"], ""] }));
+    const layers: maplibregl.LayerSpecification[] = [
       {
         id: AREA_FILL_ID,
         type: "fill",
         source: AREA_SOURCE_ID,
-        paint: {
-          "fill-color": ["case", ["get", "isRestStop"], "#8b5cf6", "#2174ba"],
-          "fill-opacity": AREA_FILL_OPACITY,
-        },
+        paint: { "fill-color": AREA_FILL_COLOR, "fill-opacity": AREA_FILL_OPACITY },
       },
-      beforeTrail,
-    );
-    map.addLayer(
-      {
-        id: AREA_HALO_ID,
-        type: "line",
-        source: AREA_SOURCE_ID,
-        layout: TRAIL_LINE_LAYOUT,
-        paint: { "line-color": TRAIL_HALO_COLOR, "line-width": 4.5, "line-opacity": 0.65 },
-      },
-      beforeTrail,
-    );
-    map.addLayer(
-      {
-        id: AREA_OUTLINE_ID,
-        type: "line",
-        source: AREA_SOURCE_ID,
-        layout: TRAIL_LINE_LAYOUT,
-        paint: {
-          "line-color": ["case", ["get", "isRestStop"], "#6d28d9", "#155f9c"],
-          "line-width": 3,
-        },
-      },
-      beforeTrail,
-    );
-    const addAreaStateLayer = (
-      id: string,
-      color: string | maplibregl.ExpressionSpecification,
-      width: number,
-      opacity: number,
-    ) => {
-      map.addLayer(
-        {
-          id,
-          type: "line",
-          source: AREA_SOURCE_ID,
-          layout: TRAIL_LINE_LAYOUT,
-          filter: ["==", ["get", "slug"], ""],
-          paint: { "line-color": color, "line-width": width, "line-opacity": opacity },
-        },
-        beforeTrail,
-      );
-    };
-    addAreaStateLayer(AREA_VISITED_HALO_ID, TRAIL_HALO_COLOR, TRAIL_HALO_WIDTH, TRAIL_HALO_OPACITY);
-    addAreaStateLayer(
-      AREA_VISITED_LINE_ID,
-      ["case", ["get", "isRestStop"], "#6d28d9", "#155f9c"],
-      3.5,
-      1,
-    );
-    addAreaStateLayer(AREA_PREVIEW_HALO_ID, TRAIL_HALO_COLOR, 7.5, 1);
-    addAreaStateLayer(
-      AREA_PREVIEW_LINE_ID,
-      ["case", ["get", "isRestStop"], "#8b5cf6", "#2174ba"],
-      4.5,
-      1,
-    );
-    addAreaStateLayer(AREA_ACTIVE_HALO_ID, TRAIL_HALO_COLOR, TRAIL_HALO_WIDTH, TRAIL_HALO_OPACITY);
-    addAreaStateLayer(
-      AREA_ACTIVE_LINE_ID,
-      ["case", ["get", "isRestStop"], "#5b21b6", "#0b4578"],
-      3.5,
-      1,
-    );
+      areaLine(AREA_HALO_ID, TRAIL_HALO_COLOR, 4.5, 0.65),
+      areaLine(AREA_OUTLINE_ID, AREA_OUTLINE_COLOR, 3),
+      ...stateLines,
+    ];
+    map.addSource(AREA_SOURCE_ID, { type: "geojson", data });
+    for (const layer of layers) map.addLayer(layer, beforeTrail);
     return () => {
       if (destroyedRef.current) return;
-      map.removeLayer(AREA_ACTIVE_LINE_ID);
-      map.removeLayer(AREA_ACTIVE_HALO_ID);
-      map.removeLayer(AREA_PREVIEW_LINE_ID);
-      map.removeLayer(AREA_PREVIEW_HALO_ID);
-      map.removeLayer(AREA_VISITED_LINE_ID);
-      map.removeLayer(AREA_VISITED_HALO_ID);
-      map.removeLayer(AREA_OUTLINE_ID);
-      map.removeLayer(AREA_HALO_ID);
-      map.removeLayer(AREA_FILL_ID);
+      for (const { id } of layers.reverse()) map.removeLayer(id);
       map.removeSource(AREA_SOURCE_ID);
     };
   }, [isMapLoaded, linkedAreas]);

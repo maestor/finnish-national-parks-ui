@@ -503,6 +503,15 @@ describe("ParkBoundaryMap", () => {
       "line-opacity",
       1,
     );
+
+    const areaLayerIds = mockMap.addLayer.mock.calls
+      .map(([layer]) => layer as { id: string; source: string })
+      .filter(({ source }) => source === "park-subareas")
+      .map(({ id }) => id);
+    mockMap.removeLayer.mockClear();
+    rerender(<ParkBoundaryMap {...mapProps} linkedAreas={[]} />);
+    expect(mockMap.removeLayer.mock.calls.flat()).toEqual(areaLayerIds.reverse());
+    expect(mockMap.removeSource).toHaveBeenCalledWith("park-subareas");
   });
 
   it("does not move for an undrawable trail and keeps preview separate from selection", () => {
