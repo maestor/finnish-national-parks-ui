@@ -769,7 +769,7 @@ describe("VisitImageSection", () => {
     expect(screen.queryByText("big.jpg: File too large")).not.toBeInTheDocument();
   });
 
-  it("uses upload-url, direct PUT, and complete in the reordered pending-file order outside localhost", async () => {
+  it("uses upload-url, direct PUT, and complete in the keyboard-reordered pending-file order outside localhost", async () => {
     mockIsLocalImageUploadMode.mockReturnValue(false);
     mockDirectUploadFetch
       .mockResolvedValueOnce(new Response(null, { status: 200 }))
@@ -833,27 +833,18 @@ describe("VisitImageSection", () => {
       expect(screen.getByText("controlPanel.visits.images.selectedCount")).toBeInTheDocument();
     });
 
-    const initialPendingOrder = getPendingImageOrder(container);
-    const secondPendingId = initialPendingOrder[1];
-    const firstPendingId = initialPendingOrder[0];
-    const firstPreview = container.querySelector(
-      `[data-pending-image-id="${firstPendingId}"]`,
-    ) as Element;
-    mockElementFromPoint(firstPreview);
-
-    const reorderButtons = screen.getAllByRole("button", {
+    const [firstPendingId, secondPendingId] = getPendingImageOrder(container);
+    const [, secondReorderButton] = screen.getAllByRole("button", {
       name: "controlPanel.visits.images.reorderPendingImage",
     });
-    await user.pointer([
-      { target: reorderButtons[1], keys: "[MouseLeft>]", coords: { x: 10, y: 10 } },
-      { target: reorderButtons[1], coords: { x: 20, y: 20 } },
-    ]);
+    secondReorderButton.focus();
+    await user.keyboard("{ArrowDown}");
+    expect(getPendingImageOrder(container)).toEqual([firstPendingId, secondPendingId]);
 
-    await waitFor(() => {
-      expect(getPendingImageOrder(container)).toEqual([secondPendingId, firstPendingId]);
-    });
+    await user.keyboard("{ArrowLeft}");
+    expect(getPendingImageOrder(container)).toEqual([secondPendingId, firstPendingId]);
+    expect(secondReorderButton).toHaveFocus();
 
-    await user.pointer([{ target: reorderButtons[1], keys: "[/MouseLeft]" }]);
     fireEvent.click(screen.getByRole("button", { name: "controlPanel.visits.images.upload" }));
 
     await waitFor(() => {
