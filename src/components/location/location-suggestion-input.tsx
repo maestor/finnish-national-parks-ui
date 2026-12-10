@@ -51,6 +51,8 @@ interface LocationSuggestionInputProps {
   onSelectedLocationChange: (location: TripPlannerResolvedLocation | null) => void;
   onValueChange: (value: string) => void;
   placeholder: string;
+  rateLimitMessage?: string;
+  renderSuggestionLabel?: (suggestion: TripPlannerSuggestion) => ReactNode;
   required: boolean;
   selectedLocation: TripPlannerResolvedLocation | null;
   value: string;
@@ -70,6 +72,8 @@ export const LocationSuggestionInput = ({
   onSelectedLocationChange,
   onValueChange,
   placeholder,
+  rateLimitMessage,
+  renderSuggestionLabel = (suggestion) => suggestion.label,
   required,
   selectedLocation,
   value,
@@ -361,7 +365,7 @@ export const LocationSuggestionInput = ({
 
       {shouldShowSuggestionRateLimitError === true && (
         <p id={suggestionErrorId} className="text-sm text-destructive" role="alert">
-          {t("rateLimited")}
+          {rateLimitMessage ?? t("rateLimited")}
         </p>
       )}
 
@@ -396,7 +400,7 @@ export const LocationSuggestionInput = ({
                 }
               }}
             >
-              {suggestion.label}
+              {renderSuggestionLabel(suggestion)}
             </div>
           ))}
         </div>
