@@ -10,7 +10,7 @@ export const VisitAreaNames = ({
   primaryClassName,
 }: {
   visit: VisitLocations;
-  label?: string;
+  label?: string | ((count: number) => string);
   className?: string;
   primaryClassName?: string;
 }) => {
@@ -18,10 +18,15 @@ export const VisitAreaNames = ({
   const areas = getVisitAreas(visit);
   const names = areas.map(({ name }) => name).join(", ");
   if (!names) return null;
+  const areaLabel = typeof label === "function" ? label(areas.length) : label;
   return (
     <span className={className}>
       <span className="min-w-0 wrap-anywhere">
-        {label !== undefined && <span className="mr-1 font-semibold">{label}</span>}
+        {areaLabel !== undefined && (
+          <>
+            <span className="font-semibold">{areaLabel}:</span>{" "}
+          </>
+        )}
         <span className={primaryClassName}>
           {areas.map((area, index) => (
             <span key={area.id ?? `manual-${area.name}`}>

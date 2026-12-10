@@ -11,19 +11,23 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import {
   PUBLIC_EMPTY_STATE_PANEL_CLASS_NAME,
   PUBLIC_PANEL_CLASS_NAME,
 } from "@/components/layout/public-page-styles";
 import { ParkTypeBadge } from "@/components/park/park-type-badge";
 import {
+  getMediaRevealClassName,
+  getRevealClassName,
+  getRevealStyle,
   getReviewStoryParkGridClassName,
   REVIEW_STORY_METRIC_TILE_CLASS_NAME,
   ReviewStoryFooter,
   ReviewStoryPlaceCard,
   ReviewStorySectionHeader,
   ReviewStoryTrails,
+  useReviewStoryEntryAnimation,
 } from "@/components/story/review-story-shared";
 import { useStoryProgressNavigation } from "@/components/story/use-story-progress-navigation";
 import { AppImage } from "@/components/ui/app-image";
@@ -124,15 +128,6 @@ const getDateRangeReviewParkGridClassName = (count: number) => {
   return getReviewStoryParkGridClassName(count);
 };
 
-const CARD_THEME_CLASS_NAMES: Record<DateRangeReviewCard["kind"], string> = {
-  intro: "theme-memory text-foreground",
-  "new-parks": "theme-memory text-foreground",
-  "photo-highlight": "theme-memory text-foreground",
-  "revisited-parks": "theme-memory text-foreground",
-  "trip-summary": "theme-memory text-foreground",
-  "other-visits": "theme-memory text-foreground",
-};
-
 const MetricTile = ({ label, value }: { label: string; value: number }) => (
   <div
     className={cn(
@@ -184,34 +179,6 @@ const ReviewImage = ({
   );
 };
 
-const STORY_BLOCK_REVEAL_CLASS_NAME = "year-review-reveal motion-safe:animate-year-review-enter";
-
-const STORY_MEDIA_REVEAL_CLASS_NAME =
-  "year-review-media-reveal motion-safe:animate-year-review-media";
-
-const STORY_BLOCK_PENDING_CLASS_NAME = "year-review-reveal";
-
-const STORY_MEDIA_PENDING_CLASS_NAME = "year-review-media-reveal";
-
-const getRevealStyle = (shouldAnimate: boolean, delayMs: number): CSSProperties | undefined =>
-  shouldAnimate ? { animationDelay: `${delayMs}ms` } : undefined;
-
-const getRevealClassName = (shouldAnimate: boolean) => {
-  if (shouldAnimate) {
-    return STORY_BLOCK_REVEAL_CLASS_NAME;
-  }
-
-  return STORY_BLOCK_PENDING_CLASS_NAME;
-};
-
-const getMediaRevealClassName = (shouldAnimate: boolean) => {
-  if (shouldAnimate) {
-    return STORY_MEDIA_REVEAL_CLASS_NAME;
-  }
-
-  return STORY_MEDIA_PENDING_CLASS_NAME;
-};
-
 const ReviewVisitList = ({
   compact = false,
   denseColumns = false,
@@ -223,7 +190,7 @@ const ReviewVisitList = ({
   title: string;
   visits?: DateRangeReviewStoryVisit[];
 }) => {
-  const t = useTranslations("dateRangeReview");
+  const reviewT = useTranslations("reviewStory");
   const normalizedVisits = visits ?? [];
 
   if (normalizedVisits.length === 0) {
@@ -272,7 +239,7 @@ const ReviewVisitList = ({
                 </div>
                 <VisitAreaNames
                   visit={visit}
-                  label={t("story.areasLabel")}
+                  label={(count) => reviewT("areasLabel", { count })}
                   className="block text-sm text-muted-foreground"
                 />
                 <ReviewStoryTrails trails={getVisitTrails(visit)} />
@@ -289,18 +256,16 @@ const StoryCard = ({
   active,
   children,
   entryState,
-  kind,
 }: {
   active: boolean;
   children: ReactNode;
   entryState: "entry" | "seen" | "upcoming";
-  kind: DateRangeReviewCard["kind"];
 }) => (
   <section
     data-story-entry-state={entryState}
     className={cn(
       PUBLIC_PANEL_CLASS_NAME,
-      CARD_THEME_CLASS_NAMES[kind],
+      "theme-memory text-foreground",
       "group relative isolate overflow-hidden",
     )}
   >
@@ -338,13 +303,13 @@ export const DateRangeReviewStory = ({
   story,
 }: DateRangeReviewStoryProps) => {
   const t = useTranslations("dateRangeReview");
+  const reviewT = useTranslations("reviewStory");
+  const formatAreaLabel = (count: number) => reviewT("areasLabel", { count });
   const layoutT = useTranslations("layout");
   const HeadingTag = headingLevel === 1 ? "h1" : "h2";
   const cards = story.cards;
   const cardKeys = cards.map((card) => getCardKey(card));
   const firstCardKey = cardKeys[0] ?? null;
-  const [entryAnimationCardKey, setEntryAnimationCardKey] = useState<string | null>(firstCardKey);
-  const seenCardKeysRef = useRef<Set<string>>(new Set());
   const {
     activeIndex,
     handleStepButtonNavigation,
@@ -359,28 +324,7 @@ export const DateRangeReviewStory = ({
     getScrollBehavior,
   });
   const currentVisibleCardKey = cardKeys[visibleIndex] ?? null;
-
-  useEffect(() => {
-    seenCardKeysRef.current = new Set();
-    setEntryAnimationCardKey(firstCardKey);
-  }, [firstCardKey]);
-
-  useEffect(() => {
-    if (!currentVisibleCardKey) {
-      setEntryAnimationCardKey(null);
-      return;
-    }
-
-    if (!seenCardKeysRef.current.has(currentVisibleCardKey)) {
-      seenCardKeysRef.current.add(currentVisibleCardKey);
-      setEntryAnimationCardKey(currentVisibleCardKey);
-      return;
-    }
-
-    setEntryAnimationCardKey((previousKey) =>
-      previousKey === currentVisibleCardKey ? previousKey : null,
-    );
-  }, [currentVisibleCardKey]);
+  const getCardEntryState = useReviewStoryEntryAnimation(firstCardKey, currentVisibleCardKey);
 
   if (story.summary.visitCount === 0) {
     return (
@@ -450,9 +394,9 @@ export const DateRangeReviewStory = ({
 
         <nav className="mt-4" aria-label={t("story.progressNavigator")}>
           <div className="flex gap-2">
-            {cards.map((_card, index) => (
+            {cardKeys.map((cardKey, index) => (
               <button
-                key={cardKeys[index]}
+                key={cardKey}
                 ref={(element) => {
                   progressButtonRefs.current[index] = element;
                 }}
@@ -483,13 +427,8 @@ export const DateRangeReviewStory = ({
       <div className="space-y-5">
         {cards.map((card, index) => {
           const cardKey = cardKeys[index];
-          const shouldAnimateCardEntry = entryAnimationCardKey === cardKey;
-          const hasCardBeenSeen = shouldAnimateCardEntry || seenCardKeysRef.current.has(cardKey);
-          const entryState = shouldAnimateCardEntry
-            ? "entry"
-            : hasCardBeenSeen
-              ? "seen"
-              : "upcoming";
+          const entryState = getCardEntryState(cardKey);
+          const shouldAnimateCardEntry = entryState === "entry";
 
           if (card.kind === "intro") {
             return (
@@ -497,7 +436,6 @@ export const DateRangeReviewStory = ({
                 key={cardKeys[index]}
                 active={index === activeIndex}
                 entryState={entryState}
-                kind={card.kind}
               >
                 <section
                   ref={(element) => {
@@ -582,7 +520,6 @@ export const DateRangeReviewStory = ({
                 key={cardKeys[index]}
                 active={index === activeIndex}
                 entryState={entryState}
-                kind={card.kind}
               >
                 <section
                   ref={(element) => {
@@ -662,7 +599,7 @@ export const DateRangeReviewStory = ({
                           </div>
                           <VisitAreaNames
                             visit={card.visit}
-                            label={t("story.areasLabel")}
+                            label={formatAreaLabel}
                             className="block text-sm text-muted-foreground"
                           />
                           <ReviewStoryTrails trails={getVisitTrails(card.visit)} />
@@ -698,7 +635,6 @@ export const DateRangeReviewStory = ({
                 key={cardKeys[index]}
                 active={index === activeIndex}
                 entryState={entryState}
-                kind={card.kind}
               >
                 <section
                   ref={(element) => {
@@ -750,7 +686,7 @@ export const DateRangeReviewStory = ({
                           <>
                             <VisitAreaNames
                               visit={park}
-                              label={t("story.areasLabel")}
+                              label={formatAreaLabel}
                               className="block text-sm text-muted-foreground"
                             />
                             <ReviewStoryTrails trails={getVisitTrails(park)} />
@@ -783,7 +719,6 @@ export const DateRangeReviewStory = ({
                 key={cardKeys[index]}
                 active={index === activeIndex}
                 entryState={entryState}
-                kind={card.kind}
               >
                 <section
                   ref={(element) => {
@@ -835,7 +770,7 @@ export const DateRangeReviewStory = ({
                           <>
                             <VisitAreaNames
                               visit={park}
-                              label={t("story.areasLabel")}
+                              label={formatAreaLabel}
                               className="block text-sm text-muted-foreground"
                             />
                             <ReviewStoryTrails trails={getVisitTrails(park)} />
@@ -879,7 +814,6 @@ export const DateRangeReviewStory = ({
                 key={cardKeys[index]}
                 active={index === activeIndex}
                 entryState={entryState}
-                kind={card.kind}
               >
                 <section
                   ref={(element) => {
@@ -1009,12 +943,7 @@ export const DateRangeReviewStory = ({
           }
 
           return (
-            <StoryCard
-              key={cardKeys[index]}
-              active={index === activeIndex}
-              entryState={entryState}
-              kind={card.kind}
-            >
+            <StoryCard key={cardKeys[index]} active={index === activeIndex} entryState={entryState}>
               <section
                 ref={(element) => {
                   sectionRefs.current[index] = element;

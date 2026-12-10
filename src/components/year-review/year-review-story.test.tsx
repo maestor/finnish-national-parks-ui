@@ -30,6 +30,10 @@ vi.mock("@/components/ui/app-image", () => ({
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string, values?: Record<string, string | number>) => {
+    if (key === "areasLabel") {
+      return values?.count === 1 ? "Alue" : "Alueet";
+    }
+
     if (key === "story.introTitle") {
       return `Retkivuosi ${values?.year ?? ""}`;
     }
@@ -546,19 +550,37 @@ describe("YearReviewStory", () => {
                 featuredImage: null,
                 park: { name: "Nuuksio", slug: "nuuksio" },
                 visitedOn: "2024-06-01",
-                additionalAreas: ["Rantaniitty"],
+                additionalAreas: ["Rantaniitty", "Näköalapaikka"],
                 trails,
               },
             ],
           };
         }
-        if (card.kind === "milestone") return { ...card, visit: { ...card.visit, trails } };
+        if (card.kind === "milestone") {
+          return {
+            ...card,
+            visit: {
+              ...card.visit,
+              areas: [{ id: 12, name: "Lapinsalmi", slug: "lapinsalmi" }],
+              additionalAreas: ["Katajavuori"],
+              trails,
+            },
+          };
+        }
         return card;
       }),
     };
     render(<YearReviewStory story={trailStory} mode="public" />);
-    expect(screen.getByText("Leiripaikka")).toBeInTheDocument();
-    expect(screen.getByText("Rantaniitty")).toBeVisible();
+    expect(screen.getByText("Leiripaikka").parentElement?.previousElementSibling).toHaveTextContent(
+      /^Alue:$/,
+    );
+    expect(screen.getByText("Rantaniitty").parentElement?.previousElementSibling).toHaveTextContent(
+      /^Alueet:$/,
+    );
+    const milestone = within(screen.getByTestId("year-review-story-card-1"));
+    expect(milestone.getByText("Alueet").nextElementSibling).toHaveTextContent(
+      "Lapinsalmi, Katajavuori",
+    );
     expect(screen.getByText("trailsLabel:").parentElement).toHaveTextContent(
       "Metsäpolku, Rantapolku",
     );

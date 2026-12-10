@@ -23,6 +23,27 @@ const resolveCardIndex = (target: Element) => {
   return Number.isInteger(parsedValue) ? parsedValue : null;
 };
 
+interface CardPosition {
+  index: number;
+  top: number;
+}
+
+const getCardIndexAtAnchor = (positions: CardPosition[], anchorTop: number) => {
+  const cutoff = anchorTop + EDGE_TOLERANCE_PX;
+  let nearestAbove: CardPosition | undefined;
+  let nearestBelow: CardPosition | undefined;
+
+  for (const position of positions) {
+    if (position.top <= cutoff) {
+      if (!nearestAbove || position.top > nearestAbove.top) nearestAbove = position;
+    } else if (position.top > cutoff && (!nearestBelow || position.top < nearestBelow.top)) {
+      nearestBelow = position;
+    }
+  }
+
+  return nearestAbove?.index ?? nearestBelow?.index ?? null;
+};
+
 export const useStoryProgressNavigation = ({
   cardCount,
   getScrollBehavior = () => "auto",
@@ -105,66 +126,6 @@ export const useStoryProgressNavigation = ({
     return navigationRect.top + navigationRect.height + CARD_SCROLL_GAP_PX;
   }, []);
 
-  const getRevealAnchorTop = useCallback(() => {
-    if (typeof window === "undefined") {
-      return null;
-    }
-
-    const anchorTop = getNavigationAnchorTop();
-
-    if (anchorTop === null) {
-      return null;
-    }
-
-    return Math.max(
-      anchorTop + MIN_REVEAL_LEAD_PX,
-      Math.min(window.innerHeight * VIEWPORT_REVEAL_RATIO, MAX_REVEAL_ANCHOR_TOP_PX),
-    );
-  }, [getNavigationAnchorTop]);
-
-  const getViewportIndexAtAnchor = useCallback(
-    (anchorTop: number, candidateIndexes?: number[]) => {
-      if (cardCount === 0) {
-        return null;
-      }
-
-      let nearestAboveIndex: number | null = null;
-      let nearestAboveTop = Number.NEGATIVE_INFINITY;
-      let nearestBelowIndex: number | null = null;
-      let nearestBelowTop = Number.POSITIVE_INFINITY;
-
-      const indexes = candidateIndexes ?? sectionRefs.current.map((_section, index) => index);
-
-      for (const index of indexes) {
-        const section = sectionRefs.current[index];
-
-        if (!section) {
-          continue;
-        }
-
-        const sectionTop = section.getBoundingClientRect().top;
-
-        if (sectionTop <= anchorTop + EDGE_TOLERANCE_PX && sectionTop > nearestAboveTop) {
-          nearestAboveIndex = index;
-          nearestAboveTop = sectionTop;
-          continue;
-        }
-
-        if (sectionTop > anchorTop + EDGE_TOLERANCE_PX && sectionTop < nearestBelowTop) {
-          nearestBelowIndex = index;
-          nearestBelowTop = sectionTop;
-        }
-      }
-
-      if (nearestAboveIndex !== null) {
-        return nearestAboveIndex;
-      }
-
-      return nearestBelowIndex;
-    },
-    [cardCount],
-  );
-
   const getEntryActiveIndex = useCallback(
     (entries: IntersectionObserverEntry[]) => {
       const intersectingEntries = entries
@@ -193,20 +154,9 @@ export const useStoryProgressNavigation = ({
       const anchorTop = getNavigationAnchorTop();
 
       if (anchorTop !== null) {
-        const nearestAboveEntry = intersectingEntries
-          .filter((entry) => entry.top <= anchorTop + EDGE_TOLERANCE_PX)
-          .sort((left, right) => right.top - left.top)[0];
-
-        if (nearestAboveEntry) {
-          return nearestAboveEntry.index;
-        }
-
-        const nearestBelowEntry = intersectingEntries.sort(
-          (left, right) => left.top - right.top,
-        )[0];
-
-        if (nearestBelowEntry) {
-          return nearestBelowEntry.index;
+        const index = getCardIndexAtAnchor(intersectingEntries, anchorTop);
+        if (index !== null) {
+          return index;
         }
       }
 
@@ -342,16 +292,22 @@ export const useStoryProgressNavigation = ({
     }
 
     const navigationAnchorTop = getNavigationAnchorTop();
-    const revealAnchorTop = getRevealAnchorTop();
-
-    if (navigationAnchorTop === null || revealAnchorTop === null) {
+    if (navigationAnchorTop === null || cardCount === 0) {
       previousScrollYRef.current = currentScrollY;
       return;
     }
 
-    const nearbyCardIndexes = getNearbyCardIndexes();
-    const nextActiveIndex = getViewportIndexAtAnchor(navigationAnchorTop, nearbyCardIndexes);
-    const nextVisibleIndex = getViewportIndexAtAnchor(revealAnchorTop, nearbyCardIndexes);
+    const revealAnchorTop = Math.max(
+      navigationAnchorTop + MIN_REVEAL_LEAD_PX,
+      Math.min(window.innerHeight * VIEWPORT_REVEAL_RATIO, MAX_REVEAL_ANCHOR_TOP_PX),
+    );
+    const indexes = getNearbyCardIndexes() ?? sectionRefs.current.map((_section, index) => index);
+    const positions = indexes.flatMap((index) => {
+      const section = sectionRefs.current[index];
+      return section ? [{ index, top: section.getBoundingClientRect().top }] : [];
+    });
+    const nextActiveIndex = getCardIndexAtAnchor(positions, navigationAnchorTop);
+    const nextVisibleIndex = getCardIndexAtAnchor(positions, revealAnchorTop);
 
     if (nextActiveIndex !== null) {
       updateActiveIndex(nextActiveIndex);
@@ -363,11 +319,10 @@ export const useStoryProgressNavigation = ({
 
     previousScrollYRef.current = currentScrollY;
   }, [
+    cardCount,
     clearPendingTarget,
     getNearbyCardIndexes,
     getNavigationAnchorTop,
-    getRevealAnchorTop,
-    getViewportIndexAtAnchor,
     hasReachedPendingTarget,
     syncEdgeActiveIndex,
     updateActiveIndex,

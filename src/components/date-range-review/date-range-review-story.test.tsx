@@ -33,6 +33,10 @@ vi.mock("@/components/ui/app-image", () => ({
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string, values?: Record<string, string | number>) => {
+    if (key === "areasLabel") {
+      return values?.count === 1 ? "Alue" : "Alueet";
+    }
+
     if (key === "story.progress") {
       return `${values?.name ?? ""} ${values?.current}/${values?.total}`;
     }
@@ -358,7 +362,7 @@ describe("DateRangeReviewStory", () => {
                 featuredImage: null,
                 park: { name: "Nuuksio", slug: "nuuksio" },
                 visitedOn: "2024-06-01",
-                additionalAreas: ["Rantaniitty"],
+                additionalAreas: ["Rantaniitty", "Näköalapaikka"],
                 trails,
               },
             ],
@@ -391,8 +395,12 @@ describe("DateRangeReviewStory", () => {
       }),
     };
     render(<DateRangeReviewStory story={trailStory} mode="public" overview={overview} />);
-    expect(screen.getByText("Leiripaikka")).toBeInTheDocument();
-    expect(screen.getByText("Rantaniitty")).toBeVisible();
+    expect(screen.getByText("Leiripaikka").parentElement?.previousElementSibling).toHaveTextContent(
+      /^Alue:$/,
+    );
+    expect(screen.getByText("Rantaniitty").parentElement?.previousElementSibling).toHaveTextContent(
+      /^Alueet:$/,
+    );
     expect(screen.getByText("trailsLabel:").parentElement).toHaveTextContent(
       "Metsäpolku, Rantapolku",
     );

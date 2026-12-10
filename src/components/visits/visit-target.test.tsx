@@ -14,7 +14,7 @@ it("shows linked and additional area names together and reads the old field from
       label="Alueet"
     />,
   );
-  expect(screen.getByText("Alueet").nextElementSibling).toHaveTextContent(
+  expect(screen.getByText("Alueet:").nextElementSibling).toHaveTextContent(
     "Aulanko, Langinkoski, Rantaniitty",
   );
   rerender(<VisitAreaNames visit={{ route: "  Vanha  " }} />);

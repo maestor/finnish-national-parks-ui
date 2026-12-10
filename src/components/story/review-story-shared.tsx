@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { HeaderBrandMark } from "@/components/layout/header-brand-mark";
 import {
   PUBLIC_HERO_DESCRIPTION_CLASS_NAME,
@@ -8,6 +8,63 @@ import {
 } from "@/components/layout/public-page-styles";
 import { cn } from "@/lib/cn";
 import { renderMultilineText } from "@/lib/multiline-text";
+
+const STORY_BLOCK_REVEAL_CLASS_NAME = "year-review-reveal motion-safe:animate-year-review-enter";
+const STORY_MEDIA_REVEAL_CLASS_NAME =
+  "year-review-media-reveal motion-safe:animate-year-review-media";
+const STORY_BLOCK_PENDING_CLASS_NAME = "year-review-reveal";
+const STORY_MEDIA_PENDING_CLASS_NAME = "year-review-media-reveal";
+
+export const getRevealStyle = (
+  shouldAnimate: boolean,
+  delayMs: number,
+): CSSProperties | undefined => (shouldAnimate ? { animationDelay: `${delayMs}ms` } : undefined);
+
+export const getRevealClassName = (shouldAnimate: boolean) =>
+  shouldAnimate ? STORY_BLOCK_REVEAL_CLASS_NAME : STORY_BLOCK_PENDING_CLASS_NAME;
+
+export const getMediaRevealClassName = (shouldAnimate: boolean) =>
+  shouldAnimate ? STORY_MEDIA_REVEAL_CLASS_NAME : STORY_MEDIA_PENDING_CLASS_NAME;
+
+export const useReviewStoryEntryAnimation = (
+  firstCardKey: string | null,
+  currentVisibleCardKey: string | null,
+) => {
+  const [entryAnimationCardKey, setEntryAnimationCardKey] = useState<string | null>(firstCardKey);
+  const seenCardKeysRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    seenCardKeysRef.current = new Set();
+    setEntryAnimationCardKey(firstCardKey);
+  }, [firstCardKey]);
+
+  useEffect(() => {
+    if (!currentVisibleCardKey) {
+      setEntryAnimationCardKey(null);
+      return;
+    }
+
+    if (!seenCardKeysRef.current.has(currentVisibleCardKey)) {
+      seenCardKeysRef.current.add(currentVisibleCardKey);
+      setEntryAnimationCardKey(currentVisibleCardKey);
+      return;
+    }
+
+    setEntryAnimationCardKey((previousKey) =>
+      previousKey === currentVisibleCardKey ? previousKey : null,
+    );
+  }, [currentVisibleCardKey]);
+
+  const getCardEntryState = (cardKey: string): "entry" | "seen" | "upcoming" => {
+    if (entryAnimationCardKey === cardKey) {
+      return "entry";
+    }
+
+    return seenCardKeysRef.current.has(cardKey) ? "seen" : "upcoming";
+  };
+
+  return getCardEntryState;
+};
 
 export const REVIEW_STORY_METRIC_TILE_CLASS_NAME =
   "flex flex-col justify-between rounded-2xl border border-border bg-control px-4 py-3 shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.18)] backdrop-blur-sm";

@@ -721,6 +721,30 @@ describe("useStoryProgressNavigation", () => {
     expect(screen.getByTestId("active-index")).toHaveTextContent("0");
   });
 
+  it("selects the intersecting card closest to the sticky navigation anchor", () => {
+    setScrollState({ scrollY: 500 });
+    vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
+
+    render(<StoryHarness />);
+
+    vi.spyOn(screen.getByTestId("story-root"), "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, -450, 600, 2400),
+    );
+    vi.spyOn(screen.getByTestId("navigation"), "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 12, 600, 96),
+    );
+    const first = { target: screen.getByTestId("section-0"), top: 10, intersectionRatio: 0.9 };
+    const second = { target: screen.getByTestId("section-1"), top: 132, intersectionRatio: 0.3 };
+    const third = { target: screen.getByTestId("section-2"), top: 190, intersectionRatio: 0.8 };
+
+    triggerIntersections([third, first, second]);
+    expect(screen.getByTestId("active-index")).toHaveTextContent("1");
+    expect(screen.getByTestId("visible-index")).toHaveTextContent("0");
+
+    triggerIntersections([third, { ...second, top: 240 }]);
+    expect(screen.getByTestId("active-index")).toHaveTextContent("2");
+  });
+
   it("falls back to the highest intersection ratio when observer updates arrive without a navigation anchor", () => {
     setScrollState({ scrollY: 500 });
     vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
