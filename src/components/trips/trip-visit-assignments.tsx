@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import {
   type KeyboardEvent,
   type PointerEvent,
+  useCallback,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -390,56 +391,26 @@ const buildTripDateOptions = (startDate: string, endDate: string) => {
   return options;
 };
 
-const insertStopIntoItinerary = (
-  items: TripItineraryItem[],
-  stop: TripStop,
-  tripStopOrder: number,
-) => {
+const insertItineraryItem = (items: TripItineraryItem[], item: TripItineraryItem) => {
   const nextItems = [...items];
 
-  nextItems.splice(Math.max(tripStopOrder - 1, 0), 0, {
-    kind: "stop",
-    stop: {
-      ...stop,
-      tripStopOrder,
-    },
-    tripStopOrder,
-  } satisfies TripItineraryStopItem);
+  nextItems.splice(Math.max(item.tripStopOrder - 1, 0), 0, item);
 
   return reindexItinerary(nextItems);
 };
 
-const insertRouteWaypointIntoItinerary = (
-  items: TripItineraryItem[],
-  routeWaypoint: TripRouteWaypoint,
-  tripStopOrder: number,
-) => {
-  const nextItems = [...items];
-
-  nextItems.splice(Math.max(tripStopOrder - 1, 0), 0, {
-    kind: "route-waypoint",
-    routeWaypoint: { ...routeWaypoint, tripStopOrder },
-    tripStopOrder,
-  } satisfies TripItineraryRouteWaypointItem);
-
-  return reindexItinerary(nextItems);
-};
+const removeItineraryItem = (items: TripItineraryItem[], itemKey: string) =>
+  reindexItinerary(items.filter((item) => getItineraryItemKey(item) !== itemKey));
 
 export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps) => {
   const t = useTranslations("controlPanel.trips.assignments");
   const { showSnackbar } = useSnackbar();
   const router = useRouter();
   const tripIdRef = useRef(trip.id);
-  const tripPropItineraryOrderRef = useRef(
-    getItineraryOrderKeys(normalizeItinerary(trip.itinerary)),
-  );
   const [query, setQuery] = useState("");
   const [selectedParkSlug, setSelectedParkSlug] = useState("");
   const [visitsState, setVisitsState] = useState(visits);
   const [itinerary, setItinerary] = useState(() => normalizeItinerary(trip.itinerary));
-  const [savedItineraryOrder, setSavedItineraryOrder] = useState(() =>
-    getItineraryOrderKeys(normalizeItinerary(trip.itinerary)),
-  );
   const [editingStopId, setEditingStopId] = useState<number | null>(null);
   const [isStopFormOpen, setIsStopFormOpen] = useState(false);
   const [stopLocationQuery, setStopLocationQuery] = useState("");
@@ -461,7 +432,10 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const [activeItineraryDrag, setActiveItineraryDrag] = useState<ActiveItineraryDrag | null>(null);
   const itineraryRef = useRef(itinerary);
-  const savedItineraryOrderRef = useRef(savedItineraryOrder);
+  const itineraryOrder = getItineraryOrderKeys(itinerary);
+  const tripPropItineraryOrderRef = useRef(itineraryOrder);
+  // A failed reorder can leave the visible order ahead of the last successful save.
+  const savedItineraryOrderRef = useRef(itineraryOrder);
   const pendingKeyRef = useRef<string | null>(null);
   const activeItineraryDragRef = useRef<ActiveItineraryDrag | null>(null);
   const itineraryDragLayoutRef = useRef<ItineraryDragLayoutItem[] | null>(null);
@@ -469,6 +443,20 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
   const dragStartItineraryRef = useRef<TripItineraryItem[] | null>(null);
   const stopDialogCloseButtonRef = useRef<HTMLButtonElement>(null);
   const previousStopDialogFocusRef = useRef<HTMLElement | null>(null);
+
+  const setItineraryWithRef = useCallback(
+    (
+      updater:
+        | TripItineraryItem[]
+        | ((currentItinerary: TripItineraryItem[]) => TripItineraryItem[]),
+    ) => {
+      const currentItinerary = itineraryRef.current;
+      const nextItinerary = typeof updater === "function" ? updater(currentItinerary) : updater;
+      itineraryRef.current = nextItinerary;
+      setItinerary(nextItinerary);
+    },
+    [],
+  );
 
   useEffect(() => {
     setVisitsState(visits);
@@ -495,19 +483,9 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
     }
 
     tripPropItineraryOrderRef.current = nextSavedOrder;
-    itineraryRef.current = nextItinerary;
     savedItineraryOrderRef.current = nextSavedOrder;
-    setItinerary(nextItinerary);
-    setSavedItineraryOrder(nextSavedOrder);
-  }, [trip.id, trip.itinerary]);
-
-  useEffect(() => {
-    itineraryRef.current = itinerary;
-  }, [itinerary]);
-
-  useEffect(() => {
-    savedItineraryOrderRef.current = savedItineraryOrder;
-  }, [savedItineraryOrder]);
+    setItineraryWithRef(nextItinerary);
+  }, [trip.id, trip.itinerary, setItineraryWithRef]);
 
   useLayoutEffect(() => {
     if (activeItineraryDragRef.current?.isDragging !== true) {
@@ -648,19 +626,6 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
       !doTripLocationsMatch(stopLocation, activeEditingStop.location));
   const isStopNoteTooLong = stopNote.length > LONG_TEXTAREA_MAX_LENGTH;
   const isStopSubmitBlockedByLength = isStopNoteTooLong && (!isEditingStop || hasStopDetailChanges);
-
-  const setItineraryWithRef = useEffectEvent(
-    (
-      updater:
-        | TripItineraryItem[]
-        | ((currentItinerary: TripItineraryItem[]) => TripItineraryItem[]),
-    ) => {
-      const currentItinerary = itineraryRef.current;
-      const nextItinerary = typeof updater === "function" ? updater(currentItinerary) : updater;
-      itineraryRef.current = nextItinerary;
-      setItinerary(nextItinerary);
-    },
-  );
 
   const setPendingAction = (nextPendingKey: string | null) => {
     pendingKeyRef.current = nextPendingKey;
@@ -917,9 +882,7 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
       }
 
       await revalidatePublicCache({ tripSlug: trip.slug });
-      const nextSavedOrder = getItineraryOrderKeys(nextItinerary);
-      savedItineraryOrderRef.current = nextSavedOrder;
-      setSavedItineraryOrder(nextSavedOrder);
+      savedItineraryOrderRef.current = getItineraryOrderKeys(nextItinerary);
       showSnackbar({ message: t("reorderSuccess"), tone: "success" });
       router.refresh();
     } catch (error) {
@@ -930,10 +893,6 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
     } finally {
       setPendingAction(null);
     }
-  });
-
-  const previewItineraryMove = useEffectEvent((nextItinerary: TripItineraryItem[]) => {
-    setItineraryWithRef(nextItinerary);
   });
 
   useEffect(() => {
@@ -996,7 +955,7 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
           getItineraryOrderKeys(nextItinerary),
         )
       ) {
-        previewItineraryMove(nextItinerary);
+        setItineraryWithRef(nextItinerary);
       }
     };
 
@@ -1057,7 +1016,7 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
       window.removeEventListener("pointerup", handleWindowPointerUp);
       window.removeEventListener("pointercancel", handleWindowPointerCancel);
     };
-  }, []);
+  }, [setItineraryWithRef]);
 
   const moveItineraryItemByStep = async (itemKey: string, step: number) => {
     if (pendingKeyRef.current !== null || isStopFormVisible) {
@@ -1179,12 +1138,11 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
         }),
       });
       await revalidatePublicCache({ parkSlug: visit.park.slug, tripSlug: trip.slug });
-      setSavedItineraryOrder(getItineraryOrderKeys(nextItinerary));
+      savedItineraryOrderRef.current = getItineraryOrderKeys(nextItinerary);
       showSnackbar({ message: t("attachSuccess"), tone: "success" });
       router.refresh();
     } catch (error) {
-      itineraryRef.current = previousItinerary;
-      setItinerary(previousItinerary);
+      setItineraryWithRef(previousItinerary);
       setVisitsState(previousVisitsState);
       showSnackbar({
         message: error instanceof Error ? error.message : String(error),
@@ -1241,8 +1199,7 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
       });
       router.refresh();
     } catch (error) {
-      itineraryRef.current = previousItinerary;
-      setItinerary(previousItinerary);
+      setItineraryWithRef(previousItinerary);
       setVisitsState(previousVisitsState);
       showSnackbar({
         message: error instanceof Error ? error.message : String(error),
@@ -1266,9 +1223,7 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
       return;
     }
 
-    const nextItinerary = reindexItinerary(
-      previousItinerary.filter((item) => !(item.kind === "visit" && item.visit.id === visitId)),
-    );
+    const nextItinerary = removeItineraryItem(previousItinerary, `visit-${visitId}`);
 
     setPendingAction(`visit-${visitId}-remove`);
     setItineraryWithRef(nextItinerary);
@@ -1292,12 +1247,11 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
         }),
       });
       await revalidatePublicCache({ parkSlug: visit.park.slug, tripSlug: trip.slug });
-      setSavedItineraryOrder(getItineraryOrderKeys(nextItinerary));
+      savedItineraryOrderRef.current = getItineraryOrderKeys(nextItinerary);
       showSnackbar({ message: t("detachSuccess"), tone: "success" });
       router.refresh();
     } catch (error) {
-      itineraryRef.current = previousItinerary;
-      setItinerary(previousItinerary);
+      setItineraryWithRef(previousItinerary);
       setVisitsState(previousVisitsState);
       showSnackbar({
         message: error instanceof Error ? error.message : String(error),
@@ -1393,8 +1347,7 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
         clearStopForm();
         router.refresh();
       } catch (error) {
-        itineraryRef.current = previousItinerary;
-        setItinerary(previousItinerary);
+        setItineraryWithRef(previousItinerary);
         showSnackbar({
           message: error instanceof Error ? error.message : String(error),
           tone: "error",
@@ -1429,15 +1382,15 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
         } satisfies TripStopCreateRequest),
       });
 
-      const nextItinerary = insertStopIntoItinerary(
-        previousItinerary,
-        createdStop,
-        createdStop.tripStopOrder,
-      );
+      const nextItinerary = insertItineraryItem(previousItinerary, {
+        kind: "stop",
+        stop: createdStop,
+        tripStopOrder: createdStop.tripStopOrder,
+      } satisfies TripItineraryStopItem);
 
       setItineraryWithRef(nextItinerary);
       await revalidatePublicCache({ tripSlug: trip.slug });
-      setSavedItineraryOrder(getItineraryOrderKeys(nextItinerary));
+      savedItineraryOrderRef.current = getItineraryOrderKeys(nextItinerary);
       showSnackbar({ message: t("stopCreateSuccess"), tone: "success" });
       setEditingStopId(createdStop.id);
       setIsStopFormOpen(false);
@@ -1451,8 +1404,7 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
       setStopErrors({});
       router.refresh();
     } catch (error) {
-      itineraryRef.current = previousItinerary;
-      setItinerary(previousItinerary);
+      setItineraryWithRef(previousItinerary);
       showSnackbar({
         message: error instanceof Error ? error.message : String(error),
         tone: "error",
@@ -1536,8 +1488,7 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
         handleCloseStopForm({ allowWhileBusy: true });
         router.refresh();
       } catch (error) {
-        itineraryRef.current = previousItinerary;
-        setItinerary(previousItinerary);
+        setItineraryWithRef(previousItinerary);
         showSnackbar({
           message: error instanceof Error ? error.message : t("routeWaypointUpdateFailed"),
           tone: "error",
@@ -1563,20 +1514,19 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
           } satisfies TripRouteWaypointCreateRequest),
         },
       );
-      const nextItinerary = insertRouteWaypointIntoItinerary(
-        previousItinerary,
-        createdRouteWaypoint,
-        createdRouteWaypoint.tripStopOrder,
-      );
+      const nextItinerary = insertItineraryItem(previousItinerary, {
+        kind: "route-waypoint",
+        routeWaypoint: createdRouteWaypoint,
+        tripStopOrder: createdRouteWaypoint.tripStopOrder,
+      } satisfies TripItineraryRouteWaypointItem);
       setItineraryWithRef(nextItinerary);
       await revalidatePublicCache({ tripSlug: trip.slug });
-      setSavedItineraryOrder(getItineraryOrderKeys(nextItinerary));
+      savedItineraryOrderRef.current = getItineraryOrderKeys(nextItinerary);
       showSnackbar({ message: t("routeWaypointCreateSuccess"), tone: "success" });
       handleCloseStopForm({ allowWhileBusy: true });
       router.refresh();
     } catch (error) {
-      itineraryRef.current = previousItinerary;
-      setItinerary(previousItinerary);
+      setItineraryWithRef(previousItinerary);
       showSnackbar({
         message: error instanceof Error ? error.message : t("routeWaypointCreateFailed"),
         tone: "error",
@@ -1600,10 +1550,9 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
     }
 
     const previousItinerary = itineraryRef.current;
-    const nextItinerary = reindexItinerary(
-      previousItinerary.filter(
-        (item) => !(item.kind === "route-waypoint" && item.routeWaypoint.id === routeWaypoint.id),
-      ),
+    const nextItinerary = removeItineraryItem(
+      previousItinerary,
+      `route-waypoint-${routeWaypoint.id}`,
     );
     setPendingAction(`route-waypoint-${routeWaypoint.id}-delete`);
     setItineraryWithRef(nextItinerary);
@@ -1611,15 +1560,14 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
     try {
       await apiFetch(`/api/trip-route-waypoints/${routeWaypoint.id}`, { method: "DELETE" });
       await revalidatePublicCache({ tripSlug: trip.slug });
-      setSavedItineraryOrder(getItineraryOrderKeys(nextItinerary));
+      savedItineraryOrderRef.current = getItineraryOrderKeys(nextItinerary);
       showSnackbar({ message: t("routeWaypointDeleteSuccess"), tone: "success" });
       if (editingRouteWaypointId === routeWaypoint.id) {
         handleCloseStopForm();
       }
       router.refresh();
     } catch (error) {
-      itineraryRef.current = previousItinerary;
-      setItinerary(previousItinerary);
+      setItineraryWithRef(previousItinerary);
       showSnackbar({
         message: error instanceof Error ? error.message : t("routeWaypointDeleteFailed"),
         tone: "error",
@@ -1639,9 +1587,7 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
     }
 
     const previousItinerary = itineraryRef.current;
-    const nextItinerary = reindexItinerary(
-      previousItinerary.filter((item) => !(item.kind === "stop" && item.stop.id === stop.id)),
-    );
+    const nextItinerary = removeItineraryItem(previousItinerary, `stop-${stop.id}`);
 
     setPendingAction(`stop-${stop.id}-delete`);
     setItineraryWithRef(nextItinerary);
@@ -1651,15 +1597,14 @@ export const TripVisitAssignments = ({ trip, visits }: TripVisitAssignmentsProps
         method: "DELETE",
       });
       await revalidatePublicCache({ tripSlug: trip.slug });
-      setSavedItineraryOrder(getItineraryOrderKeys(nextItinerary));
+      savedItineraryOrderRef.current = getItineraryOrderKeys(nextItinerary);
       showSnackbar({ message: t("stopDeleteSuccess"), tone: "success" });
       if (editingStopId === stop.id) {
         clearStopForm();
       }
       router.refresh();
     } catch (error) {
-      itineraryRef.current = previousItinerary;
-      setItinerary(previousItinerary);
+      setItineraryWithRef(previousItinerary);
       showSnackbar({
         message: error instanceof Error ? error.message : String(error),
         tone: "error",
