@@ -5,7 +5,6 @@ import { Suspense } from "react";
 import "./globals.css";
 import { Header } from "@/components/layout/header";
 import { HomeMapControlsProvider } from "@/components/providers/home-map-controls-provider";
-import { NavigationProgress } from "@/components/providers/navigation-progress";
 import { SerwistProvider } from "@/components/providers/serwist-provider";
 import { SnackbarProvider } from "@/components/providers/snackbar-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
@@ -97,7 +96,6 @@ const RootLayout = async ({
                 <Suspense>
                   <HomeMapControlsProvider>
                     <div className="relative flex min-h-screen flex-col">
-                      <NavigationProgress />
                       <Header />
                       <main
                         id="main-content"
