@@ -113,6 +113,9 @@ export const ParkBoundaryMap = ({
     linkedAreas.some(({ slug }) => slug === previewSlug) ||
     linkedTrails.some(({ slug }) => slug === previewSlug);
   const highlightedSlug = hasPreview ? previewSlug : selectedSlug;
+  const highlightedSlugFilterValue = highlightedSlug ?? "";
+  const activeSlugFilterValue = highlightedSlug === selectedSlug ? (selectedSlug ?? "") : "";
+  const previewSlugFilterValue = highlightedSlug !== selectedSlug ? highlightedSlugFilterValue : "";
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
@@ -303,10 +306,10 @@ export const ParkBoundaryMap = ({
     const focused: maplibregl.ExpressionSpecification = [
       "==",
       ["get", "slug"],
-      highlightedSlug ?? "",
+      highlightedSlugFilterValue,
     ];
     const inactiveFilter: maplibregl.FilterSpecification | null = fadeOtherAreas
-      ? ["!=", ["get", "slug"], highlightedSlug ?? ""]
+      ? ["!=", ["get", "slug"], highlightedSlugFilterValue]
       : null;
     const visited: maplibregl.ExpressionSpecification = [
       "in",
@@ -316,17 +319,17 @@ export const ParkBoundaryMap = ({
     const visitedFilter: maplibregl.FilterSpecification = [
       "all",
       visited,
-      ["!=", ["get", "slug"], highlightedSlug ?? ""],
+      ["!=", ["get", "slug"], highlightedSlugFilterValue],
     ];
     const previewFilter: maplibregl.FilterSpecification = [
       "==",
       ["get", "slug"],
-      highlightedSlug !== selectedSlug ? (highlightedSlug ?? "") : "",
+      previewSlugFilterValue,
     ];
     const activeFilter: maplibregl.FilterSpecification = [
       "==",
       ["get", "slug"],
-      highlightedSlug === selectedSlug ? (selectedSlug ?? "") : "",
+      activeSlugFilterValue,
     ];
     map.setFilter(AREA_HALO_ID, inactiveFilter);
     map.setFilter(AREA_OUTLINE_ID, inactiveFilter);
@@ -349,7 +352,16 @@ export const ParkBoundaryMap = ({
       fadeOtherAreas ? 0.12 : AREA_HIGHLIGHT_FILL_OPACITY,
       fadeOtherAreas ? 0.05 : AREA_FILL_OPACITY,
     ]);
-  }, [selectedSlug, highlightedSlug, hasPreview, isMapLoaded, linkedAreas, visitedSlugs]);
+  }, [
+    highlightedSlug,
+    highlightedSlugFilterValue,
+    activeSlugFilterValue,
+    previewSlugFilterValue,
+    hasPreview,
+    isMapLoaded,
+    linkedAreas,
+    visitedSlugs,
+  ]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -616,7 +628,7 @@ export const ParkBoundaryMap = ({
     if (!map || !isMapLoaded || linkedTrails.length === 0) return;
     const fadeOtherTrails = hasPreview || linkedTrails.some(({ slug }) => slug === highlightedSlug);
     const inactiveFilter: maplibregl.FilterSpecification | null = fadeOtherTrails
-      ? ["!=", ["get", "slug"], highlightedSlug ?? ""]
+      ? ["!=", ["get", "slug"], highlightedSlugFilterValue]
       : null;
     map.setFilter(TRAIL_HALO_ID, inactiveFilter);
     map.setFilter(TRAIL_LINE_ID, inactiveFilter);
@@ -626,17 +638,17 @@ export const ParkBoundaryMap = ({
     const selectedFilter: maplibregl.FilterSpecification = [
       "==",
       ["get", "slug"],
-      highlightedSlug === selectedSlug ? (selectedSlug ?? "") : "",
+      activeSlugFilterValue,
     ];
     const previewFilter: maplibregl.FilterSpecification = [
       "==",
       ["get", "slug"],
-      highlightedSlug !== selectedSlug ? (highlightedSlug ?? "") : "",
+      previewSlugFilterValue,
     ];
     const visitedFilter: maplibregl.FilterSpecification = [
       "all",
       ["in", ["get", "slug"], ["literal", visitedSlugs]],
-      ["!=", ["get", "slug"], highlightedSlug ?? ""],
+      ["!=", ["get", "slug"], highlightedSlugFilterValue],
     ];
     map.setPaintProperty(
       TRAIL_VISITED_HALO_ID,
@@ -650,7 +662,16 @@ export const ParkBoundaryMap = ({
     map.setFilter(TRAIL_ACTIVE_LINE_ID, selectedFilter);
     map.setFilter(TRAIL_PREVIEW_HALO_ID, previewFilter);
     map.setFilter(TRAIL_PREVIEW_LINE_ID, previewFilter);
-  }, [selectedSlug, highlightedSlug, hasPreview, isMapLoaded, linkedTrails, visitedSlugs]);
+  }, [
+    highlightedSlug,
+    highlightedSlugFilterValue,
+    activeSlugFilterValue,
+    previewSlugFilterValue,
+    hasPreview,
+    isMapLoaded,
+    linkedTrails,
+    visitedSlugs,
+  ]);
 
   const hoveredTrail = linkedTrails.find((trail) => trail.slug === hoverLabel);
   const hoveredArea = linkedAreas.find((area) => area.slug === hoverLabel);

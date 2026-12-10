@@ -67,10 +67,12 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
 test("trail dates reopen visits and support browser history", async ({ page }) => {
   await page.goto("/paikka/sipoonkorven-kansallispuisto");
   const location = page.locator("#park-location");
-  const trail = location.locator("fieldset").getByRole("button", { name: /Storträsk/ });
+  const trail = location
+    .locator("fieldset")
+    .getByRole("button", { name: "Storträsk Käyty", exact: true });
   test.skip((await trail.count()) === 0, "Requires Sipoonkorpi trails in the local dataset");
   await trail.click();
-  const links = location.getByTestId("selection-details").getByRole("link");
+  const links = location.getByTestId("selection-details").locator('a[href*="?visit="]');
   test.skip((await links.count()) < 2, "Requires repeated Storträsk visits");
   const firstHref = await links.nth(0).getAttribute("href");
   const secondHref = await links.nth(1).getAttribute("href");
