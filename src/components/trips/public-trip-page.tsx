@@ -59,7 +59,6 @@ import {
   getTripStopDisplayName,
   type PublicTripDetail,
   type PublicTripRouteStatus,
-  type PublicTripStopImagesResponse,
   type PublicTripVisitImagesResponse,
 } from "@/lib/trips";
 import { DeferredMap } from "../map/deferred-map";
@@ -70,18 +69,78 @@ interface PublicTripPageProps {
   trip: PublicTripDetail;
 }
 
-interface ItineraryItemTarget {
-  id: number;
-  imageCount: number;
-  isExpandable: boolean;
-  kind: "stop" | "visit";
-}
-
 interface ImageDetailsState extends PublicTripVisitImagesResponse {
   isLoadingMore: boolean;
   loadMoreFailed: boolean;
   status: "loading" | "ready" | "error";
 }
+
+interface TripItineraryImagesProps {
+  details: ImageDetailsState | undefined;
+  loadPage: (offset: number) => void;
+  privateMedia: boolean;
+}
+
+const TripItineraryImages = ({ details, loadPage, privateMedia }: TripItineraryImagesProps) => {
+  const t = useTranslations("tripPage");
+  const images = details?.images ?? [];
+  const shouldShowLoadingState =
+    images.length === 0 && details?.status !== "error" && details?.status !== "ready";
+  const shouldShowErrorState = images.length === 0 && details?.status === "error";
+
+  return (
+    <section className="space-y-3">
+      <h4 className={DETAIL_SECTION_HEADING_CLASS_NAME}>
+        <Images className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+        {t("imagesTitle")}
+      </h4>
+      {shouldShowLoadingState === true && (
+        <p className="text-sm text-muted-foreground">{t("loadingVisitDetails")}</p>
+      )}
+      {shouldShowErrorState === true && (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <p role="alert">{t("visitDetailsLoadFailed")}</p>
+          <button
+            type="button"
+            className="font-medium text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => void loadPage(0)}
+          >
+            {t("retryVisitDetails")}
+          </button>
+        </div>
+      )}
+      {images.length > 0 && <VisitImageGallery images={images} privateMedia={privateMedia} />}
+      {details?.isLoadingMore === true && (
+        <p className="text-sm text-muted-foreground">{t("loadingMoreVisitImages")}</p>
+      )}
+      {details?.loadMoreFailed === true && (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <p role="alert">{t("visitDetailsLoadFailed")}</p>
+          <button
+            type="button"
+            className="font-medium text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => details.nextOffset !== null && void loadPage(details.nextOffset)}
+          >
+            {t("retryVisitDetails")}
+          </button>
+        </div>
+      )}
+      {details !== undefined &&
+        details.nextOffset !== null &&
+        details.status === "ready" &&
+        details.isLoadingMore === false &&
+        details.loadMoreFailed === false && (
+          <button
+            type="button"
+            className="text-sm font-medium text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => void loadPage(details.nextOffset ?? 0)}
+          >
+            {t("loadMoreVisitImages")}
+          </button>
+        )}
+    </section>
+  );
+};
 
 const IMAGE_BADGE_CLASS_NAME =
   "inline-flex items-center gap-1.5 rounded-full border border-border theme-memory px-2.5 py-1 text-sm leading-none font-semibold text-link shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.55)] dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.08)]";
@@ -162,28 +221,22 @@ export const PublicTripPage = ({ trip, isPreview = false }: PublicTripPageProps)
     return items;
   }, [shouldShowRouteSection, t, trip.description, trip.itinerary.length]);
 
-  const itineraryItemTargets = new Map<string, ItineraryItemTarget>(
-    trip.itinerary.map((item) =>
-      item.kind === "visit"
-        ? [
-            createTripItineraryItemKey("visit", item.visit.id),
-            {
-              id: item.visit.id,
-              imageCount: item.visit.imageCount,
-              isExpandable: tripVisitHasExpandableDetails(item.visit),
-              kind: "visit" as const,
-            },
-          ]
-        : [
-            createTripItineraryItemKey("stop", item.stop.id),
-            {
-              id: item.stop.id,
-              imageCount: item.stop.imageCount,
-              isExpandable: tripStopHasExpandableDetails(item.stop),
-              kind: "stop" as const,
-            },
-          ],
-    ),
+  const itineraryItems = useMemo(
+    () =>
+      trip.itinerary.map((item) => {
+        const { id, imageCount } = item.kind === "visit" ? item.visit : item.stop;
+        return {
+          item,
+          id,
+          imageCount,
+          key: createTripItineraryItemKey(item.kind, id),
+          isExpandable:
+            item.kind === "visit"
+              ? tripVisitHasExpandableDetails(item.visit)
+              : tripStopHasExpandableDetails(item.stop),
+        };
+      }),
+    [trip.itinerary],
   );
   const [openItemKey, setOpenItemKey] = useState<string | null>(null);
   const [failedFeaturedImageKey, setFailedFeaturedImageKey] = useState<string | null>(null);
@@ -305,36 +358,26 @@ export const PublicTripPage = ({ trip, isPreview = false }: PublicTripPageProps)
     [setImageDetails],
   );
 
-  const loadVisitImages = useCallback(
-    (visitId: number, offset = 0) =>
-      loadImages(
-        `visit:${visitId}`,
-        (signal) =>
-          isPreview === true
-            ? fetchAdminTripPreviewVisitImages(trip.id, visitId, { offset, signal })
-            : apiPublicFetch<PublicTripVisitImagesResponse>(
-                getTripVisitImagesPath(trip.slug, visitId) +
-                  (offset === 0 ? "" : `?offset=${offset}`),
-                { signal },
-              ),
-        offset,
-      ),
-    [isPreview, loadImages, trip.id, trip.slug],
-  );
+  const loadItineraryImages = ({ item, id, key }: (typeof itineraryItems)[number], offset = 0) =>
+    loadImages(
+      key,
+      (signal) => {
+        const options = { offset, signal };
+        if (isPreview) {
+          return item.kind === "visit"
+            ? fetchAdminTripPreviewVisitImages(trip.id, id, options)
+            : fetchAdminTripPreviewStopImages(trip.id, id, options);
+        }
 
-  const loadStopImages = useCallback(
-    (stopId: number, offset = 0) =>
-      loadImages(
-        `stop:${stopId}`,
-        (signal) =>
-          (isPreview === true
-            ? fetchAdminTripPreviewStopImages(trip.id, stopId, { offset, signal })
-            : fetchPublicTripStopImages(trip.slug, stopId, { offset, signal })
-          ).then((response: PublicTripStopImagesResponse) => response),
-        offset,
-      ),
-    [isPreview, loadImages, trip.id, trip.slug],
-  );
+        return item.kind === "visit"
+          ? apiPublicFetch<PublicTripVisitImagesResponse>(
+              getTripVisitImagesPath(trip.slug, id) + (offset === 0 ? "" : `?offset=${offset}`),
+              { signal },
+            )
+          : fetchPublicTripStopImages(trip.slug, id, options);
+      },
+      offset,
+    );
 
   const loadRoute = useCallback(() => {
     if (routeRequestRef.current !== null || routeStatus.data !== null) {
@@ -392,15 +435,6 @@ export const PublicTripPage = ({ trip, isPreview = false }: PublicTripPageProps)
     };
   }, [trip.route, trip.slug]);
 
-  const ensureItineraryImagesLoaded = (target: ItineraryItemTarget | undefined) => {
-    if (!target || target.imageCount === 0) return;
-    if (target.kind === "visit") {
-      void loadVisitImages(target.id);
-    } else {
-      void loadStopImages(target.id);
-    }
-  };
-
   useEffect(() => {
     if (
       trip.route.data !== null ||
@@ -418,41 +452,33 @@ export const PublicTripPage = ({ trip, isPreview = false }: PublicTripPageProps)
     return () => window.clearTimeout(timeoutId);
   }, [loadRoute, trip.route.available, trip.route.data, trip.route.success, trip.startingPoint]);
 
-  useEffect(() => {
-    const pendingScrollItemKey = pendingScrollItemKeyRef.current;
-
-    if (pendingScrollItemKey === null) {
-      return;
-    }
-
-    const itineraryItem = itineraryItemRefs.current.get(pendingScrollItemKey);
-    const toggleButton = itineraryToggleButtonRefs.current.get(pendingScrollItemKey);
-
-    itineraryItem?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
-    toggleButton?.focus({
-      preventScroll: true,
-    });
-    pendingScrollItemKeyRef.current = null;
-  });
-
   const scrollToItineraryItem = (itemKey: string) => {
-    const itineraryItem = itineraryItemRefs.current.get(itemKey);
-    const toggleButton = itineraryToggleButtonRefs.current.get(itemKey);
-
-    itineraryItem?.scrollIntoView({
+    itineraryItemRefs.current.get(itemKey)?.scrollIntoView({
       behavior: "smooth",
       block: "start",
     });
-    toggleButton?.focus({
+    itineraryToggleButtonRefs.current.get(itemKey)?.focus({
       preventScroll: true,
     });
   };
 
+  useEffect(() => {
+    const pendingScrollItemKey = pendingScrollItemKeyRef.current;
+
+    if (pendingScrollItemKey !== null) {
+      scrollToItineraryItem(pendingScrollItemKey);
+      pendingScrollItemKeyRef.current = null;
+    }
+  });
+
+  const ensureItineraryImagesLoaded = (target: (typeof itineraryItems)[number]) => {
+    if (target.imageCount !== 0) {
+      void loadItineraryImages(target);
+    }
+  };
+
   const openItineraryItemFromMap = (itemKey: string) => {
-    const itemTarget = itineraryItemTargets.get(itemKey);
+    const itemTarget = itineraryItems.find(({ key }) => key === itemKey);
 
     if (!itemTarget) {
       return;
@@ -460,12 +486,7 @@ export const PublicTripPage = ({ trip, isPreview = false }: PublicTripPageProps)
 
     ensureItineraryImagesLoaded(itemTarget);
 
-    if (itemTarget.isExpandable === false) {
-      scrollToItineraryItem(itemKey);
-      return;
-    }
-
-    if (openItemKey === itemKey) {
+    if (!itemTarget.isExpandable || openItemKey === itemKey) {
       scrollToItineraryItem(itemKey);
       return;
     }
@@ -474,10 +495,10 @@ export const PublicTripPage = ({ trip, isPreview = false }: PublicTripPageProps)
     setOpenItemKey(itemKey);
   };
 
-  const toggleItineraryItem = (itemKey: string) => {
-    ensureItineraryImagesLoaded(itineraryItemTargets.get(itemKey));
+  const toggleItineraryItem = (target: (typeof itineraryItems)[number]) => {
+    ensureItineraryImagesLoaded(target);
 
-    setOpenItemKey((currentOpenItemKey) => (currentOpenItemKey === itemKey ? null : itemKey));
+    setOpenItemKey((currentOpenItemKey) => (currentOpenItemKey === target.key ? null : target.key));
   };
 
   const tripSectionScrollMarginTop = `calc(var(--page-sticky-nav-top, 0rem) + ${stickySectionNavHeight}px)`;
@@ -698,420 +719,242 @@ export const PublicTripPage = ({ trip, isPreview = false }: PublicTripPageProps)
         <p className="mt-2 text-sm text-muted-foreground">{t("itineraryDescription")}</p>
 
         <ol aria-label={t("itineraryTitle")} className="mt-5 space-y-4">
-          {trip.itinerary.map((item) =>
-            item.kind === "visit"
-              ? (() => {
-                  const itemKey = createTripItineraryItemKey("visit", item.visit.id);
-                  const isOpen = openItemKey === itemKey;
-                  const visitHasExpandableDetails = tripVisitHasExpandableDetails(item.visit);
-                  const visitDetails = imageDetailsByKey[`visit:${item.visit.id}`];
-                  const images = visitDetails?.images ?? [];
-                  const shouldShowImageLoadingState =
-                    item.visit.imageCount > 0 &&
-                    images.length === 0 &&
-                    visitDetails?.status !== "error" &&
-                    visitDetails?.status !== "ready";
-                  const shouldShowImageErrorState =
-                    item.visit.imageCount > 0 &&
-                    images.length === 0 &&
-                    visitDetails?.status === "error";
+          {itineraryItems.map((target) => {
+            const { item, key: itemKey, imageCount, isExpandable } = target;
+            const isOpen = openItemKey === itemKey;
+            const imageDetails = imageDetailsByKey[itemKey];
 
-                  return (
-                    <li
-                      key={`visit-${item.visit.id}`}
-                      ref={(node) => {
-                        if (node) {
-                          itineraryItemRefs.current.set(itemKey, node);
-                          return;
-                        }
+            return item.kind === "visit" ? (
+              <li
+                key={itemKey}
+                ref={(node) => {
+                  if (node) {
+                    itineraryItemRefs.current.set(itemKey, node);
+                    return;
+                  }
 
-                        itineraryItemRefs.current.delete(itemKey);
-                      }}
-                      className={cn(
-                        VISIT_CARD_CLASS_NAME,
-                        trip.itinerary.length >= TRIP_ITINERARY_PROGRESSIVE_THRESHOLD &&
-                          "public-trip-itinerary-item",
-                      )}
-                    >
-                      <div className="px-5 py-4">
-                        <div className="flex items-start gap-3">
-                          <span className={ITINERARY_NUMBER_BADGE_CLASS_NAME}>
-                            {item.tripStopOrder}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-start justify-between gap-3">
-                              <div className="min-w-0">
-                                <time
-                                  dateTime={item.visit.visitedOn}
-                                  className="block text-sm font-medium text-link"
-                                >
-                                  {formatFinnishDate(item.visit.visitedOn)}
-                                </time>
-                                <div className="mt-2">
-                                  <span className={VISIT_KIND_BADGE_CLASS_NAME}>
-                                    {t("visitLabel")}
-                                  </span>
-                                </div>
-                                <h3 className="mt-2 text-lg font-semibold tracking-tight">
-                                  {isPreview === true ? (
-                                    item.visit.park.name
-                                  ) : (
-                                    <Link
-                                      href={createParkVisitHref({
-                                        parkSlug: item.visit.park.slug,
-                                        visitId: item.visit.id,
-                                      })}
-                                      className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                    >
-                                      {item.visit.park.name}
-                                    </Link>
-                                  )}
-                                </h3>
-                                <p className="mt-1 text-sm text-muted-foreground">
-                                  {item.visit.park.typeLabel}
-                                </p>
-                              </div>
-                              {visitHasExpandableDetails === true && (
-                                <button
-                                  ref={(node) => {
-                                    if (node) {
-                                      itineraryToggleButtonRefs.current.set(itemKey, node);
-                                      return;
-                                    }
-
-                                    itineraryToggleButtonRefs.current.delete(itemKey);
-                                  }}
-                                  type="button"
-                                  onClick={() => {
-                                    toggleItineraryItem(itemKey);
-                                  }}
-                                  className={VISIT_TOGGLE_BUTTON_CLASS_NAME}
-                                  aria-controls={getItineraryDetailsPanelId(itemKey)}
-                                  aria-expanded={isOpen}
-                                >
-                                  <span>{isOpen ? t("hideVisit") : t("showVisit")}</span>
-                                  <ChevronDown
-                                    className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`}
-                                    aria-hidden="true"
-                                  />
-                                </button>
-                              )}
-                            </div>
-                            {item.visit.imageCount > 0 && (
-                              <div className="mt-3">
-                                <span className={IMAGE_BADGE_CLASS_NAME}>
-                                  <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-                                  {item.visit.imageCount}{" "}
-                                  {t("imageCount", { count: item.visit.imageCount })}
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                      {visitHasExpandableDetails === true && (
-                        <div
-                          className="grid transition-[grid-template-rows] duration-300 ease-in-out"
-                          style={{ gridTemplateRows: isOpen ? "1fr" : "0fr" }}
-                        >
-                          <div
-                            className="min-h-0 overflow-hidden"
-                            aria-hidden={!isOpen}
-                            inert={!isOpen}
+                  itineraryItemRefs.current.delete(itemKey);
+                }}
+                className={cn(
+                  VISIT_CARD_CLASS_NAME,
+                  trip.itinerary.length >= TRIP_ITINERARY_PROGRESSIVE_THRESHOLD &&
+                    "public-trip-itinerary-item",
+                )}
+              >
+                <div className="px-5 py-4">
+                  <div className="flex items-start gap-3">
+                    <span className={ITINERARY_NUMBER_BADGE_CLASS_NAME}>{item.tripStopOrder}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <time
+                            dateTime={item.visit.visitedOn}
+                            className="block text-sm font-medium text-link"
                           >
-                            <div
-                              id={getItineraryDetailsPanelId(itemKey)}
-                              className={`space-y-3 border-t border-border bg-control px-5 py-4 transition-opacity duration-300  ${isOpen ? "opacity-100" : "opacity-0"}`}
-                            >
-                              <VisitLocationSections visit={item.visit} headingLevel={4} />
-                              {item.visit.note !== null && (
-                                <section className="space-y-3">
-                                  <h4 className={DETAIL_SECTION_HEADING_CLASS_NAME}>
-                                    <FileText
-                                      className="h-4 w-4 text-muted-foreground"
-                                      aria-hidden="true"
-                                    />
-                                    {t("detailsTitle")}
-                                  </h4>
-                                  <MarkdownContent>{item.visit.note}</MarkdownContent>
-                                </section>
-                              )}
-                              {item.visit.imageCount > 0 && (
-                                <section className="space-y-3">
-                                  <h4 className={DETAIL_SECTION_HEADING_CLASS_NAME}>
-                                    <Images
-                                      className="h-4 w-4 text-muted-foreground"
-                                      aria-hidden="true"
-                                    />
-                                    {t("imagesTitle")}
-                                  </h4>
-                                  {shouldShowImageLoadingState === true && (
-                                    <p className="text-sm text-muted-foreground">
-                                      {t("loadingVisitDetails")}
-                                    </p>
-                                  )}
-                                  {shouldShowImageErrorState === true && (
-                                    <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-                                      <p role="alert">{t("visitDetailsLoadFailed")}</p>
-                                      <button
-                                        type="button"
-                                        className="font-medium text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                        onClick={() => void loadVisitImages(item.visit.id)}
-                                      >
-                                        {t("retryVisitDetails")}
-                                      </button>
-                                    </div>
-                                  )}
-                                  {images.length > 0 && (
-                                    <VisitImageGallery images={images} privateMedia={isPreview} />
-                                  )}
-                                  {visitDetails?.isLoadingMore === true && (
-                                    <p className="text-sm text-muted-foreground">
-                                      {t("loadingMoreVisitImages")}
-                                    </p>
-                                  )}
-                                  {visitDetails?.loadMoreFailed === true && (
-                                    <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-                                      <p role="alert">{t("visitDetailsLoadFailed")}</p>
-                                      <button
-                                        type="button"
-                                        className="font-medium text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                        onClick={() =>
-                                          visitDetails.nextOffset !== null &&
-                                          void loadVisitImages(
-                                            item.visit.id,
-                                            visitDetails.nextOffset,
-                                          )
-                                        }
-                                      >
-                                        {t("retryVisitDetails")}
-                                      </button>
-                                    </div>
-                                  )}
-                                  {visitDetails !== undefined &&
-                                    visitDetails.nextOffset !== null &&
-                                    visitDetails.status === "ready" &&
-                                    visitDetails.isLoadingMore === false &&
-                                    visitDetails.loadMoreFailed === false && (
-                                      <button
-                                        type="button"
-                                        className="text-sm font-medium text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                        onClick={() =>
-                                          void loadVisitImages(
-                                            item.visit.id,
-                                            visitDetails.nextOffset ?? 0,
-                                          )
-                                        }
-                                      >
-                                        {t("loadMoreVisitImages")}
-                                      </button>
-                                    )}
-                                </section>
-                              )}
-                            </div>
+                            {formatFinnishDate(item.visit.visitedOn)}
+                          </time>
+                          <div className="mt-2">
+                            <span className={VISIT_KIND_BADGE_CLASS_NAME}>{t("visitLabel")}</span>
                           </div>
-                        </div>
-                      )}
-                    </li>
-                  );
-                })()
-              : (() => {
-                  const itemKey = createTripItineraryItemKey("stop", item.stop.id);
-                  const isOpen = openItemKey === itemKey;
-                  const stopHasExpandableDetails = tripStopHasExpandableDetails(item.stop);
-                  const stopDetails = imageDetailsByKey[`stop:${item.stop.id}`];
-                  const stopImages = stopDetails?.images ?? [];
-                  const shouldShowStopImageLoadingState =
-                    item.stop.imageCount > 0 &&
-                    stopImages.length === 0 &&
-                    stopDetails?.status !== "error" &&
-                    stopDetails?.status !== "ready";
-                  const shouldShowStopImageErrorState =
-                    item.stop.imageCount > 0 &&
-                    stopImages.length === 0 &&
-                    stopDetails?.status === "error";
-
-                  return (
-                    <li
-                      key={`stop-${item.stop.id}`}
-                      ref={(node) => {
-                        if (node) {
-                          itineraryItemRefs.current.set(itemKey, node);
-                          return;
-                        }
-
-                        itineraryItemRefs.current.delete(itemKey);
-                      }}
-                      className={cn(
-                        "rounded-card border border-border theme-memory shadow-[0_12px_24px_rgba(var(--shadow-rgb),0.12)] dark:shadow-[0_16px_28px_rgba(var(--shadow-rgb),0.24)]",
-                        trip.itinerary.length >= TRIP_ITINERARY_PROGRESSIVE_THRESHOLD &&
-                          "public-trip-itinerary-item",
-                      )}
-                    >
-                      <div className="px-5 py-4">
-                        <div className="flex items-start gap-3">
-                          <span className={ITINERARY_NUMBER_BADGE_CLASS_NAME}>
-                            {item.tripStopOrder}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-start justify-between gap-3">
-                              <div className="min-w-0">
-                                <p className="text-sm font-medium text-link">
-                                  {formatFinnishDate(item.stop.visitedOn)}
-                                </p>
-                                <div className="mt-2">
-                                  <span className={STOP_KIND_BADGE_CLASS_NAME}>
-                                    {t("stopLabel")}
-                                  </span>
-                                </div>
-                                <h3 className="mt-2 text-lg font-semibold tracking-tight">
-                                  {getTripStopDisplayName(item.stop)}
-                                </h3>
-                              </div>
-                              {stopHasExpandableDetails === true && (
-                                <button
-                                  ref={(node) => {
-                                    if (node) {
-                                      itineraryToggleButtonRefs.current.set(itemKey, node);
-                                      return;
-                                    }
-
-                                    itineraryToggleButtonRefs.current.delete(itemKey);
-                                  }}
-                                  type="button"
-                                  onClick={() => {
-                                    toggleItineraryItem(itemKey);
-                                  }}
-                                  className={VISIT_TOGGLE_BUTTON_CLASS_NAME}
-                                  aria-controls={getItineraryDetailsPanelId(itemKey)}
-                                  aria-expanded={isOpen}
-                                >
-                                  <span>{isOpen ? t("hideStop") : t("showStop")}</span>
-                                  <ChevronDown
-                                    className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`}
-                                    aria-hidden="true"
-                                  />
-                                </button>
-                              )}
-                            </div>
-                            {item.stop.imageCount > 0 && (
-                              <div className="mt-3 flex flex-wrap gap-2">
-                                <span className={IMAGE_BADGE_CLASS_NAME}>
-                                  <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-                                  {item.stop.imageCount}{" "}
-                                  {t("imageCount", { count: item.stop.imageCount })}
-                                </span>
-                              </div>
+                          <h3 className="mt-2 text-lg font-semibold tracking-tight">
+                            {isPreview === true ? (
+                              item.visit.park.name
+                            ) : (
+                              <Link
+                                href={createParkVisitHref({
+                                  parkSlug: item.visit.park.slug,
+                                  visitId: item.visit.id,
+                                })}
+                                className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              >
+                                {item.visit.park.name}
+                              </Link>
                             )}
-                          </div>
+                          </h3>
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            {item.visit.park.typeLabel}
+                          </p>
                         </div>
-                      </div>
-                      {stopHasExpandableDetails === true && (
-                        <div
-                          className="grid transition-[grid-template-rows] duration-300 ease-in-out"
-                          style={{ gridTemplateRows: isOpen ? "1fr" : "0fr" }}
-                        >
-                          <div
-                            className="min-h-0 overflow-hidden"
-                            aria-hidden={!isOpen}
-                            inert={!isOpen}
+                        {isExpandable === true && (
+                          <button
+                            ref={(node) => {
+                              if (node) {
+                                itineraryToggleButtonRefs.current.set(itemKey, node);
+                                return;
+                              }
+
+                              itineraryToggleButtonRefs.current.delete(itemKey);
+                            }}
+                            type="button"
+                            onClick={() => {
+                              toggleItineraryItem(target);
+                            }}
+                            className={VISIT_TOGGLE_BUTTON_CLASS_NAME}
+                            aria-controls={getItineraryDetailsPanelId(itemKey)}
+                            aria-expanded={isOpen}
                           >
-                            <div
-                              id={getItineraryDetailsPanelId(itemKey)}
-                              className={`space-y-3 border-t border-border bg-control px-5 py-4 transition-opacity duration-300 ${isOpen ? "opacity-100" : "opacity-0"}`}
-                            >
-                              {item.stop.note !== null && (
-                                <section className="space-y-3">
-                                  <h4 className={DETAIL_SECTION_HEADING_CLASS_NAME}>
-                                    <FileText
-                                      className="h-4 w-4 text-muted-foreground"
-                                      aria-hidden="true"
-                                    />
-                                    {t("detailsTitle")}
-                                  </h4>
-                                  <MarkdownContent>{item.stop.note}</MarkdownContent>
-                                </section>
-                              )}
-                              {item.stop.imageCount > 0 && (
-                                <section className="space-y-3">
-                                  <h4 className={DETAIL_SECTION_HEADING_CLASS_NAME}>
-                                    <Images
-                                      className="h-4 w-4 text-muted-foreground"
-                                      aria-hidden="true"
-                                    />
-                                    {t("imagesTitle")}
-                                  </h4>
-                                  {shouldShowStopImageLoadingState === true && (
-                                    <p className="text-sm text-muted-foreground">
-                                      {t("loadingVisitDetails")}
-                                    </p>
-                                  )}
-                                  {shouldShowStopImageErrorState === true && (
-                                    <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-                                      <p role="alert">{t("visitDetailsLoadFailed")}</p>
-                                      <button
-                                        type="button"
-                                        className="font-medium text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                        onClick={() => void loadStopImages(item.stop.id)}
-                                      >
-                                        {t("retryVisitDetails")}
-                                      </button>
-                                    </div>
-                                  )}
-                                  {stopImages.length > 0 && (
-                                    <VisitImageGallery
-                                      images={stopImages}
-                                      privateMedia={isPreview}
-                                    />
-                                  )}
-                                  {stopDetails?.isLoadingMore === true && (
-                                    <p className="text-sm text-muted-foreground">
-                                      {t("loadingMoreVisitImages")}
-                                    </p>
-                                  )}
-                                  {stopDetails?.loadMoreFailed === true && (
-                                    <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-                                      <p role="alert">{t("visitDetailsLoadFailed")}</p>
-                                      <button
-                                        type="button"
-                                        className="font-medium text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                        onClick={() =>
-                                          stopDetails.nextOffset !== null &&
-                                          void loadStopImages(item.stop.id, stopDetails.nextOffset)
-                                        }
-                                      >
-                                        {t("retryVisitDetails")}
-                                      </button>
-                                    </div>
-                                  )}
-                                  {stopDetails !== undefined &&
-                                    stopDetails.nextOffset !== null &&
-                                    stopDetails.status === "ready" &&
-                                    stopDetails.isLoadingMore === false &&
-                                    stopDetails.loadMoreFailed === false && (
-                                      <button
-                                        type="button"
-                                        className="text-sm font-medium text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                        onClick={() =>
-                                          void loadStopImages(
-                                            item.stop.id,
-                                            stopDetails.nextOffset ?? 0,
-                                          )
-                                        }
-                                      >
-                                        {t("loadMoreVisitImages")}
-                                      </button>
-                                    )}
-                                </section>
-                              )}
-                            </div>
-                          </div>
+                            <span>{isOpen ? t("hideVisit") : t("showVisit")}</span>
+                            <ChevronDown
+                              className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        )}
+                      </div>
+                      {imageCount > 0 && (
+                        <div className="mt-3">
+                          <span className={IMAGE_BADGE_CLASS_NAME}>
+                            <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                            {item.visit.imageCount}{" "}
+                            {t("imageCount", { count: item.visit.imageCount })}
+                          </span>
                         </div>
                       )}
-                    </li>
-                  );
-                })(),
-          )}
+                    </div>
+                  </div>
+                </div>
+                {isExpandable === true && (
+                  <div
+                    className="grid transition-[grid-template-rows] duration-300 ease-in-out"
+                    style={{ gridTemplateRows: isOpen ? "1fr" : "0fr" }}
+                  >
+                    <div className="min-h-0 overflow-hidden" aria-hidden={!isOpen} inert={!isOpen}>
+                      <div
+                        id={getItineraryDetailsPanelId(itemKey)}
+                        className={`space-y-3 border-t border-border bg-control px-5 py-4 transition-opacity duration-300  ${isOpen ? "opacity-100" : "opacity-0"}`}
+                      >
+                        <VisitLocationSections visit={item.visit} headingLevel={4} />
+                        {item.visit.note !== null && (
+                          <section className="space-y-3">
+                            <h4 className={DETAIL_SECTION_HEADING_CLASS_NAME}>
+                              <FileText
+                                className="h-4 w-4 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                              {t("detailsTitle")}
+                            </h4>
+                            <MarkdownContent>{item.visit.note}</MarkdownContent>
+                          </section>
+                        )}
+                        {imageCount > 0 && (
+                          <TripItineraryImages
+                            details={imageDetails}
+                            loadPage={(offset) => loadItineraryImages(target, offset)}
+                            privateMedia={isPreview}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </li>
+            ) : (
+              <li
+                key={itemKey}
+                ref={(node) => {
+                  if (node) {
+                    itineraryItemRefs.current.set(itemKey, node);
+                    return;
+                  }
+
+                  itineraryItemRefs.current.delete(itemKey);
+                }}
+                className={cn(
+                  "rounded-card border border-border theme-memory shadow-[0_12px_24px_rgba(var(--shadow-rgb),0.12)] dark:shadow-[0_16px_28px_rgba(var(--shadow-rgb),0.24)]",
+                  trip.itinerary.length >= TRIP_ITINERARY_PROGRESSIVE_THRESHOLD &&
+                    "public-trip-itinerary-item",
+                )}
+              >
+                <div className="px-5 py-4">
+                  <div className="flex items-start gap-3">
+                    <span className={ITINERARY_NUMBER_BADGE_CLASS_NAME}>{item.tripStopOrder}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-link">
+                            {formatFinnishDate(item.stop.visitedOn)}
+                          </p>
+                          <div className="mt-2">
+                            <span className={STOP_KIND_BADGE_CLASS_NAME}>{t("stopLabel")}</span>
+                          </div>
+                          <h3 className="mt-2 text-lg font-semibold tracking-tight">
+                            {getTripStopDisplayName(item.stop)}
+                          </h3>
+                        </div>
+                        {isExpandable === true && (
+                          <button
+                            ref={(node) => {
+                              if (node) {
+                                itineraryToggleButtonRefs.current.set(itemKey, node);
+                                return;
+                              }
+
+                              itineraryToggleButtonRefs.current.delete(itemKey);
+                            }}
+                            type="button"
+                            onClick={() => {
+                              toggleItineraryItem(target);
+                            }}
+                            className={VISIT_TOGGLE_BUTTON_CLASS_NAME}
+                            aria-controls={getItineraryDetailsPanelId(itemKey)}
+                            aria-expanded={isOpen}
+                          >
+                            <span>{isOpen ? t("hideStop") : t("showStop")}</span>
+                            <ChevronDown
+                              className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        )}
+                      </div>
+                      {imageCount > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <span className={IMAGE_BADGE_CLASS_NAME}>
+                            <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                            {item.stop.imageCount}{" "}
+                            {t("imageCount", { count: item.stop.imageCount })}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                {isExpandable === true && (
+                  <div
+                    className="grid transition-[grid-template-rows] duration-300 ease-in-out"
+                    style={{ gridTemplateRows: isOpen ? "1fr" : "0fr" }}
+                  >
+                    <div className="min-h-0 overflow-hidden" aria-hidden={!isOpen} inert={!isOpen}>
+                      <div
+                        id={getItineraryDetailsPanelId(itemKey)}
+                        className={`space-y-3 border-t border-border bg-control px-5 py-4 transition-opacity duration-300 ${isOpen ? "opacity-100" : "opacity-0"}`}
+                      >
+                        {item.stop.note !== null && (
+                          <section className="space-y-3">
+                            <h4 className={DETAIL_SECTION_HEADING_CLASS_NAME}>
+                              <FileText
+                                className="h-4 w-4 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                              {t("detailsTitle")}
+                            </h4>
+                            <MarkdownContent>{item.stop.note}</MarkdownContent>
+                          </section>
+                        )}
+                        {imageCount > 0 && (
+                          <TripItineraryImages
+                            details={imageDetails}
+                            loadPage={(offset) => loadItineraryImages(target, offset)}
+                            privateMedia={isPreview}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ol>
       </section>
     </div>
