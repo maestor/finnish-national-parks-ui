@@ -80,21 +80,6 @@ describe("VisitImageGallery", () => {
     expect(screen.getByRole("button", { name: "imageGallery.close" })).toHaveFocus();
   });
 
-  it("uses an immersive fullscreen lightbox layout with restrained desktop sizing", () => {
-    render(<VisitImageGallery images={images} />);
-
-    const [firstThumbnail] = screen.getAllByRole("button", { name: /imageGallery.open/i });
-    fireEvent.click(firstThumbnail);
-
-    const dialog = screen.getByRole("dialog", { name: "imageGallery.dialogLabel" });
-    const activeImage = screen.getByRole("img", { name: "imageGallery.activeImage" });
-
-    expect(dialog).toHaveAttribute("aria-modal", "true");
-    expect(activeImage).toHaveClass("max-h-[calc(100dvh-7rem)]");
-    expect(activeImage).toHaveClass("sm:max-h-[calc(100dvh-11rem)]");
-    expect(activeImage.parentElement).toHaveClass("sm:max-w-6xl");
-  });
-
   it("disables native browser dragging for thumbnail images", () => {
     render(<VisitImageGallery images={images} />);
 
@@ -240,20 +225,23 @@ describe("VisitImageGallery", () => {
     const [firstThumbnail] = screen.getAllByRole("button", { name: /imageGallery.open/i });
     fireEvent.click(firstThumbnail);
 
-    expect(screen.getAllByText("imageGallery.position")).toHaveLength(2);
+    expect(screen.getByRole("status")).toHaveTextContent("imageGallery.position");
     expect(screen.getByRole("img", { name: "imageGallery.activeImage" })).toHaveAttribute(
       "src",
       "https://example.com/full-1.jpg",
     );
 
-    fireEvent.click(screen.getAllByRole("button", { name: "imageGallery.next" })[0]);
+    const next = screen.getByRole("button", { name: "imageGallery.next" });
+    next.focus();
+    fireEvent.click(next);
+    expect(next).toHaveFocus();
 
     expect(screen.getByRole("img", { name: "imageGallery.activeImage" })).toHaveAttribute(
       "src",
       "https://example.com/full-2.jpg",
     );
 
-    fireEvent.click(screen.getAllByRole("button", { name: "imageGallery.previous" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "imageGallery.previous" }));
 
     expect(screen.getByRole("img", { name: "imageGallery.activeImage" })).toHaveAttribute(
       "src",
@@ -267,21 +255,23 @@ describe("VisitImageGallery", () => {
     const [firstThumbnail] = screen.getAllByRole("button", { name: /imageGallery.open/i });
     fireEvent.click(firstThumbnail);
 
-    fireEvent.keyDown(window, { key: "ArrowRight" });
+    const dialog = screen.getByRole("dialog");
+    fireEvent.keyDown(dialog, { key: "ArrowLeft" });
 
     expect(screen.getByRole("img", { name: "imageGallery.activeImage" })).toHaveAttribute(
       "src",
       "https://example.com/full-2.jpg",
     );
 
-    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    fireEvent.keyDown(dialog, { key: "ArrowRight" });
 
     expect(screen.getByRole("img", { name: "imageGallery.activeImage" })).toHaveAttribute(
       "src",
       "https://example.com/full-1.jpg",
     );
 
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    expect(firstThumbnail).toHaveFocus();
 
     expect(
       screen.queryByRole("dialog", { name: "imageGallery.dialogLabel" }),

@@ -4,6 +4,16 @@ import { format } from "node:util";
 import { createElement, type ReactNode } from "react";
 import { afterAll, afterEach, vi } from "vitest";
 
+// jsdom does not implement native modal dialogs.
+if (typeof HTMLDialogElement !== "undefined") {
+  HTMLDialogElement.prototype.showModal ??= function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close ??= function () {
+    this.open = false;
+  };
+}
+
 const reactActWarnings = new Set<string>();
 const actWarning =
   /was not wrapped in act\(|not configured to support act\(|overlapping act\(\) calls|called act\(async.*without await|inside an `act` scope.*not awaited/;
