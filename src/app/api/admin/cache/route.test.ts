@@ -57,6 +57,14 @@ describe("manual cache management", () => {
     expect(path).toHaveBeenCalledWith(expectedPath, "page");
   });
 
+  it.each(["map", "trips", "all"])("refreshes the sitemap once for %s", async (scope) => {
+    proxy.mockResolvedValueOnce(Response.json({ isSuperAdmin: true }));
+    expect((await POST(request(scope))).status).toBe(200);
+    expect(path.mock.calls.filter(([target]) => target === "/sitemap.xml")).toEqual([
+      ["/sitemap.xml"],
+    ]);
+  });
+
   it("fails closed when identity cannot be checked or the scope is invalid", async () => {
     proxy.mockRejectedValueOnce(new Error("offline"));
     expect((await POST(request("all"))).status).toBe(503);

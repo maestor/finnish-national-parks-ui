@@ -56,7 +56,6 @@ export const POST = async (request: Request) => {
     revalidatePath("/paikat", "page");
     revalidatePath("/reissusuunnittelu", "page");
     revalidatePath("/hallinta/paikat", "page");
-    revalidatePath("/sitemap.xml");
   }
   if (includes("visits")) {
     revalidateTag(PUBLIC_VISITS_TAG, profile);
@@ -71,7 +70,7 @@ export const POST = async (request: Request) => {
     revalidateTag(PUBLIC_TRIP_DETAILS_TAG, profile);
     revalidatePath("/retket", "page");
     revalidatePath("/retki/[slug]", "page");
-    revalidatePath("/sitemap.xml");
   }
+  if (includes("map") || includes("trips")) revalidatePath("/sitemap.xml");
   return Response.json({ ok: true }, { headers: { "Cache-Control": "private, no-store" } });
 };

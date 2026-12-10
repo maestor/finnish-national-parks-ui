@@ -19,17 +19,6 @@ const staticAssetResponseGuard: SerwistPlugin = {
 };
 
 const runtimeCaching: RuntimeCaching[] = [
-  // This must remain first: only the listed public static assets may enter Cache Storage.
-  {
-    matcher: ({ request, sameOrigin, url }) =>
-      request.method === "GET" &&
-      getRuntimeCachePolicy({
-        isRscRequest: request.headers.get("RSC") === "1",
-        pathname: url.pathname,
-        sameOrigin,
-      }) === "network-only",
-    handler: new NetworkOnly(),
-  },
   {
     matcher: ({ request, sameOrigin, url }) =>
       request.method === "GET" &&
@@ -49,6 +38,10 @@ const runtimeCaching: RuntimeCaching[] = [
         }),
       ],
     }),
+  },
+  {
+    matcher: () => true,
+    handler: new NetworkOnly(),
   },
 ];
 

@@ -82,6 +82,8 @@ When validating a deployment, include one real browser pass for:
 - refresh behavior after a new deployment
 - public-page freshness after admin mutations trigger cache revalidation
 
+The local production build currently omits `/~offline` from the generated precache manifest. Offline document navigation fails in that build. The production cache suite separately verifies offline access to cached static assets.
+
 ## Important domain rule
 
 If you use only the default `*.vercel.app` URLs for both frontend and backend, you cannot share cookies at the `vercel.app` level.
