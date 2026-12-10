@@ -10,15 +10,14 @@ import {
   PUBLIC_VISITS_TAG,
 } from "@/lib/public-cache";
 import { isSameOriginMutationRequest } from "@/lib/request-origin";
-import { isAdminSession, readSessionToken, verifySessionToken } from "@/lib/session-auth";
+import { hasValidAdminSession, readSessionToken } from "@/lib/session-auth";
 
 const scopes = ["home", "map", "visits", "parks", "trips", "all"] as const;
 type Scope = (typeof scopes)[number];
 
 export const POST = async (request: Request) => {
   const token = readSessionToken(request.headers.get("cookie"));
-  const session = token ? await verifySessionToken(token) : null;
-  if (!isAdminSession(session)) return Response.json({ ok: false }, { status: 401 });
+  if (!(await hasValidAdminSession(token))) return Response.json({ ok: false }, { status: 401 });
   if (!isSameOriginMutationRequest(request)) return Response.json({ ok: false }, { status: 403 });
 
   const identityRequest = new Request(request.url, {

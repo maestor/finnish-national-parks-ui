@@ -32,27 +32,30 @@ describe("revalidate public cache route", () => {
     process.env.AUTH_JWT_SECRET = "test-jwt-secret";
   });
 
-  it("rejects unauthenticated revalidation requests", async () => {
-    const request = new Request("http://localhost:4300/api/revalidate-public-cache", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "http://localhost:4300",
-      },
-      body: JSON.stringify({ parkSlug: "pallas" }),
-    });
+  it.each(["http://localhost:4300", "https://other.example"])(
+    "rejects unauthenticated revalidation requests with origin %s",
+    async (origin) => {
+      const request = new Request("http://localhost:4300/api/revalidate-public-cache", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: origin,
+        },
+        body: JSON.stringify({ parkSlug: "pallas" }),
+      });
 
-    const response = await POST(request);
+      const response = await POST(request);
 
-    expect(response.status).toBe(401);
-    expect(jwtVerifyMock).not.toHaveBeenCalled();
-    expect(revalidateTagMock).not.toHaveBeenCalled();
-    expect(revalidatePathMock).not.toHaveBeenCalled();
-    await expect(response.json()).resolves.toEqual({
-      error: "Unauthorized",
-      ok: false,
-    });
-  });
+      expect(response.status).toBe(401);
+      expect(jwtVerifyMock).not.toHaveBeenCalled();
+      expect(revalidateTagMock).not.toHaveBeenCalled();
+      expect(revalidatePathMock).not.toHaveBeenCalled();
+      await expect(response.json()).resolves.toEqual({
+        error: "Unauthorized",
+        ok: false,
+      });
+    },
+  );
 
   it("rejects an authenticated session without the admin role", async () => {
     jwtVerifyMock.mockResolvedValueOnce({ payload: { role: "user" } } as never);

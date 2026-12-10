@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { verifySessionToken } from "./session-auth";
+import { hasValidAdminSession } from "./session-auth";
 
 const { jwtVerifyMock } = vi.hoisted(() => ({
   jwtVerifyMock: vi.fn(),
@@ -18,7 +18,7 @@ const validPayload = {
   sub: "admin-1",
 };
 
-describe("verifySessionToken", () => {
+describe("hasValidAdminSession", () => {
   beforeEach(() => {
     jwtVerifyMock.mockReset();
     process.env.AUTH_JWT_SECRET = "test-jwt-secret";
@@ -35,12 +35,12 @@ describe("verifySessionToken", () => {
   ])("rejects a session with %s", async (_label, payload) => {
     jwtVerifyMock.mockResolvedValueOnce({ payload });
 
-    await expect(verifySessionToken("signed-session")).resolves.toBeNull();
+    await expect(hasValidAdminSession("signed-session")).resolves.toBe(false);
   });
 
   it("accepts the complete API session contract", async () => {
     jwtVerifyMock.mockResolvedValueOnce({ payload: validPayload });
 
-    await expect(verifySessionToken("signed-session")).resolves.toEqual(validPayload);
+    await expect(hasValidAdminSession("signed-session")).resolves.toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import { type JWTPayload, jwtVerify } from "jose";
+import { jwtVerify } from "jose";
 import { z } from "zod";
 
 // Session JWT claim contract with the Hono backend (see docs/DEVELOPMENT.md).
@@ -37,13 +37,11 @@ export const readSessionToken = (cookieHeader: string | null): string | null => 
   return null;
 };
 
-// Verifies signature, expiry, issuer, and audience. Returns the payload for
-// valid sessions and null for anything else (missing secret included), so
-// callers fail closed without try/catch noise.
-export const verifySessionToken = async (token: string): Promise<JWTPayload | null> => {
+// A valid session must meet the API's admin identity contract.
+export const hasValidAdminSession = async (token: string | null | undefined): Promise<boolean> => {
   const secret = process.env.AUTH_JWT_SECRET;
-  if (!secret) {
-    return null;
+  if (!token || !secret) {
+    return false;
   }
 
   try {
@@ -52,14 +50,8 @@ export const verifySessionToken = async (token: string): Promise<JWTPayload | nu
       issuer: process.env.AUTH_JWT_ISSUER || DEFAULT_JWT_ISSUER,
       audience: process.env.AUTH_JWT_AUDIENCE || DEFAULT_JWT_AUDIENCE,
     });
-    if (!sessionPayloadSchema.safeParse(payload).success) {
-      return null;
-    }
-
-    return payload;
+    return sessionPayloadSchema.safeParse(payload).success;
   } catch {
-    return null;
+    return false;
   }
 };
-
-export const isAdminSession = (payload: JWTPayload | null): boolean => payload?.role === "admin";

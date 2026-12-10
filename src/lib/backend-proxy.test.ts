@@ -478,6 +478,21 @@ describe("proxyBackendRequest", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("rejects a foreign origin before checking the admin session", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const request = new Request("https://frontend.example/api/visits/123", {
+      method: "PATCH",
+      headers: { origin: "https://other.example" },
+    });
+
+    const response = await proxyBackendRequest(request, "/api/visits/123", {
+      requireAdmin: true,
+    });
+
+    expect(response.status).toBe(403);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it("rejects admin-gated requests whose session is not an admin", async () => {
     jwtVerifyMock.mockResolvedValueOnce({ payload: { role: "user" } });
     const fetchSpy = vi.spyOn(globalThis, "fetch");

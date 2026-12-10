@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { env } from "@/lib/env";
 import { isSameOriginMutationRequest } from "@/lib/request-origin";
 import { normalizeAppPath } from "@/lib/routes";
-import { isAdminSession, readSessionToken, verifySessionToken } from "@/lib/session-auth";
+import { hasValidAdminSession, readSessionToken } from "@/lib/session-auth";
 
 interface ProxyRequestOptions {
   includeApiKey?: boolean;
@@ -233,14 +233,8 @@ export const proxyBackendRequest = async (
 
   if (requireAdmin) {
     const token = readSessionToken(request.headers.get("cookie"));
-    const payload = token ? await verifySessionToken(token) : null;
-
-    if (!payload) {
+    if (!(await hasValidAdminSession(token))) {
       return jsonError(401, "Unauthorized");
-    }
-
-    if (!isAdminSession(payload)) {
-      return jsonError(403, "Forbidden");
     }
   }
 
