@@ -1001,9 +1001,27 @@ describe("ParkMap", () => {
     fireEvent.click(markerElements[0]);
     expect(document.body).toHaveTextContent("Pallas-Yllästunturin kansallispuisto");
 
-    rerender(<ParkMap parks={[parks[0]]} />);
+    rerender(<ParkMap parks={[{ ...parks[0], name: "Pallas-Yllästunturi" }]} />);
 
-    expect(document.body).toHaveTextContent("Pallas-Yllästunturin kansallispuisto");
+    expect(screen.getByRole("heading", { name: /^Pallas-Yllästunturi$/ })).toBeVisible();
+    expect(document.querySelectorAll(".maplibregl-popup")).toHaveLength(1);
+  });
+
+  it("clears the hover popup for a filtered-out park and previews the next hit", () => {
+    const { rerender } = render(<ParkMap parks={parks} />);
+    triggerMapLoad();
+
+    triggerMapEvent("mousemove", "pallas");
+    expect(
+      screen.getByRole("heading", { name: "Pallas-Yllästunturin kansallispuisto" }),
+    ).toBeVisible();
+
+    rerender(<ParkMap parks={[parks[1]]} />);
+    expect(document.querySelector(".maplibregl-popup")).not.toBeInTheDocument();
+
+    triggerMapEvent("mousemove", "hetta");
+    expect(screen.getByRole("heading", { name: "Hetta" })).toBeVisible();
+    expect(document.querySelectorAll(".maplibregl-popup")).toHaveLength(1);
   });
 
   it("fits the currently visible parks when the filter requests a map reset", () => {
