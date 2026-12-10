@@ -65,25 +65,28 @@ const props = {
 };
 
 describe("ParkLocation", () => {
-  it("labels rest stops with the park icon in the chooser and selected details", async () => {
+  it("labels a visited rest stop in the chooser and selected details", async () => {
     const user = userEvent.setup();
+    const restStop = { id: 1, name: "Rantaniitty", slug: "rantaniitty" };
+    const visits = [
+      { id: 1, visitedOn: "2025-05-03", areas: [restStop] },
+    ] as import("@/lib/parks").Visit[];
     render(
       <ParkLocation
         {...props}
         linkedAreas={[
           {
-            id: 1,
-            name: "Taukopaikka",
-            slug: "taukopaikka",
+            ...restStop,
             isRestStop: true,
             boundaryGeoJson: geometry,
           },
         ]}
+        visits={visits}
       />,
       { wrapper: I18nProvider },
     );
     const chooser = within(screen.getByRole("group", { name: "Karttavalinta" }));
-    const stopChoice = chooser.getByRole("button", { name: "Taukopaikka, Taukopaikka" });
+    const stopChoice = chooser.getByRole("button", { name: "Rantaniitty, Taukopaikka Käyty" });
     expect(stopChoice.querySelector("svg.lucide-park")).toBeInTheDocument();
     await user.click(stopChoice);
     expect(
@@ -93,6 +96,7 @@ describe("ParkLocation", () => {
     ).toBeInTheDocument();
     const details = screen.getByTestId("selection-details");
     expect(within(details).getByText("Valittu paikka")).toBeVisible();
+    expect(within(details).getByText("Käyty")).toBeInTheDocument();
     expect(details.querySelector("svg.lucide-park")).toBeInTheDocument();
     expect(details.querySelector("svg.lucide-map-pin")).not.toBeInTheDocument();
   });
@@ -341,7 +345,7 @@ describe("ParkLocation", () => {
     expect(
       screen
         .getByRole("button", { name: "Tunnettu reitti Käyty" })
-        .querySelectorAll(".lucide-check"),
+        .querySelectorAll(".lucide-circle-check-big"),
     ).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Tunnettu reitti Käyty" }));
     const panel = screen.getByTestId("selection-details");
@@ -449,8 +453,8 @@ describe("ParkLocation", () => {
     expect(buttons[0]).toHaveAccessibleName("Koko kohde");
     expect(buttons[count]).toHaveAccessibleName(`Pitkä reitin nimi ${count - 1}`);
     expect(group).not.toHaveTextContent("2,5 km");
-    expect(buttons[0].querySelector("svg")).toHaveClass("h-4", "w-4");
-    expect(buttons[1].querySelector("svg")).toHaveClass("h-4", "w-4");
+    expect(buttons[0].querySelector("svg")).toHaveClass("size-4");
+    expect(buttons[1].querySelector("svg")).toHaveClass("size-4");
   });
   it("selects a map pick immediately and returns to the area", async () => {
     const user = userEvent.setup();

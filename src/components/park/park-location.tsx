@@ -1,5 +1,5 @@
 "use client";
-import { ArrowUpRight, Check, ChevronDown, Globe2 } from "lucide-react";
+import { ArrowUpRight, ChevronDown, CircleCheckBig, Globe2 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
@@ -344,7 +344,10 @@ export const ParkLocation = ({
                 <span className="min-w-0 wrap-break-word">{selectedLocation.name}</span>
                 {selectedVisits.length > 0 && (
                   <>
-                    <Check className="h-4 w-4" aria-hidden="true" />
+                    <CircleCheckBig
+                      className="size-4 shrink-0 text-emerald-700 dark:text-emerald-300"
+                      aria-hidden="true"
+                    />
                     <span className="sr-only">{t("visitedLocation")}</span>
                   </>
                 )}

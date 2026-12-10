@@ -11,6 +11,7 @@ import { formatParkAreaValue, type ParkDetail } from "@/lib/parks";
 import { ThreeDotPulse } from "../ui/three-dot-pulse";
 import { MAP_FLOATING_CONTROL_BUTTON_CLASS_NAME } from "./map-floating-control-styles";
 import { getMapOptions } from "./map-options";
+import { parkLocationColors } from "./park-location-colors";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 type BoundaryGeoJson = NonNullable<ParkDetail["boundaryGeoJson"]>;
@@ -80,8 +81,8 @@ const AREA_FILL_COLOR: maplibregl.ExpressionSpecification = [
 const AREA_OUTLINE_COLOR: maplibregl.ExpressionSpecification = [
   "case",
   ["get", "isRestStop"],
-  "#6d28d9",
-  "#155f9c",
+  parkLocationColors.restStop,
+  parkLocationColors.area,
 ];
 const MAP_PADDING: maplibregl.PaddingOptions = {
   top: 4,
@@ -374,7 +375,7 @@ export const ParkBoundaryMap = ({
       type: "line",
       source: TRAIL_SOURCE_ID,
       layout: TRAIL_LINE_LAYOUT,
-      paint: { "line-color": "#8d4b32", "line-width": 3 },
+      paint: { "line-color": parkLocationColors.trail, "line-width": 3 },
     });
     map.addLayer({
       id: TRAIL_VISITED_HALO_ID,
