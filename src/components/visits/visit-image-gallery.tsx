@@ -2,12 +2,19 @@
 
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { ButtonHTMLAttributes, HTMLAttributes, MouseEvent, ReactNode } from "react";
+import type {
+  ButtonHTMLAttributes,
+  HTMLAttributes,
+  KeyboardEvent,
+  MouseEvent,
+  ReactNode,
+} from "react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AppImage } from "@/components/ui/app-image";
 import { cn } from "@/lib/cn";
 import type { VisitImage } from "@/lib/parks";
+import styles from "./visit-image-gallery.module.css";
 
 interface VisitImageGalleryProps {
   images: VisitImage[];
@@ -31,6 +38,13 @@ interface VisitImageGalleryProps {
 
 const THUMBNAIL_SCROLL_AMOUNT = 320;
 const SWIPE_THRESHOLD = 48;
+const LIGHTBOX_BUTTON_CLASS =
+  "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-input bg-hero text-hero-foreground transition-colors hover:bg-hero/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-focus";
+
+interface LightboxSlide {
+  index: number;
+  transition?: { fromIndex: number; direction: -1 | 1 };
+}
 
 export const VisitImageGallery = ({
   images,
@@ -45,79 +59,37 @@ export const VisitImageGallery = ({
   renderThumbnailOverlay,
 }: VisitImageGalleryProps) => {
   const t = useTranslations("imageGallery");
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [slide, setSlide] = useState<LightboxSlide | null>(null);
   const [canScrollThumbnails, setCanScrollThumbnails] = useState(false);
   const hasMultipleImages = images.length > 1;
   const usesCarouselLayout = thumbnailLayout === "carousel";
   const shouldShowCarouselButtons = usesCarouselLayout === true && canScrollThumbnails === true;
   const hasThumbnailOverlay = renderThumbnailOverlay !== undefined;
   const thumbnailsRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previouslyFocusedElementRef = useRef<HTMLElement | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const activeImage =
-    activeIndex === null
-      ? null
-      : {
-          image: images[activeIndex],
-          index: activeIndex,
-        };
+  const isLightboxOpen = slide !== null && images[slide.index] !== undefined;
 
   useEffect(() => {
-    if (activeIndex === null) {
-      previouslyFocusedElementRef.current?.focus();
-      previouslyFocusedElementRef.current = null;
+    const dialog = dialogRef.current;
+    if (!isLightboxOpen || !dialog) {
       return;
     }
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setActiveIndex(null);
-        return;
-      }
-
-      if (!hasMultipleImages) {
-        return;
-      }
-
-      if (event.key === "ArrowLeft") {
-        setActiveIndex((current) => {
-          if (current === null) {
-            return null;
-          }
-          return current === 0 ? images.length - 1 : current - 1;
-        });
-      }
-
-      if (event.key === "ArrowRight") {
-        setActiveIndex((current) => {
-          if (current === null) {
-            return null;
-          }
-          return current === images.length - 1 ? 0 : current + 1;
-        });
-      }
-    };
-
-    closeButtonRef.current?.focus();
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [activeIndex, hasMultipleImages, images.length]);
-
-  useEffect(() => {
-    if (activeIndex === null) {
-      return;
-    }
-
+    const opener = previouslyFocusedElementRef.current;
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    dialog.showModal();
+    closeButtonRef.current?.focus();
 
     return () => {
+      dialog.close();
       document.body.style.overflow = originalOverflow;
+      opener?.focus();
     };
-  }, [activeIndex]);
+  }, [isLightboxOpen]);
 
   useEffect(() => {
     if (!usesCarouselLayout) {
@@ -156,22 +128,26 @@ export const VisitImageGallery = ({
     };
   }, [usesCarouselLayout]);
 
-  const showPreviousImage = () => {
-    setActiveIndex((current) => {
-      if (current === null) {
-        return null;
-      }
-      return current === 0 ? images.length - 1 : current - 1;
-    });
+  const moveSlide = (direction: -1 | 1) => {
+    setSlide(
+      (current) =>
+        current && {
+          index: (current.index + direction + images.length) % images.length,
+          transition: { fromIndex: current.index, direction },
+        },
+    );
   };
 
-  const showNextImage = () => {
-    setActiveIndex((current) => {
-      if (current === null) {
-        return null;
-      }
-      return current === images.length - 1 ? 0 : current + 1;
-    });
+  const closeLightbox = () => {
+    touchStartRef.current = null;
+    setSlide(null);
+  };
+
+  const handleLightboxKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
+    if (hasMultipleImages && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      moveSlide(event.key === "ArrowLeft" ? -1 : 1);
+    }
   };
 
   const scrollThumbnails = (direction: "previous" | "next") => {
@@ -215,112 +191,123 @@ export const VisitImageGallery = ({
       return;
     }
 
-    if (deltaX < 0) {
-      showNextImage();
-      return;
-    }
-
-    showPreviousImage();
+    moveSlide(deltaX < 0 ? 1 : -1);
   };
 
   const lightbox =
-    activeImage && typeof document !== "undefined"
+    isLightboxOpen && slide && typeof document !== "undefined"
       ? createPortal(
           <dialog
-            open
+            ref={dialogRef}
             aria-label={dialogLabel ?? t("dialogLabel")}
             aria-modal="true"
-            className="fixed inset-0 z-50 m-0 h-full w-full max-h-none max-w-none overflow-hidden border-none bg-transparent p-0"
+            onKeyDown={handleLightboxKeyDown}
+            onCancel={(event) => {
+              event.preventDefault();
+              closeLightbox();
+            }}
+            className="fixed inset-0 m-0 h-dvh w-full max-h-none max-w-none overflow-hidden border-none bg-transparent p-0 backdrop:bg-transparent"
           >
             <button
               type="button"
-              className="absolute inset-0 theme-overlay backdrop-blur-md"
-              onClick={() => setActiveIndex(null)}
+              tabIndex={-1}
+              className="theme-overlay absolute inset-0 backdrop-blur-md"
+              onClick={closeLightbox}
               aria-label={t("closeBackdrop")}
             />
-            <div className="relative flex h-full w-full flex-col overflow-hidden">
-              <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 px-3 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:px-6 sm:pt-6">
-                <p className="hidden rounded-full border border-input bg-hero/80 px-3 py-1 text-center text-sm text-hero-foreground shadow-[0_18px_38px_rgba(var(--shadow-rgb),0.28)] backdrop-blur-md sm:inline-flex">
-                  {t("position", { current: activeImage.index + 1, total: images.length })}
-                </p>
-                <div className="flex-1 sm:hidden" />
-                <button
-                  type="button"
-                  ref={closeButtonRef}
-                  onClick={() => setActiveIndex(null)}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-input bg-hero/80 text-hero-foreground shadow-[0_18px_38px_rgba(var(--shadow-rgb),0.28)] backdrop-blur-md transition-colors hover:bg-hero focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-focus"
-                  aria-label={t("close")}
-                >
-                  <X className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </div>
-
-              <div className="relative flex min-h-0 flex-1 items-center justify-center px-0 pt-[calc(env(safe-area-inset-top)+4.5rem)] sm:px-6 sm:py-24">
-                {hasMultipleImages && (
+            <div className="pointer-events-none relative grid h-full place-items-center px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-6">
+              <div className="pointer-events-auto relative flex h-full max-h-200 w-full max-w-6xl flex-col rounded-2xl border border-input bg-hero p-2 text-hero-foreground shadow-panel sm:grid sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-rows-[auto_minmax(0,1fr)] sm:gap-2 sm:rounded-[2rem] sm:p-3">
+                <div className="flex h-11 shrink-0 justify-end sm:col-span-3">
                   <button
                     type="button"
-                    onClick={showPreviousImage}
-                    className="absolute left-6 top-1/2 z-10 hidden h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-input bg-hero/80 text-hero-foreground shadow-[0_20px_40px_rgba(var(--shadow-rgb),0.34)] backdrop-blur-md transition-colors hover:bg-hero focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-focus sm:inline-flex"
-                    aria-label={t("previous")}
+                    ref={closeButtonRef}
+                    onClick={closeLightbox}
+                    className={LIGHTBOX_BUTTON_CLASS}
+                    aria-label={t("close")}
                   >
-                    <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                    <X className="size-5" aria-hidden="true" />
                   </button>
-                )}
-
-                <div className="flex h-full w-full items-center justify-center overflow-hidden sm:mx-auto sm:max-h-[calc(100dvh-8rem)] sm:max-w-6xl sm:rounded-[2rem] sm:border sm:border-input sm:bg-hero/80 sm:p-4 sm:shadow-[0_32px_70px_rgba(var(--shadow-rgb),0.4)] sm:backdrop-blur-xl">
-                  <div className="relative h-full w-full max-h-[calc(100dvh-7rem)] sm:max-h-[calc(100dvh-11rem)] sm:max-w-6xl">
-                    <AppImage
-                      src={activeImage.image.fullUrl}
-                      alt={t("activeImage", { index: activeImage.index + 1 })}
-                      fill
-                      sizes="100vw"
-                      className="max-h-[calc(100dvh-7rem)] w-auto max-w-full object-contain select-none sm:max-h-[calc(100dvh-11rem)] sm:rounded-[1.4rem]"
-                      privateMedia={privateMedia}
-                      draggable={false}
-                      onTouchStart={handleLightboxTouchStart}
-                      onTouchEnd={handleLightboxTouchEnd}
-                    />
-                  </div>
                 </div>
-              </div>
 
-              {hasMultipleImages && (
-                <button
-                  type="button"
-                  onClick={showNextImage}
-                  className="absolute right-6 top-1/2 z-10 hidden h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-input bg-hero/80 text-hero-foreground shadow-[0_20px_40px_rgba(var(--shadow-rgb),0.34)] backdrop-blur-md transition-colors hover:bg-hero focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-focus sm:inline-flex"
-                  aria-label={t("next")}
+                <div
+                  className="relative my-2 min-h-0 flex-1 touch-pan-y touch-pinch-zoom overflow-hidden rounded-xl sm:col-start-2 sm:row-start-2 sm:m-0"
+                  data-direction={slide.transition?.direction === -1 ? "previous" : "next"}
+                  onTouchStart={handleLightboxTouchStart}
+                  onTouchEnd={handleLightboxTouchEnd}
                 >
-                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
-                </button>
-              )}
+                  {[slide.transition?.fromIndex, slide.index].map((index) => {
+                    if (index === undefined || !images[index]) return null;
 
-              <div className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-center gap-3 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 sm:hidden">
-                {hasMultipleImages && (
-                  <button
-                    type="button"
-                    onClick={showPreviousImage}
-                    className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-input bg-hero/80 text-hero-foreground shadow-[0_18px_38px_rgba(var(--shadow-rgb),0.28)] backdrop-blur-md transition-colors hover:bg-hero focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-focus"
-                    aria-label={t("previous")}
+                    const image = images[index];
+                    const isActive = index === slide.index;
+                    return (
+                      <div
+                        key={image.id}
+                        aria-hidden={!isActive}
+                        className={cn(
+                          "absolute inset-0",
+                          slide.transition && (isActive ? styles.entering : styles.leaving),
+                        )}
+                      >
+                        <AppImage
+                          src={image.thumbUrl}
+                          alt=""
+                          fill
+                          sizes="(max-width: 640px) 100vw, 1024px"
+                          unoptimized
+                          privateMedia={privateMedia}
+                          draggable={false}
+                          className="object-contain select-none"
+                        />
+                        <AppImage
+                          src={image.fullUrl}
+                          alt={t("activeImage", { index: index + 1 })}
+                          fill
+                          sizes="(max-width: 640px) 100vw, (max-width: 1152px) 90vw, 1024px"
+                          loading="eager"
+                          privateMedia={privateMedia}
+                          draggable={false}
+                          className="object-contain select-none"
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="flex shrink-0 items-center justify-center gap-3 sm:contents">
+                  {hasMultipleImages && (
+                    <button
+                      type="button"
+                      onClick={() => moveSlide(-1)}
+                      className={cn(
+                        LIGHTBOX_BUTTON_CLASS,
+                        "sm:col-start-1 sm:row-start-2 sm:self-center",
+                      )}
+                      aria-label={t("previous")}
+                    >
+                      <ChevronLeft className="size-5" aria-hidden="true" />
+                    </button>
+                  )}
+                  <p
+                    role="status"
+                    className="rounded-full border border-input px-3 py-1 text-center text-sm tabular-nums sm:absolute sm:left-4 sm:top-5"
                   >
-                    <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-                  </button>
-                )}
-
-                <p className="rounded-full border border-input bg-hero/80 px-3 py-1 text-center text-sm text-hero-foreground shadow-[0_18px_38px_rgba(var(--shadow-rgb),0.28)] backdrop-blur-md">
-                  {t("position", { current: activeImage.index + 1, total: images.length })}
-                </p>
-
-                {hasMultipleImages && (
-                  <button
-                    type="button"
-                    onClick={showNextImage}
-                    className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-input bg-hero/80 text-hero-foreground shadow-[0_18px_38px_rgba(var(--shadow-rgb),0.28)] backdrop-blur-md transition-colors hover:bg-hero focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-focus"
-                    aria-label={t("next")}
-                  >
-                    <ChevronRight className="h-5 w-5" aria-hidden="true" />
-                  </button>
-                )}
+                    {t("position", { current: slide.index + 1, total: images.length })}
+                  </p>
+                  {hasMultipleImages && (
+                    <button
+                      type="button"
+                      onClick={() => moveSlide(1)}
+                      className={cn(
+                        LIGHTBOX_BUTTON_CLASS,
+                        "sm:col-start-3 sm:row-start-2 sm:self-center",
+                      )}
+                      aria-label={t("next")}
+                    >
+                      <ChevronRight className="size-5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </dialog>,
@@ -397,7 +384,7 @@ export const VisitImageGallery = ({
                       }
 
                       previouslyFocusedElementRef.current = event.currentTarget;
-                      setActiveIndex(index);
+                      setSlide({ index });
                     }}
                     className={cn(
                       "block w-full overflow-hidden rounded-xl border bg-muted text-left shadow-sm transition-transform hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-focus focus-visible:ring-offset-2",

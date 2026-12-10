@@ -1,0 +1,35 @@
+.entering,
+.leaving {
+  --slide-offset: 100%;
+}
+
+[data-direction="previous"] > :is(.entering, .leaving) {
+  --slide-offset: -100%;
+}
+
+.leaving {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .entering {
+    animation: slide-in 300ms ease-in-out both;
+  }
+
+  .leaving {
+    visibility: visible;
+    animation: slide-out 300ms ease-in-out both;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(var(--slide-offset));
+  }
+}
+
+@keyframes slide-out {
+  to {
+    transform: translateX(calc(-1 * var(--slide-offset)));
+  }
+}
