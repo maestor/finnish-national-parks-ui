@@ -4,11 +4,6 @@ import { type FilterableMapPark, getParkTypeDisplayName, type Visit } from "./pa
 import { PUBLIC_VISITS_TAG } from "./public-cache";
 import { appRoutes, createPathWithSearchParams } from "./routes";
 
-interface ResolvePublicVisitsFiltersOptions {
-  monthParam?: string | string[] | undefined;
-  yearParam?: string | string[] | undefined;
-}
-
 interface BuildPublicVisitsTimelineModelOptions {
   currentYear?: number;
   selectedMonth: number | null;
@@ -146,15 +141,10 @@ const getVisitMonth = (visitedOn: string) => Number.parseInt(visitedOn.slice(5, 
 
 const getCurrentHelsinkiYear = () => Number.parseInt(YEAR_FORMATTER.format(new Date()), 10);
 
-const normalizeSearchParam = (value?: string | string[]) => {
-  if (Array.isArray(value)) {
-    return value[0];
-  }
+const normalizeSearchParam = (value?: string | string[]) =>
+  Array.isArray(value) ? value[0] : value;
 
-  return value;
-};
-
-const parseIntegerParam = (value?: string | string[]) => {
+export const parsePublicVisitFilterParam = (value?: string | string[]) => {
   const normalizedValue = normalizeSearchParam(value);
 
   if (!normalizedValue) {
@@ -191,11 +181,7 @@ const compareVisitsByTripNarrative = (
     return 1;
   }
 
-  return (
-    left.visitedOn.localeCompare(right.visitedOn) ||
-    left.createdAt.localeCompare(right.createdAt) ||
-    left.id - right.id
-  );
+  return compareVisitsByTimeline(right, left);
 };
 
 const buildAvailableVisitMonths = (visits: FrontendTimelineVisit[], year: number | null) => {
@@ -269,27 +255,13 @@ export const createPublicVisitsHref = ({
   year?: number | null;
   view?: PublicVisitsView;
 }) => {
-  const searchParams = new URLSearchParams();
+  const includedYear = view !== "parks" && typeof year === "number" ? year : null;
 
-  if (view !== "parks" && typeof year === "number") {
-    searchParams.set("year", String(year));
-  }
-
-  if (view !== "map" && view !== "parks" && typeof year === "number" && typeof month === "number") {
-    searchParams.set("month", String(month));
-  }
-
-  if (view === "map") {
-    searchParams.set("view", "map");
-  }
-
-  if (view === "parks") {
-    searchParams.set("view", "parks");
-  }
-
-  const query = searchParams.toString();
-
-  return query ? `${appRoutes.visits}?${query}` : appRoutes.visits;
+  return createPathWithSearchParams(appRoutes.visits, {
+    year: includedYear,
+    month: view !== "map" && includedYear !== null && typeof month === "number" ? month : null,
+    view: view === "map" || view === "parks" ? view : undefined,
+  });
 };
 
 export type VisitLocations = Pick<
@@ -360,9 +332,10 @@ export const buildAvailableVisitYears = (
   return availableYears.reverse();
 };
 
-export const createPublicVisitMonthOptions = (
-  availableMonths = new Set<number>(),
-): PublicVisitMonthOption[] =>
+const createPublicVisitTimelineMonthLabel = (month: number) =>
+  MONTH_TIMELINE_LABEL_FORMATTER.format(new Date(Date.UTC(2024, month - 1, 1, 12)));
+
+const createPublicVisitMonthOptions = (availableMonths: Set<number>): PublicVisitMonthOption[] =>
   Array.from({ length: 12 }, (_, index) => {
     const value = index + 1;
 
@@ -370,35 +343,9 @@ export const createPublicVisitMonthOptions = (
       hasVisits: availableMonths.has(value),
       value,
       label: MONTH_FILTER_LABEL_FORMATTER.format(new Date(Date.UTC(2024, index, 1, 12))),
-      longLabel: MONTH_TIMELINE_LABEL_FORMATTER.format(new Date(Date.UTC(2024, index, 1, 12))),
+      longLabel: createPublicVisitTimelineMonthLabel(value),
     };
   });
-
-const createPublicVisitTimelineMonthLabel = (month: number) =>
-  MONTH_TIMELINE_LABEL_FORMATTER.format(new Date(Date.UTC(2024, month - 1, 1, 12)));
-
-export const resolvePublicVisitsFilters = (
-  visits: FrontendTimelineVisit[],
-  { yearParam, monthParam }: ResolvePublicVisitsFiltersOptions,
-  currentYear = getCurrentHelsinkiYear(),
-) => {
-  const availableYears = buildAvailableVisitYears(visits, currentYear);
-  const requestedYear = parseIntegerParam(yearParam);
-  const selectedYear =
-    requestedYear !== null && availableYears.includes(requestedYear) ? requestedYear : null;
-  const availableMonths = buildAvailableVisitMonths(visits, selectedYear);
-  const requestedMonth = parseIntegerParam(monthParam);
-  const selectedMonth = normalizeSelectedVisitMonth({
-    availableMonths,
-    selectedMonth: requestedMonth,
-    selectedYear,
-  });
-
-  return {
-    selectedYear,
-    selectedMonth,
-  };
-};
 
 export const buildPublicVisitsTimelineModel = (
   visits: FrontendTimelineVisit[],
@@ -418,7 +365,7 @@ export const buildPublicVisitsTimelineModel = (
     selectedYear: normalizedSelectedYear,
   });
 
-  const filteredVisits = [...visits]
+  const filteredVisits = visits
     .filter((visit) => {
       const visitYear = getVisitYear(visit.visitedOn);
       const visitMonth = getVisitMonth(visit.visitedOn);
@@ -470,7 +417,7 @@ export const buildPublicVisitsTimelineModel = (
   }
 
   for (const [tripId, groupedTripVisits] of tripVisitsByTripId.entries()) {
-    const latestVisit = [...groupedTripVisits].sort(compareVisitsByTimeline)[0];
+    const latestVisit = groupedTripVisits[0];
 
     if (!latestVisit?.trip) {
       continue;
@@ -593,9 +540,7 @@ export const buildPublicVisitsMapModel = (
 };
 
 const compareVisitsByFirstMagnet = (left: FrontendTimelineVisit, right: FrontendTimelineVisit) =>
-  left.visitedOn.localeCompare(right.visitedOn) ||
-  left.createdAt.localeCompare(right.createdAt) ||
-  left.id - right.id;
+  compareVisitsByTimeline(right, left);
 
 const compareParksAlphabetically = (
   left: Pick<PublicVisitsMagnetSummaryPark, "name">,
