@@ -13,7 +13,6 @@ import {
   HIKING_AND_WILDERNESS_AREAS_CATEGORY_SLUG,
   isHikingAndWildernessAreaTypeSlug,
   PARK_TYPE_FILTER_LABEL_KEYS,
-  type ParkTypeFilterLabelKey,
   TRAILS_AND_ROUTES_CATEGORY_SLUG,
 } from "@/lib/park-type-filters";
 import type { FilterableMapPark } from "@/lib/parks";
@@ -167,18 +166,12 @@ export const ParkExplorer = ({ parks, error }: ParkExplorerProps) => {
   const wasMobileFiltersOpenRef = useRef(isMobileFiltersOpen);
 
   const filterOptions = useMemo(() => {
-    const parkTypeFilterOptionsById = new Map(
-      Object.entries(PARK_TYPE_FILTER_LABEL_KEYS) as Array<
-        [FilterableParkTypeSlug, ParkTypeFilterLabelKey]
-      >,
-    );
-
     return [
       { id: "all", label: t("all") },
       { id: "areas", label: t("areas") },
       {
         id: "national-park",
-        label: t(parkTypeFilterOptionsById.get("national-park") ?? "nationalParks"),
+        label: t(PARK_TYPE_FILTER_LABEL_KEYS["national-park"]),
       },
       {
         id: HIKING_AND_WILDERNESS_AREAS_CATEGORY_SLUG,
@@ -186,17 +179,15 @@ export const ParkExplorer = ({ parks, error }: ParkExplorerProps) => {
       },
       {
         id: "nature-reserve-area",
-        label: t(parkTypeFilterOptionsById.get("nature-reserve-area") ?? "otherNatureReserves"),
+        label: t(PARK_TYPE_FILTER_LABEL_KEYS["nature-reserve-area"]),
       },
       {
         id: "outdoor-recreation-area",
-        label: t(
-          parkTypeFilterOptionsById.get("outdoor-recreation-area") ?? "outdoorRecreationAreas",
-        ),
+        label: t(PARK_TYPE_FILTER_LABEL_KEYS["outdoor-recreation-area"]),
       },
       {
         id: "cultural-history-area",
-        label: t(parkTypeFilterOptionsById.get("cultural-history-area") ?? "culturalHistoryAreas"),
+        label: t(PARK_TYPE_FILTER_LABEL_KEYS["cultural-history-area"]),
       },
       { id: TRAILS_AND_ROUTES_CATEGORY_SLUG, label: t("natureTrails") },
       { id: "has-magnet", label: t("hasMagnets") },
@@ -212,36 +203,33 @@ export const ParkExplorer = ({ parks, error }: ParkExplorerProps) => {
     : { filter: activeFilter, visitStatus: activeVisitStatus };
 
   const previewFilteredParks = useMemo(
-    () => getFilteredParks(parks, filterSelection.filter, filterSelection.visitStatus),
-    [filterSelection.filter, filterSelection.visitStatus, parks],
+    () =>
+      filterSelection.filter === activeFilter && filterSelection.visitStatus === activeVisitStatus
+        ? filteredParks
+        : getFilteredParks(parks, filterSelection.filter, filterSelection.visitStatus),
+    [
+      activeFilter,
+      activeVisitStatus,
+      filterSelection.filter,
+      filterSelection.visitStatus,
+      filteredParks,
+      parks,
+    ],
   );
 
   const requestMapReset = useCallback(() => {
     setMapResetRequestId((current) => current + 1);
   }, []);
 
-  const applyFilters = useCallback(
-    ({
-      nextFilter = activeFilter,
-      nextVisitStatus = activeVisitStatus,
-      resetViewOnChange = false,
-    }: {
-      nextFilter?: ParkTypeMapFilter;
-      nextVisitStatus?: VisitStatusFilter;
-      resetViewOnChange?: boolean;
-    }) => {
-      const hasChanged = nextFilter !== activeFilter || nextVisitStatus !== activeVisitStatus;
-
-      if (!hasChanged) {
+  const applyFilterSelectionAndResetIfChanged = useCallback(
+    (filter: ParkTypeMapFilter, visitStatus: VisitStatusFilter) => {
+      if (filter === activeFilter && visitStatus === activeVisitStatus) {
         return;
       }
 
-      setActiveFilter(nextFilter);
-      setActiveVisitStatus(nextVisitStatus);
-
-      if (resetViewOnChange) {
-        requestMapReset();
-      }
+      setActiveFilter(filter);
+      setActiveVisitStatus(visitStatus);
+      requestMapReset();
     },
     [activeFilter, activeVisitStatus, requestMapReset],
   );
@@ -259,9 +247,9 @@ export const ParkExplorer = ({ parks, error }: ParkExplorerProps) => {
         return;
       }
 
-      applyFilters({ nextFilter: filter });
+      setActiveFilter(filter);
     },
-    [activeFilter, applyFilters, isMobileFiltersOpen, requestMapReset],
+    [activeFilter, isMobileFiltersOpen, requestMapReset],
   );
 
   const selectVisitStatus = useCallback(
@@ -272,9 +260,9 @@ export const ParkExplorer = ({ parks, error }: ParkExplorerProps) => {
         return;
       }
 
-      applyFilters({ nextVisitStatus: visitStatus });
+      setActiveVisitStatus(visitStatus);
     },
-    [applyFilters, isMobileFiltersOpen],
+    [isMobileFiltersOpen],
   );
 
   useEffect(() => {
@@ -301,11 +289,10 @@ export const ParkExplorer = ({ parks, error }: ParkExplorerProps) => {
 
     lastHandledMapParamsRef.current = handledParamsKey;
 
-    applyFilters({
-      nextFilter: normalizedFilter ?? activeFilter,
-      nextVisitStatus: normalizedVisitStatus ?? activeVisitStatus,
-      resetViewOnChange: true,
-    });
+    applyFilterSelectionAndResetIfChanged(
+      normalizedFilter ?? activeFilter,
+      normalizedVisitStatus ?? activeVisitStatus,
+    );
 
     const nextSearchParams = new URLSearchParams(searchParams.toString());
 
@@ -322,7 +309,14 @@ export const ParkExplorer = ({ parks, error }: ParkExplorerProps) => {
     router.replace(nextSearch ? `${appRoutes.parks}?${nextSearch}` : appRoutes.parks, {
       scroll: false,
     });
-  }, [activeFilter, activeVisitStatus, applyFilters, normalizedPathname, router, searchParams]);
+  }, [
+    activeFilter,
+    activeVisitStatus,
+    applyFilterSelectionAndResetIfChanged,
+    normalizedPathname,
+    router,
+    searchParams,
+  ]);
 
   useEffect(() => {
     const filterPanelElement = filterPanelRef.current;
@@ -406,19 +400,12 @@ export const ParkExplorer = ({ parks, error }: ParkExplorerProps) => {
   const handleMobileFilterAction = useCallback(() => {
     setIsVisitStatusSelectorOpen(false);
 
-    if (!hasPendingMobileFilterChanges) {
-      closeMobileFilters();
-      return;
+    if (hasPendingMobileFilterChanges) {
+      applyFilterSelectionAndResetIfChanged(mobileDraftFilter, mobileDraftVisitStatus);
     }
-
-    applyFilters({
-      nextFilter: mobileDraftFilter,
-      nextVisitStatus: mobileDraftVisitStatus,
-      resetViewOnChange: true,
-    });
     closeMobileFilters();
   }, [
-    applyFilters,
+    applyFilterSelectionAndResetIfChanged,
     closeMobileFilters,
     hasPendingMobileFilterChanges,
     mobileDraftFilter,

@@ -17,8 +17,10 @@ for (const { viewport, colorScheme } of [
     try {
       const page = await context.newPage();
       await page.goto("/paikat");
-      await page.getByRole("button", { name: "Hae paikkaa" }).tap();
-      await page.getByRole("searchbox", { name: "Hae paikkaa" }).fill("Pyhä-Häkin kansallispuisto");
+      await page.getByRole("button", { name: "Hae paikkoja ja retkiä" }).tap();
+      await page
+        .getByRole("searchbox", { name: "Hae paikkoja ja retkiä" })
+        .fill("Pyhä-Häkin kansallispuisto");
       await page.getByRole("button", { name: /^Pyhä-Häkin kansallispuisto/ }).tap();
 
       const popup = page.locator(".maplibregl-popup-content");

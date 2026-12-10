@@ -3,7 +3,7 @@
 import { LoaderCircle, LocateFixed } from "lucide-react";
 import * as maplibregl from "maplibre-gl";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatFinnishDate } from "@/lib/fi-date";
 import type { MapPark } from "@/lib/parks";
 import { formatParkAreaValue, getParkTypeDisplayName, getVisitStatusColor } from "@/lib/parks";
@@ -511,13 +511,12 @@ export const ParkMap = ({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const userLocationMarkerRef = useRef<maplibregl.Marker | null>(null);
   const popupRef = useRef<maplibregl.Popup | null>(null);
-  const popupSlugRef = useRef<string | null>(null);
-  // Popup DOM (including logo <img> sources) is built on first show so loading
-  // the map does not fetch every park logo up front.
-  const popupContentFactoriesRef = useRef<Map<string, () => HTMLElement>>(new Map());
+  const popupContentRef = useRef<{
+    park: MapPark;
+    build: (park: MapPark) => HTMLElement;
+  } | null>(null);
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeSlugRef = useRef<string | null>(null);
-  const hoveredSlugRef = useRef<string | null>(null);
   const selectedPointSlugRef = useRef<string | null>(null);
   const lastHandledHomeFocusRequestIdRef = useRef(0);
   const lastHandledResetViewRequestIdRef = useRef(0);
@@ -529,6 +528,7 @@ export const ParkMap = ({
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
   const [isUserLocationActive, setIsUserLocationActive] = useState(false);
   const [userLocationStatus, setUserLocationStatus] = useState<UserLocationStatus>("idle");
+  const parksBySlug = useMemo(() => new Map(parks.map((park) => [park.slug, park])), [parks]);
 
   useEffect(() => {
     activeSlugRef.current = activeSlug;
@@ -536,20 +536,14 @@ export const ParkMap = ({
   }, [activeSlug, onActiveSlugChange]);
 
   useEffect(() => {
-    hoveredSlugRef.current = hoveredSlug;
-  }, [hoveredSlug]);
-
-  useEffect(() => {
-    const visibleSlugs = new Set(parks.map((park) => park.slug));
-
-    if (activeSlug && !visibleSlugs.has(activeSlug)) {
+    if (activeSlug && !parksBySlug.has(activeSlug)) {
       setActiveSlug(null);
     }
 
-    if (hoveredSlug && !visibleSlugs.has(hoveredSlug)) {
+    if (hoveredSlug && !parksBySlug.has(hoveredSlug)) {
       setHoveredSlug(null);
     }
-  }, [activeSlug, hoveredSlug, parks]);
+  }, [activeSlug, hoveredSlug, parksBySlug]);
 
   const cancelClose = useCallback(() => {
     if (hoverTimerRef.current) {
@@ -692,55 +686,27 @@ export const ParkMap = ({
     );
   }, [cancelClose, clearUserLocationMode, focusUserLocation, isUserLocationActive]);
 
-  const syncPopupVisibility = useCallback(
-    (currentActiveSlug: string | null, currentHoveredSlug: string | null) => {
-      const map = mapRef.current;
-      if (!map) {
-        return;
-      }
-
-      const slugToShow = currentActiveSlug ?? currentHoveredSlug;
-      const buildContent = slugToShow
-        ? popupContentFactoriesRef.current.get(slugToShow)
-        : undefined;
-      const park = slugToShow ? parks.find(({ slug }) => slug === slugToShow) : undefined;
-
-      if (!slugToShow || !buildContent || !park) {
-        popupRef.current?.remove();
-        popupSlugRef.current = null;
-        return;
-      }
-
-      const popup =
-        popupRef.current ??
-        new maplibregl.Popup({
-          className: pinMobileControlsToViewport ? "public-park-map-popup" : undefined,
-          closeButton: false,
-          closeOnClick: false,
-          maxWidth: "280px",
-          offset: {
-            center: [0, 12],
-            top: [0, 0],
-            bottom: [0, -30],
-            left: [16, -16],
-            right: [-16, -16],
-            "top-left": [0, 0],
-            "top-right": [0, 0],
-            "bottom-left": [0, -32],
-            "bottom-right": [0, -32],
-          },
-        });
-
-      popupRef.current = popup;
-      popup.setLngLat([park.markerPoint.lon, park.markerPoint.lat]);
-      if (popupSlugRef.current !== slugToShow) {
-        popup.setDOMContent(buildContent());
-        popupSlugRef.current = slugToShow;
-      }
-      popup.addTo(map);
-      setMapPopupInteractivity(popup, currentActiveSlug !== null);
+  const buildPopupContent = useCallback(
+    (park: MapPark) => {
+      // Build the DOM on demand so the map does not fetch every park logo.
+      const labels: PopupLabels = {
+        areaSize: (areaKm2) => parkT("areaSize", { size: formatParkAreaValue(areaKm2) }),
+        established: t("established"),
+        officialLink: t("officialLink"),
+        pdfBrochure: t("pdfBrochure"),
+        visits: t("visits"),
+        latestVisit: (date) => t("latestVisit", { date }),
+        openParkPage: t("openParkPage"),
+      };
+      return createPopupNode(
+        park,
+        labels,
+        removedSlugs?.has(park.slug) ?? false,
+        onToggleRemoved,
+        toggleLabels,
+      );
     },
-    [parks, pinMobileControlsToViewport],
+    [onToggleRemoved, parkT, removedSlugs, t, toggleLabels],
   );
 
   // Initialize map
@@ -784,8 +750,7 @@ export const ParkMap = ({
       cancelClose();
       popupRef.current?.remove();
       popupRef.current = null;
-      popupSlugRef.current = null;
-      popupContentFactoriesRef.current.clear();
+      popupContentRef.current = null;
       selectedPointSlugRef.current = null;
       userLocationMarkerRef.current?.remove();
       userLocationMarkerRef.current = null;
@@ -816,34 +781,13 @@ export const ParkMap = ({
       })),
     );
 
-    popupRef.current?.remove();
-    popupSlugRef.current = null;
-    popupContentFactoriesRef.current.clear();
-
-    const labels: PopupLabels = {
-      areaSize: (areaKm2) => parkT("areaSize", { size: formatParkAreaValue(areaKm2) }),
-      established: t("established"),
-      officialLink: t("officialLink"),
-      pdfBrochure: t("pdfBrochure"),
-      visits: t("visits"),
-      latestVisit: (date) => t("latestVisit", { date }),
-      openParkPage: t("openParkPage"),
-    };
-
-    for (const park of parks) {
-      const isRemoved = removedSlugs?.has(park.slug) ?? false;
-      popupContentFactoriesRef.current.set(park.slug, () =>
-        createPopupNode(park, labels, isRemoved, onToggleRemoved, toggleLabels),
-      );
-    }
-
-    const cleanupPointEvents = bindMapPointLayerEvents(map, {
+    return bindMapPointLayerEvents(map, {
       onBackgroundClick: () => {
         setActiveSlug(null);
         setHoveredSlug(null);
       },
       onPointClick: (slug) => {
-        const park = parks.find(({ slug: parkSlug }) => parkSlug === slug);
+        const park = parksBySlug.get(slug);
         if (!park) {
           return;
         }
@@ -869,22 +813,15 @@ export const ParkMap = ({
         scheduleClose();
       },
     });
-
-    syncPopupVisibility(activeSlugRef.current, hoveredSlugRef.current);
-
-    return cleanupPointEvents;
   }, [
     parks,
+    parksBySlug,
     isMapLoaded,
-    t,
-    parkT,
     cancelClose,
     scheduleClose,
     focusPark,
-    syncPopupVisibility,
     removedSlugs,
     onToggleRemoved,
-    toggleLabels,
   ]);
 
   useEffect(() => {
@@ -896,14 +833,14 @@ export const ParkMap = ({
       return;
     }
 
-    const park = parks.find(({ slug }) => slug === homeParkFocusRequest.slug);
+    const park = parksBySlug.get(homeParkFocusRequest.slug);
     if (!park) {
       return;
     }
 
     lastHandledHomeFocusRequestIdRef.current = homeParkFocusRequest.requestId;
     focusPark(park);
-  }, [focusPark, homeParkFocusRequest, isMapLoaded, parks]);
+  }, [focusPark, homeParkFocusRequest, isMapLoaded, parksBySlug]);
 
   useEffect(() => {
     if (!homeParkFocusRequest || activeSlug !== homeParkFocusRequest.slug) {
@@ -941,8 +878,57 @@ export const ParkMap = ({
 
   // Sync popup visibility with active/hovered state
   useEffect(() => {
-    syncPopupVisibility(activeSlug, hoveredSlug);
-  }, [activeSlug, hoveredSlug, syncPopupVisibility]);
+    const map = mapRef.current;
+    if (!map || !isMapLoaded) {
+      return;
+    }
+
+    const slugToShow = activeSlug ?? hoveredSlug;
+    const park = slugToShow ? parksBySlug.get(slugToShow) : undefined;
+
+    if (!park) {
+      popupRef.current?.remove();
+      popupContentRef.current = null;
+      return;
+    }
+
+    const popup =
+      popupRef.current ??
+      new maplibregl.Popup({
+        className: pinMobileControlsToViewport ? "public-park-map-popup" : undefined,
+        closeButton: false,
+        closeOnClick: false,
+        maxWidth: "280px",
+        offset: {
+          center: [0, 12],
+          top: [0, 0],
+          bottom: [0, -30],
+          left: [16, -16],
+          right: [-16, -16],
+          "top-left": [0, 0],
+          "top-right": [0, 0],
+          "bottom-left": [0, -32],
+          "bottom-right": [0, -32],
+        },
+      });
+
+    popupRef.current = popup;
+    popup.setLngLat([park.markerPoint.lon, park.markerPoint.lat]);
+    const previousContent = popupContentRef.current;
+    if (previousContent?.park !== park || previousContent.build !== buildPopupContent) {
+      popup.setDOMContent(buildPopupContent(park));
+      popupContentRef.current = { park, build: buildPopupContent };
+    }
+    popup.addTo(map);
+    setMapPopupInteractivity(popup, activeSlug !== null);
+  }, [
+    activeSlug,
+    buildPopupContent,
+    hoveredSlug,
+    isMapLoaded,
+    parksBySlug,
+    pinMobileControlsToViewport,
+  ]);
 
   useEffect(() => {
     const map = mapRef.current;
