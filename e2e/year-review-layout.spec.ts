@@ -117,19 +117,35 @@ for (const [width, colorScheme] of [
           const media = card.firstElementChild;
           const content = card.lastElementChild;
           if (!(media && content)) throw new Error("Expected a media slot and card content");
-          const [title, date, trails] = content.children;
+          const [title, date, details] = content.children;
+          const areaLabel = [...content.querySelectorAll("span")].find((element) =>
+            /^Alue(?:et)?:$/.test(element.textContent ?? ""),
+          );
+          const areas = areaLabel?.parentElement?.parentElement;
+          const trails = [...content.querySelectorAll("p")].find((element) =>
+            /^\s*Reit(?:ti|it):/.test(element.textContent ?? ""),
+          );
           return {
             top: card.getBoundingClientRect().top,
             mediaHeight: media.getBoundingClientRect().height,
             titleTop: title.getBoundingClientRect().top,
             dateTop: date.getBoundingClientRect().top,
-            trailsTop: trails?.getBoundingClientRect().top,
+            detailsTop: areas || trails ? details?.getBoundingClientRect().top : undefined,
+            labelGap:
+              areas && trails
+                ? trails.getBoundingClientRect().top - areas.getBoundingClientRect().bottom
+                : undefined,
           };
         }),
       );
+      const labelGaps = rows.flatMap(({ labelGap }) => (labelGap === undefined ? [] : [labelGap]));
+      expect(labelGaps.length).toBeGreaterThan(0);
+      for (const gap of labelGaps) {
+        expect(gap, "space between area and trail labels").toBeGreaterThan(0);
+      }
       for (const item of rows) {
         const row = rows.filter((other) => Math.abs(other.top - item.top) < 2);
-        for (const key of ["mediaHeight", "titleTop", "dateTop", "trailsTop"] as const) {
+        for (const key of ["mediaHeight", "titleTop", "dateTop", "detailsTop"] as const) {
           const values = row.flatMap((card) => (card[key] === undefined ? [] : [card[key]]));
           if (values.length > 1) {
             expect(Math.max(...values) - Math.min(...values), key).toBeLessThan(2);
@@ -181,6 +197,7 @@ for (const [width, colorScheme] of [
       );
       const story = page.locator('[data-testid="date-range-review-story"]:visible');
       await expect(story).toBeVisible();
+      expect(await story.getByText(/^Alue(?:et)?:$/).count()).toBeGreaterThan(0);
       await expectAlignedMetrics(story);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
     } finally {

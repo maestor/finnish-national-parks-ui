@@ -12,15 +12,19 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { PUBLIC_PANEL_CLASS_NAME } from "@/components/layout/public-page-styles";
 import {
+  getMediaRevealClassName,
+  getRevealClassName,
+  getRevealStyle,
   getReviewStoryParkGridClassName,
   REVIEW_STORY_METRIC_TILE_CLASS_NAME as METRIC_TILE_CLASS_NAME,
   ReviewStoryFooter,
   ReviewStoryPlaceCard,
   ReviewStorySectionHeader,
   ReviewStoryTrails,
+  useReviewStoryEntryAnimation,
 } from "@/components/story/review-story-shared";
 import { useStoryProgressNavigation } from "@/components/story/use-story-progress-navigation";
 import { AppImage } from "@/components/ui/app-image";
@@ -185,46 +189,6 @@ const CARD_INNER_GRID_CLASS_NAME =
 const STORY_EYEBROW_BADGE_CLASS_NAME =
   "inline-flex items-center gap-2 rounded-full border border-border bg-control px-3 py-1 text-sm font-medium text-muted-foreground shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.18)] backdrop-blur-sm";
 
-const STORY_BLOCK_REVEAL_CLASS_NAME = "year-review-reveal motion-safe:animate-year-review-enter";
-
-const STORY_MEDIA_REVEAL_CLASS_NAME =
-  "year-review-media-reveal motion-safe:animate-year-review-media";
-
-const STORY_BLOCK_PENDING_CLASS_NAME = "year-review-reveal";
-
-const STORY_MEDIA_PENDING_CLASS_NAME = "year-review-media-reveal";
-
-const CARD_THEME_CLASS_NAMES: Record<RenderableYearReviewCard["kind"], string> = {
-  empty: "theme-memory text-foreground",
-  intro: "theme-memory text-foreground",
-  milestone: "theme-memory text-foreground",
-  "photo-highlight": "theme-memory text-foreground",
-  profile: "theme-memory text-foreground",
-  "trip-highlight": "theme-memory text-foreground",
-  "new-parks": "theme-memory text-foreground",
-  seasonal: "theme-memory text-foreground",
-  summary: "theme-memory text-foreground",
-};
-
-const getRevealStyle = (shouldAnimate: boolean, delayMs: number): CSSProperties | undefined =>
-  shouldAnimate ? { animationDelay: `${delayMs}ms` } : undefined;
-
-const getRevealClassName = (shouldAnimate: boolean) => {
-  if (shouldAnimate) {
-    return STORY_BLOCK_REVEAL_CLASS_NAME;
-  }
-
-  return STORY_BLOCK_PENDING_CLASS_NAME;
-};
-
-const getMediaRevealClassName = (shouldAnimate: boolean) => {
-  if (shouldAnimate) {
-    return STORY_MEDIA_REVEAL_CLASS_NAME;
-  }
-
-  return STORY_MEDIA_PENDING_CLASS_NAME;
-};
-
 const getStoryImageDimensions = (image: YearReviewStoryImage) => ({
   height: image.fullHeight ?? image.thumbHeight ?? 900,
   width: image.fullWidth ?? image.thumbWidth ?? 1200,
@@ -304,13 +268,13 @@ const StoryFeaturedImagePanel = ({
 
 const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps) => {
   const t = useTranslations("yearReview");
+  const reviewT = useTranslations("reviewStory");
+  const formatAreaLabel = (count: number) => reviewT("areasLabel", { count });
   const layoutT = useTranslations("layout");
   const cards: RenderableYearReviewCard[] =
     story.summary.visitCount === 0 ? [{ kind: "empty", year: story.year }] : story.cards;
   const cardKeys = cards.map((card) => getCardKey(card));
   const firstCardKey = cardKeys[0] ?? null;
-  const [entryAnimationCardKey, setEntryAnimationCardKey] = useState<string | null>(firstCardKey);
-  const seenCardKeysRef = useRef<Set<string>>(new Set());
   const {
     activeIndex,
     handleStepButtonNavigation,
@@ -327,28 +291,7 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
   const repeatSpotlight = getRepeatSpotlight(profileCard?.mostVisitedPark ?? null);
   const HeadingTag = headingLevel === 1 ? "h1" : "h2";
   const currentVisibleCardKey = cardKeys[visibleIndex] ?? null;
-
-  useEffect(() => {
-    seenCardKeysRef.current = new Set();
-    setEntryAnimationCardKey(firstCardKey);
-  }, [firstCardKey]);
-
-  useEffect(() => {
-    if (!currentVisibleCardKey) {
-      setEntryAnimationCardKey(null);
-      return;
-    }
-
-    if (!seenCardKeysRef.current.has(currentVisibleCardKey)) {
-      seenCardKeysRef.current.add(currentVisibleCardKey);
-      setEntryAnimationCardKey(currentVisibleCardKey);
-      return;
-    }
-
-    setEntryAnimationCardKey((previousKey) =>
-      previousKey === currentVisibleCardKey ? previousKey : null,
-    );
-  }, [currentVisibleCardKey]);
+  const getCardEntryState = useReviewStoryEntryAnimation(firstCardKey, currentVisibleCardKey);
 
   return (
     <div
@@ -403,9 +346,9 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
 
         <nav className="mt-4" aria-label={t("story.progressNavigator")}>
           <div className="flex gap-2">
-            {cards.map((card, index) => (
+            {cardKeys.map((cardKey, index) => (
               <button
-                key={getCardKey(card)}
+                key={cardKey}
                 ref={(element) => {
                   progressButtonRefs.current[index] = element;
                 }}
@@ -437,8 +380,11 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
         {cards.map((card, index) => {
           const isActive = index === activeIndex;
           const cardKey = cardKeys[index];
-          const shouldAnimateCardEntry = entryAnimationCardKey === cardKey;
-          const hasCardBeenSeen = shouldAnimateCardEntry || seenCardKeysRef.current.has(cardKey);
+          const entryState = getCardEntryState(cardKey);
+          const shouldAnimateCardEntry = entryState === "entry";
+          const hasCardBeenSeen = entryState !== "upcoming";
+          const milestoneAreaCount =
+            card.kind === "milestone" ? getVisitAreas(card.visit).length : 0;
           const milestoneHasPortraitFeaturedImage =
             card.kind === "milestone" &&
             card.featuredImage !== null &&
@@ -450,17 +396,15 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
 
           return (
             <section
-              key={getCardKey(card)}
+              key={cardKey}
               ref={(element) => {
                 sectionRefs.current[index] = element;
               }}
               data-card-index={index}
               data-testid={`year-review-story-card-${index}`}
-              data-story-entry-state={
-                shouldAnimateCardEntry ? "entry" : hasCardBeenSeen ? "seen" : "upcoming"
-              }
+              data-story-entry-state={entryState}
               aria-label={t("story.progress", { current: index + 1, total: cards.length })}
-              className={cn(CARD_CONTAINER_CLASS_NAME, CARD_THEME_CLASS_NAMES[card.kind])}
+              className={cn(CARD_CONTAINER_CLASS_NAME, "theme-memory text-foreground")}
             >
               <div className="pointer-events-none absolute inset-0 overflow-hidden">
                 <div
@@ -636,10 +580,10 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                       ) : null}
 
                       <div className="grid content-start gap-3">
-                        {getVisitAreas(card.visit).length > 0 && (
+                        {milestoneAreaCount > 0 && (
                           <div className={METRIC_TILE_CLASS_NAME}>
                             <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                              {t("story.areasLabel")}
+                              {formatAreaLabel(milestoneAreaCount)}
                             </p>
                             <VisitAreaNames
                               visit={card.visit}
@@ -770,7 +714,7 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                             </div>
                             <VisitAreaNames
                               visit={card.visit}
-                              label={t("story.areasLabel")}
+                              label={formatAreaLabel}
                               className="block text-sm text-muted-foreground"
                             />
                             <ReviewStoryTrails trails={getVisitTrails(card.visit)} />
@@ -1042,14 +986,14 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                           name={parkMoment.park.name}
                           dateText={formatVisitDate(parkMoment.visitedOn)}
                           extraContent={
-                            <>
+                            <div className="grid gap-1 empty:hidden">
                               <VisitAreaNames
                                 visit={parkMoment}
-                                label={t("story.areasLabel")}
+                                label={formatAreaLabel}
                                 className="block text-sm text-muted-foreground"
                               />
                               <ReviewStoryTrails trails={getVisitTrails(parkMoment)} />
-                            </>
+                            </div>
                           }
                         />
                       ))}

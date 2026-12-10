@@ -1317,6 +1317,7 @@
     "opensInNewTab": "avautuu uuteen välilehteen"
   },
   "reviewStory": {
+    "areasLabel": "{count, plural, one {Alue} other {Alueet}}",
     "trailLabel": "Reitti",
     "trailsLabel": "Reitit"
   },
@@ -1365,7 +1366,6 @@
       "visitCountLabel": "{count, plural, one {käynti} other {käyntiä}}",
       "firstVisitTitle": "Vuoden ensimmäinen",
       "lastVisitTitle": "Vuoden viimeinen",
-      "areasLabel": "Alueet/Paikat",
       "tripLabel": "Retki",
       "photoTitle": "Kuvamuistot",
       "photoHeading": "Kuvat",
@@ -1433,7 +1433,6 @@
       "primaryStatLabel": "Yhteensä",
       "visitCountLabel": "{count, plural, one {käynti} other {käyntiä}}",
       "tripCountLabel": "{count, plural, one {retki} other {retkeä}}",
-      "areasLabel": "Alueet/Paikat",
       "tripLabel": "Retki",
       "photoTitle": "Kuvamuistot",
       "photoHeading": "Kuvat",
