@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GET as getPreviewStopImages } from "@/app/api/admin/trips/[id]/preview/stops/[stopId]/images/route";
+import { GET as getPreviewVisitImages } from "@/app/api/admin/trips/[id]/preview/visits/[visitId]/images/route";
 import { MAX_TRIP_PLANNER_REQUEST_BODY_BYTES, proxyBackendRequest } from "./backend-proxy";
 
 const { jwtVerifyMock } = vi.hoisted(() => ({
@@ -29,6 +31,41 @@ describe("proxyBackendRequest", () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it.each([
+    {
+      kind: "visit",
+      path: "/api/admin/trips/7/preview/visits/11/images",
+      load: (request: Request) =>
+        getPreviewVisitImages(request, { params: Promise.resolve({ id: "7", visitId: "11" }) }),
+    },
+    {
+      kind: "stop",
+      path: "/api/admin/trips/7/preview/stops/31/images",
+      load: (request: Request) =>
+        getPreviewStopImages(request, { params: Promise.resolve({ id: "7", stopId: "31" }) }),
+    },
+  ])("forwards the preview $kind gallery pagination once for an admin", async ({ path, load }) => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ images: [], nextOffset: null }));
+    const query = "?limit=12&offset=12";
+    const url = `https://frontend.example${path}${query}`;
+
+    expect((await load(new Request(url))).status).toBe(401);
+    expect(fetch).not.toHaveBeenCalled();
+
+    jwtVerifyMock.mockResolvedValueOnce({ payload: validAdminPayload });
+    const response = await load(
+      new Request(url, { headers: { cookie: "__session=test-session" } }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      new URL(`http://localhost:3004${path}${query}`),
+      expect.objectContaining({ method: "GET" }),
+    );
   });
 
   it("forwards the request to the backend with cookies and the server-side API key", async () => {

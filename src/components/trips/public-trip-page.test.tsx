@@ -71,6 +71,19 @@ vi.mock("@/components/visits/visit-image-gallery", () => ({
   ),
 }));
 
+const tripImage: VisitImage = {
+  id: 501,
+  fullUrl: "https://images.example.com/nuuksio.jpg",
+  thumbUrl: "https://images.example.com/nuuksio-thumb.jpg",
+  fullWidth: 1600,
+  fullHeight: 900,
+  thumbWidth: 640,
+  thumbHeight: 360,
+  originalName: "nuuksio.jpg",
+  displayOrder: 1,
+  createdAt: "2024-06-15T12:00:00Z",
+};
+
 const trip: PublicTripDetail = {
   featuredImage: null,
   id: 7,
@@ -316,20 +329,7 @@ describe("PublicTripPage", () => {
     mockFetch.mockResolvedValue(
       new Response(
         JSON.stringify({
-          images: [
-            {
-              id: 501,
-              fullUrl: "https://images.example.com/nuuksio.jpg",
-              thumbUrl: "https://images.example.com/nuuksio-thumb.jpg",
-              fullWidth: 1600,
-              fullHeight: 900,
-              thumbWidth: 640,
-              thumbHeight: 360,
-              originalName: "nuuksio.jpg",
-              displayOrder: 1,
-              createdAt: "2024-06-15T12:00:00Z",
-            },
-          ],
+          images: [tripImage],
           nextOffset: null,
         }),
         {
@@ -1088,6 +1088,49 @@ describe("PublicTripPage", () => {
       expect(within(stopCard).getByTestId("visit-image-gallery")).toHaveTextContent("images:1");
     });
     expect(screen.queryByText("Hotelli keskustassa")).not.toBeInTheDocument();
+  });
+
+  it("uses private galleries in preview and retries the failed stop image page", async () => {
+    const user = userEvent.setup();
+
+    mockFetch
+      .mockResolvedValueOnce(Response.json({ images: [tripImage], nextOffset: null }))
+      .mockResolvedValueOnce(Response.json({ images: [tripImage], nextOffset: 12 }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(
+        Response.json({ images: [{ ...tripImage, id: 502 }], nextOffset: null }),
+      );
+
+    render(<PublicTripPage trip={createTripWithImageOnlyStop()} isPreview />);
+
+    await user.click(screen.getByRole("button", { name: "map-open-visit:11" }));
+    expect(await screen.findByTestId("visit-image-gallery")).toHaveTextContent("images:1");
+    await user.click(screen.getByRole("button", { name: "map-open-stop:31" }));
+    const stopCard = screen.getByRole("heading", { name: "Yöpyminen Oulussa" }).closest("li");
+    if (stopCard === null) {
+      throw new Error("Expected stop card");
+    }
+    await user.click(
+      await within(stopCard).findByRole("button", {
+        name: "tripPage.loadMoreVisitImages",
+      }),
+    );
+
+    expect(await within(stopCard).findByRole("alert")).toHaveTextContent(
+      "tripPage.visitDetailsLoadFailed",
+    );
+    expect(within(stopCard).getByTestId("visit-image-gallery")).toHaveTextContent("images:1");
+    await user.click(within(stopCard).getByRole("button", { name: "tripPage.retryVisitDetails" }));
+
+    await waitFor(() => {
+      expect(within(stopCard).getByTestId("visit-image-gallery")).toHaveTextContent("images:2");
+    });
+    expect(mockFetch.mock.calls.map(([url]) => url)).toEqual([
+      "/api/admin/trips/7/preview/visits/11/images?limit=12&offset=0",
+      "/api/admin/trips/7/preview/stops/31/images?limit=12&offset=0",
+      "/api/admin/trips/7/preview/stops/31/images?limit=12&offset=12",
+      "/api/admin/trips/7/preview/stops/31/images?limit=12&offset=12",
+    ]);
   });
 
   it("reveals and scrolls to the requested visit when the trip map action is used", async () => {
