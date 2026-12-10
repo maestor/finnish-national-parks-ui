@@ -1,28 +1,10 @@
 "use client";
 
-import {
-  ChevronDown,
-  ChevronUp,
-  LoaderCircle,
-  LocateFixed,
-  MapPinned,
-  Route,
-  SlidersHorizontal,
-} from "lucide-react";
+import { ChevronDown, ChevronUp, MapPinned, Route, SlidersHorizontal } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import {
-  type ChangeEvent,
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, useEffect, useId, useMemo, useState } from "react";
 import { AppBreadcrumbs } from "@/components/layout/app-breadcrumbs";
 import {
   PUBLIC_BREADCRUMB_PAGE_SHELL_CLASS_NAME,
@@ -34,6 +16,7 @@ import {
   PUBLIC_HERO_TITLE_CLASS_NAME,
   PUBLIC_PANEL_CLASS_NAME,
 } from "@/components/layout/public-page-styles";
+import { LocationSuggestionInput } from "@/components/location/location-suggestion-input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -44,7 +27,6 @@ import {
   type FilterableParkTypeSlug,
   HIKING_AND_WILDERNESS_AREAS_CATEGORY_SLUG,
   PARK_TYPE_FILTER_LABEL_KEYS,
-  type ParkTypeFilterLabelKey,
   TRAILS_AND_ROUTES_CATEGORY_SLUG,
 } from "@/lib/park-type-filters";
 import { getParkTypeDisplayName } from "@/lib/parks";
@@ -71,8 +53,6 @@ const TripPlannerMap = dynamic(
   },
 );
 
-const INPUT_CLASS_NAME =
-  "flex h-11 w-full rounded-xl border border-border bg-control px-3 py-2 text-sm text-foreground shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.45)] placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.06)]";
 const INLINE_SLIDER_CLASS_NAME =
   "relative -top-1 h-2 w-full cursor-pointer appearance-none rounded-full bg-progress-track accent-primary";
 const FILTER_GROUP_CLASS_NAME = "flex min-w-0 flex-col gap-1";
@@ -81,17 +61,11 @@ const DEFAULT_VISIT_STATUS_FILTER: VisitStatusFilter = "not-visited";
 const MIN_DISTANCE_FILTER_KM = 1;
 const FILTER_VISIBILITY_THRESHOLD = 20;
 const MOBILE_RESULTS_FILTER_MEDIA_QUERY = "(max-width: 767px)";
-const MIN_SUGGESTION_QUERY_LENGTH = 2;
-const SUGGESTION_DEBOUNCE_MS = 250;
 const LOCATION_REQUEST_OPTIONS = {
   enableHighAccuracy: false,
   maximumAge: 300000,
   timeout: 10000,
 } as const;
-const SUGGESTION_LIST_CLASS_NAME =
-  "absolute left-0 right-0 top-[calc(100%+0.5rem)] z-20 overflow-hidden rounded-[1.35rem] border border-border bg-control shadow-[0_20px_40px_rgba(var(--shadow-rgb),0.24)] backdrop-blur-xl dark:shadow-[0_24px_48px_rgba(var(--shadow-rgb),0.42)]";
-const SUGGESTION_OPTION_CLASS_NAME =
-  "cursor-pointer px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent";
 const RESULTS_LOADING_PLACEHOLDER_CLASS_NAME =
   "overflow-hidden rounded-panel border border-border bg-control p-4 shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.45)] dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.06)]";
 const RESULTS_LOADING_BAR_CLASS_NAME = "rounded-full bg-control motion-safe:animate-pulse";
@@ -134,14 +108,6 @@ type TripPlannerParkTypeFilter =
   | typeof HIKING_AND_WILDERNESS_AREAS_CATEGORY_SLUG
   | typeof TRAILS_AND_ROUTES_CATEGORY_SLUG
   | FilterableParkTypeSlug;
-
-const isTrailPark = (park: TripPlannerUiParkResult) =>
-  park.category.slug === TRAILS_AND_ROUTES_CATEGORY_SLUG;
-
-const isHikingAndWildernessPark = (park: TripPlannerUiParkResult) =>
-  park.category.slug === HIKING_AND_WILDERNESS_AREAS_CATEGORY_SLUG;
-
-const isAreaPark = (park: TripPlannerUiParkResult) => !isTrailPark(park);
 
 const formatDistance = (distanceKm: number) => `${DISTANCE_FORMATTER.format(distanceKm)} km`;
 
@@ -210,9 +176,6 @@ const TripPlannerResultsLoadingState = ({ loadingLabel }: { loadingLabel: string
 
 const normalizeSuggestionQuery = (query: string) => query.trim().replaceAll(/\s+/g, " ");
 
-const getSuggestionQueryKey = (query: string) =>
-  normalizeSuggestionQuery(query).toLocaleLowerCase("fi-FI");
-
 const getUserLocationStatusFromError = (
   error: GeolocationPositionError,
 ): Exclude<UserLocationStatus, "idle" | "locating" | "unsupported"> => {
@@ -252,9 +215,6 @@ const getUserLocationStatusMessage = (
 
 const formatCoordinateQuery = (coordinate: { lat: number; lon: number }) =>
   `${coordinate.lat.toFixed(6)},${coordinate.lon.toFixed(6)}`;
-
-const getTripPlannerSuggestionKey = ({ coordinate, label }: TripPlannerSuggestion) =>
-  `${label}-${formatCoordinateQuery(coordinate)}`;
 
 const renderSuggestionOptionLabel = (suggestion: TripPlannerSuggestion) => {
   if (suggestion.displayName === suggestion.label) {
@@ -299,371 +259,6 @@ const useMediaQuery = (query: string) => {
   return matches;
 };
 
-type TripPlannerSuggestionInputProps = {
-  assistiveMessage?: string;
-  assistiveMessageTone?: "default" | "error";
-  errorMessage?: string;
-  id: string;
-  label: ReactNode;
-  name: string;
-  onLocate?: () => void;
-  placeholder: string;
-  rateLimitMessage: string;
-  locateButtonLabel?: string;
-  isLocating?: boolean;
-  required: boolean;
-  selectedLocation: TripPlannerResolvedLocation | null;
-  value: string;
-  onSelectedLocationChange: (location: TripPlannerResolvedLocation | null) => void;
-  onValueChange: (value: string) => void;
-};
-
-const TripPlannerSuggestionInput = ({
-  assistiveMessage,
-  assistiveMessageTone = "default",
-  errorMessage,
-  id,
-  isLocating = false,
-  label,
-  locateButtonLabel,
-  name,
-  onLocate,
-  placeholder,
-  rateLimitMessage,
-  required,
-  selectedLocation,
-  value,
-  onSelectedLocationChange,
-  onValueChange,
-}: TripPlannerSuggestionInputProps) => {
-  const errorId = useId();
-  const assistiveMessageId = useId();
-  const listboxId = useId();
-  const rateLimitErrorId = useId();
-  const isFocusedRef = useRef(false);
-  const debounceTimeoutRef = useRef<number | null>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const latestRequestIdRef = useRef(0);
-  const suggestionCacheRef = useRef(new Map<string, TripPlannerSuggestion[]>());
-  const [hasBeenTouched, setHasBeenTouched] = useState(false);
-  const [highlightedIndex, setHighlightedIndex] = useState(-1);
-  const [isOpen, setIsOpen] = useState(false);
-  const [isSuggestionRateLimited, setIsSuggestionRateLimited] = useState(false);
-  const [suggestions, setSuggestions] = useState<TripPlannerSuggestion[]>([]);
-
-  const normalizedValue = normalizeSuggestionQuery(value);
-  const queryKey = getSuggestionQueryKey(value);
-  const selectedLocationKey = selectedLocation
-    ? getSuggestionQueryKey(selectedLocation.label)
-    : null;
-  const hasSuggestionQuery = normalizedValue.length >= MIN_SUGGESTION_QUERY_LENGTH;
-  const showRequiredError = required && hasBeenTouched && normalizedValue.length === 0;
-  const shouldShowLocateButton =
-    onLocate !== undefined && locateButtonLabel !== undefined && locateButtonLabel.length > 0;
-  const shouldShowErrorMessage = showRequiredError && errorMessage !== undefined;
-  const shouldShowAssistiveMessage = assistiveMessage !== undefined;
-  const shouldShowSuggestions = isOpen === true;
-  const shouldShowSuggestionRateLimitError = isSuggestionRateLimited === true;
-  const activeSuggestionId =
-    highlightedIndex >= 0
-      ? `${listboxId}-option-${getTripPlannerSuggestionKey(suggestions[highlightedIndex])}`
-      : undefined;
-  const describedBy = [
-    showRequiredError ? errorId : null,
-    assistiveMessage ? assistiveMessageId : null,
-    shouldShowSuggestionRateLimitError ? rateLimitErrorId : null,
-  ]
-    .filter((id) => id !== null)
-    .join(" ");
-
-  useEffect(() => {
-    if (debounceTimeoutRef.current !== null) {
-      window.clearTimeout(debounceTimeoutRef.current);
-      debounceTimeoutRef.current = null;
-    }
-
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
-    setIsSuggestionRateLimited(false);
-
-    if (!hasSuggestionQuery || selectedLocationKey === queryKey) {
-      setSuggestions([]);
-      setHighlightedIndex(-1);
-      setIsOpen(false);
-      return;
-    }
-
-    const cachedSuggestions = suggestionCacheRef.current.get(queryKey);
-    if (cachedSuggestions) {
-      setSuggestions(cachedSuggestions);
-      setHighlightedIndex(-1);
-
-      if (isFocusedRef.current && cachedSuggestions.length > 0) {
-        setIsOpen(true);
-      }
-
-      return;
-    }
-
-    debounceTimeoutRef.current = window.setTimeout(async () => {
-      const controller = new AbortController();
-      const requestId = latestRequestIdRef.current + 1;
-      latestRequestIdRef.current = requestId;
-      abortControllerRef.current = controller;
-
-      try {
-        const response = await fetchTripPlannerSuggestions(
-          { query: normalizedValue },
-          controller.signal,
-        );
-
-        if (latestRequestIdRef.current !== requestId) {
-          return;
-        }
-
-        suggestionCacheRef.current.set(queryKey, response.suggestions);
-        setIsSuggestionRateLimited(false);
-        setSuggestions(response.suggestions);
-        setHighlightedIndex(-1);
-        setIsOpen(isFocusedRef.current && response.suggestions.length > 0);
-      } catch (error) {
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        if (latestRequestIdRef.current !== requestId) {
-          return;
-        }
-
-        if (error instanceof Error && error.name === "AbortError") {
-          return;
-        }
-
-        setSuggestions([]);
-        setHighlightedIndex(-1);
-        setIsOpen(false);
-        setIsSuggestionRateLimited(isTripPlannerRateLimitError(error));
-      } finally {
-        if (abortControllerRef.current === controller) {
-          abortControllerRef.current = null;
-        }
-      }
-    }, SUGGESTION_DEBOUNCE_MS);
-
-    return () => {
-      if (debounceTimeoutRef.current !== null) {
-        window.clearTimeout(debounceTimeoutRef.current);
-        debounceTimeoutRef.current = null;
-      }
-
-      abortControllerRef.current?.abort();
-      abortControllerRef.current = null;
-    };
-  }, [hasSuggestionQuery, normalizedValue, queryKey, selectedLocationKey]);
-
-  const closeSuggestions = () => {
-    setHighlightedIndex(-1);
-    setIsOpen(false);
-  };
-
-  const applySuggestion = (suggestion: TripPlannerSuggestion) => {
-    suggestionCacheRef.current.set(getSuggestionQueryKey(suggestion.label), [suggestion]);
-    setHasBeenTouched(true);
-    onValueChange(suggestion.label);
-    onSelectedLocationChange(suggestion);
-    setSuggestions([]);
-    closeSuggestions();
-  };
-
-  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const nextValue = event.target.value;
-    const nextQueryKey = getSuggestionQueryKey(nextValue);
-    const nextNormalizedValue = normalizeSuggestionQuery(nextValue);
-
-    setHasBeenTouched(true);
-    onValueChange(nextValue);
-
-    if (selectedLocationKey !== nextQueryKey) {
-      onSelectedLocationChange(null);
-    }
-
-    setHighlightedIndex(-1);
-
-    if (nextNormalizedValue.length < MIN_SUGGESTION_QUERY_LENGTH) {
-      setSuggestions([]);
-      setIsOpen(false);
-      return;
-    }
-
-    const cachedSuggestions = suggestionCacheRef.current.get(nextQueryKey) ?? [];
-    setSuggestions(cachedSuggestions);
-    setIsOpen(cachedSuggestions.length > 0);
-  };
-
-  const handleFocus = () => {
-    isFocusedRef.current = true;
-
-    if (!hasSuggestionQuery || selectedLocationKey === queryKey) {
-      return;
-    }
-
-    const cachedSuggestions = suggestionCacheRef.current.get(queryKey);
-    if (cachedSuggestions && cachedSuggestions.length > 0) {
-      setSuggestions(cachedSuggestions);
-      setIsOpen(true);
-    }
-  };
-
-  const handleBlur = () => {
-    isFocusedRef.current = false;
-    setHasBeenTouched(true);
-    closeSuggestions();
-  };
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Escape") {
-      closeSuggestions();
-      return;
-    }
-
-    if (suggestions.length === 0) {
-      return;
-    }
-
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setIsOpen(true);
-      setHighlightedIndex((current) => (current + 1) % suggestions.length);
-      return;
-    }
-
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setIsOpen(true);
-      setHighlightedIndex((current) => (current <= 0 ? suggestions.length - 1 : current - 1));
-      return;
-    }
-
-    if (event.key === "Enter" && isOpen && highlightedIndex >= 0) {
-      event.preventDefault();
-      applySuggestion(suggestions[highlightedIndex]);
-    }
-  };
-
-  return (
-    <div className="relative space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      <div className="relative">
-        <input
-          id={id}
-          name={name}
-          className={cn(
-            INPUT_CLASS_NAME,
-            onLocate ? "pr-14" : null,
-            showRequiredError &&
-              "border-destructive/70 focus-visible:border-destructive focus-visible:ring-destructive/40",
-          )}
-          autoComplete="off"
-          value={value}
-          onBlur={handleBlur}
-          onChange={handleChange}
-          onFocus={handleFocus}
-          onKeyDown={handleKeyDown}
-          placeholder={placeholder}
-          aria-describedby={describedBy || undefined}
-          aria-invalid={showRequiredError || undefined}
-          aria-required={required}
-          required={required}
-          role="combobox"
-          aria-autocomplete="list"
-          aria-controls={isOpen ? listboxId : undefined}
-          aria-activedescendant={isOpen ? activeSuggestionId : undefined}
-          aria-expanded={isOpen}
-        />
-
-        {shouldShowLocateButton === true && (
-          <button
-            type="button"
-            className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
-            aria-label={locateButtonLabel}
-            title={locateButtonLabel}
-            onClick={onLocate}
-            disabled={isLocating}
-          >
-            {isLocating ? (
-              <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <LocateFixed className="h-4 w-4" aria-hidden="true" />
-            )}
-          </button>
-        )}
-      </div>
-
-      {shouldShowErrorMessage === true && (
-        <p id={errorId} className="text-sm text-destructive" aria-live="polite">
-          {errorMessage}
-        </p>
-      )}
-
-      {shouldShowAssistiveMessage === true && (
-        <p
-          id={assistiveMessageId}
-          className={cn(
-            "text-sm",
-            assistiveMessageTone === "error" ? "text-destructive" : "text-muted-foreground",
-          )}
-          aria-live="polite"
-        >
-          {assistiveMessage}
-        </p>
-      )}
-
-      {shouldShowSuggestionRateLimitError === true && (
-        <p id={rateLimitErrorId} className="text-sm text-destructive" role="alert">
-          {rateLimitMessage}
-        </p>
-      )}
-
-      {shouldShowSuggestions === true && (
-        <div id={listboxId} role="listbox" tabIndex={-1} className={SUGGESTION_LIST_CLASS_NAME}>
-          {suggestions.map((suggestion, index) => (
-            <div
-              key={getTripPlannerSuggestionKey(suggestion)}
-              id={`${listboxId}-option-${getTripPlannerSuggestionKey(suggestion)}`}
-              role="option"
-              tabIndex={-1}
-              aria-selected={highlightedIndex === index}
-              className={cn(
-                SUGGESTION_OPTION_CLASS_NAME,
-                highlightedIndex === index && "bg-control text-foreground",
-              )}
-              onMouseEnter={() => setHighlightedIndex(index)}
-              onPointerDown={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-              }}
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                applySuggestion(suggestion);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  applySuggestion(suggestion);
-                }
-              }}
-            >
-              {renderSuggestionOptionLabel(suggestion)}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
 export const TripPlannerPage = () => {
   const t = useTranslations("tripPlanner");
   const homeFilterT = useTranslations("home.filters");
@@ -689,22 +284,15 @@ export const TripPlannerPage = () => {
   const normalizedDestinationQuery = normalizeSuggestionQuery(destinationQuery);
   const hasOriginQuery = normalizedOriginQuery.length > 0;
   const isMobileResultsLayout = useMediaQuery(MOBILE_RESULTS_FILTER_MEDIA_QUERY);
-  const activeMode: TripPlannerMode =
-    result?.mode ?? (normalizedDestinationQuery.length > 0 ? "route" : "nearby");
+  const searchMode = normalizedDestinationQuery.length > 0 ? "route" : "nearby";
 
   const parkTypeOptions = useMemo(() => {
-    const parkTypeFilterOptionsById = new Map(
-      Object.entries(PARK_TYPE_FILTER_LABEL_KEYS) as Array<
-        [FilterableParkTypeSlug, ParkTypeFilterLabelKey]
-      >,
-    );
-
     return [
       { id: "all", label: homeFilterT("all") },
       { id: "areas", label: homeFilterT("areas") },
       {
         id: "national-park",
-        label: homeFilterT(parkTypeFilterOptionsById.get("national-park") ?? "nationalParks"),
+        label: homeFilterT(PARK_TYPE_FILTER_LABEL_KEYS["national-park"]),
       },
       {
         id: HIKING_AND_WILDERNESS_AREAS_CATEGORY_SLUG,
@@ -712,21 +300,15 @@ export const TripPlannerPage = () => {
       },
       {
         id: "nature-reserve-area",
-        label: homeFilterT(
-          parkTypeFilterOptionsById.get("nature-reserve-area") ?? "otherNatureReserves",
-        ),
+        label: homeFilterT(PARK_TYPE_FILTER_LABEL_KEYS["nature-reserve-area"]),
       },
       {
         id: "outdoor-recreation-area",
-        label: homeFilterT(
-          parkTypeFilterOptionsById.get("outdoor-recreation-area") ?? "outdoorRecreationAreas",
-        ),
+        label: homeFilterT(PARK_TYPE_FILTER_LABEL_KEYS["outdoor-recreation-area"]),
       },
       {
         id: "cultural-history-area",
-        label: homeFilterT(
-          parkTypeFilterOptionsById.get("cultural-history-area") ?? "culturalHistoryAreas",
-        ),
+        label: homeFilterT(PARK_TYPE_FILTER_LABEL_KEYS["cultural-history-area"]),
       },
       { id: TRAILS_AND_ROUTES_CATEGORY_SLUG, label: homeFilterT("natureTrails") },
     ] satisfies Array<{ id: TripPlannerParkTypeFilter; label: string }>;
@@ -752,14 +334,11 @@ export const TripPlannerPage = () => {
 
       const matchesParkType = (() => {
         switch (activeParkFilter) {
-          case "all":
-            return true;
           case "areas":
-            return isAreaPark(park);
+            return park.category.slug !== TRAILS_AND_ROUTES_CATEGORY_SLUG;
           case HIKING_AND_WILDERNESS_AREAS_CATEGORY_SLUG:
-            return isHikingAndWildernessPark(park);
           case TRAILS_AND_ROUTES_CATEGORY_SLUG:
-            return isTrailPark(park);
+            return park.category.slug === activeParkFilter;
           case "national-park":
           case "nature-reserve-area":
           case "outdoor-recreation-area":
@@ -776,30 +355,19 @@ export const TripPlannerPage = () => {
 
   const groupedResults = useMemo(() => splitTripPlannerResults(filteredParks), [filteredParks]);
   const filteredParkCount = filteredParks.length;
-  const hasFilteredResults = filteredParkCount > 0;
   const isResultsFiltersVisible = !isMobileResultsLayout || isMobileFiltersOpen;
   const originLocationStatusMessage = getUserLocationStatusMessage(originLocationStatus, t);
-  const routeDistanceLabel = result?.route ? removeTrailingColon(t("routeDistance")) : null;
-  const routeDurationLabel = result?.route ? removeTrailingColon(t("routeDuration")) : null;
-  const routeDistanceValue = result?.route
-    ? formatRouteDistance(result.route.distanceMeters)
-    : null;
-  const routeDurationValue = result?.route
-    ? formatRouteDuration(result.route.durationSeconds)
-    : null;
-  const activeDistanceMaxKm = result?.maxDistanceKm ?? DEFAULT_DISTANCE_FILTER_KM;
+  const routeSummary = result?.route && {
+    distanceLabel: removeTrailingColon(t("routeDistance")),
+    distanceValue: formatRouteDistance(result.route.distanceMeters),
+    durationLabel: removeTrailingColon(t("routeDuration")),
+    durationValue: formatRouteDuration(result.route.durationSeconds),
+  };
   const shouldShowSearchToggle = result !== null;
   const shouldShowCollapsedSearchSummary = !isSearchPanelExpanded && result !== null;
   const shouldShowResultsSection = result !== null || isResultsLoading;
   const shouldShowMobileFiltersToggle = shouldShowFilters && isMobileResultsLayout;
-  const shouldShowRouteSummary =
-    result?.route !== null &&
-    result?.route !== undefined &&
-    routeDistanceLabel !== null &&
-    routeDurationLabel !== null &&
-    routeDistanceValue !== null &&
-    routeDurationValue !== null;
-  const shouldShowFilteredEmptyState = totalParkCount > 0 && !hasFilteredResults;
+  const shouldShowFilteredEmptyState = totalParkCount > 0 && filteredParkCount === 0;
 
   useEffect(() => {
     if (!shouldShowFilters) {
@@ -807,11 +375,7 @@ export const TripPlannerPage = () => {
     }
   }, [shouldShowFilters]);
 
-  const resetLocalFilters = (nextResult: TripPlannerUiResult | null = result) => {
-    if (!nextResult) {
-      return;
-    }
-
+  const resetLocalFilters = (nextResult: TripPlannerUiResult) => {
     setActiveParkFilter("all");
     setActiveVisitStatus(DEFAULT_VISIT_STATUS_FILTER);
     setActiveDistanceKm(nextResult.defaultDistanceKm);
@@ -900,7 +464,7 @@ export const TripPlannerPage = () => {
 
     try {
       const response =
-        normalizedDestinationQuery.length > 0
+        searchMode === "route"
           ? normalizeTripPlannerSearchResponse(
               await searchTripPlanner({
                 destinationQuery: normalizedDestinationQuery,
@@ -1017,7 +581,7 @@ export const TripPlannerPage = () => {
         >
           <div className="min-h-0">
             <form className="grid gap-4 md:grid-cols-[1fr_1fr_auto]" onSubmit={handleSubmit}>
-              <TripPlannerSuggestionInput
+              <LocationSuggestionInput
                 assistiveMessage={originLocationStatusMessage ?? undefined}
                 assistiveMessageTone={
                   originLocationStatus !== "idle" && originLocationStatus !== "locating"
@@ -1042,12 +606,13 @@ export const TripPlannerPage = () => {
                 onValueChange={handleOriginValueChange}
                 placeholder={t("originPlaceholder")}
                 rateLimitMessage={t("errors.suggestionsRateLimited")}
+                renderSuggestionLabel={renderSuggestionOptionLabel}
                 required
                 selectedLocation={originLocation}
                 value={originQuery}
               />
 
-              <TripPlannerSuggestionInput
+              <LocationSuggestionInput
                 id="trip-planner-destination"
                 label={t("destinationLabel")}
                 name="destinationQuery"
@@ -1055,6 +620,7 @@ export const TripPlannerPage = () => {
                 onValueChange={setDestinationQuery}
                 placeholder={t("destinationPlaceholder")}
                 rateLimitMessage={t("errors.suggestionsRateLimited")}
+                renderSuggestionLabel={renderSuggestionOptionLabel}
                 required={false}
                 selectedLocation={destinationLocation}
                 value={destinationQuery}
@@ -1089,7 +655,9 @@ export const TripPlannerPage = () => {
           aria-live="polite"
         >
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-xl font-semibold text-foreground">{getResultsTitle(activeMode)}</h2>
+            <h2 className="text-xl font-semibold text-foreground">
+              {getResultsTitle(result?.mode ?? searchMode)}
+            </h2>
 
             {shouldShowMobileFiltersToggle === true && (
               <Button
@@ -1180,7 +748,7 @@ export const TripPlannerPage = () => {
                       </div>
                     </div>
 
-                    {shouldShowRouteSummary === true && (
+                    {routeSummary != null && (
                       <div
                         className={cn(
                           "rounded-2xl border border-border bg-control px-4 py-3 text-sm shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.45)] dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.06)]",
@@ -1201,15 +769,15 @@ export const TripPlannerPage = () => {
                               •
                             </span>
                             <TripPlannerRouteSummaryValue
-                              label={routeDistanceLabel}
-                              value={routeDistanceValue}
+                              label={routeSummary.distanceLabel}
+                              value={routeSummary.distanceValue}
                             />
                             <span className="text-foreground" aria-hidden="true">
                               •
                             </span>
                             <TripPlannerRouteSummaryValue
-                              label={routeDurationLabel}
-                              value={routeDurationValue}
+                              label={routeSummary.durationLabel}
+                              value={routeSummary.durationValue}
                             />
                           </div>
                         ) : (
@@ -1220,15 +788,15 @@ export const TripPlannerPage = () => {
                             </div>
                             <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
                               <TripPlannerRouteSummaryValue
-                                label={routeDistanceLabel}
-                                value={routeDistanceValue}
+                                label={routeSummary.distanceLabel}
+                                value={routeSummary.distanceValue}
                               />
                               <span className="text-foreground" aria-hidden="true">
                                 •
                               </span>
                               <TripPlannerRouteSummaryValue
-                                label={routeDurationLabel}
-                                value={routeDurationValue}
+                                label={routeSummary.durationLabel}
+                                value={routeSummary.durationValue}
                               />
                             </p>
                           </>
@@ -1310,7 +878,7 @@ export const TripPlannerPage = () => {
                                 className={INLINE_SLIDER_CLASS_NAME}
                                 type="range"
                                 min={MIN_DISTANCE_FILTER_KM}
-                                max={activeDistanceMaxKm}
+                                max={result.maxDistanceKm}
                                 step={1}
                                 value={activeDistanceKm}
                                 disabled={!isResultsFiltersVisible}
@@ -1343,7 +911,7 @@ export const TripPlannerPage = () => {
                           className="mt-4 rounded-xl"
                           type="button"
                           variant="outline"
-                          onClick={() => resetLocalFilters()}
+                          onClick={() => resetLocalFilters(result)}
                         >
                           {t("filters.reset")}
                         </Button>
@@ -1395,7 +963,7 @@ export const TripPlannerPage = () => {
                             className="mt-4 rounded-xl"
                             type="button"
                             variant="outline"
-                            onClick={() => resetLocalFilters()}
+                            onClick={() => resetLocalFilters(result)}
                           >
                             {t("filters.reset")}
                           </Button>
