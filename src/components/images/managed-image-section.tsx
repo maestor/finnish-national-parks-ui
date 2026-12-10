@@ -137,8 +137,10 @@ export const ManagedImageSection = ({
   const [localImages, setLocalImages] = useState(images);
   const [savedImageOrder, setSavedImageOrder] = useState(images.map((image) => String(image.id)));
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
-  const [isPreparingImages, setIsPreparingImages] = useState(false);
-  const [preparationProgress, setPreparationProgress] = useState({ current: 0, total: 0 });
+  const [preparationProgress, setPreparationProgress] = useState<{
+    current: number;
+    total: number;
+  } | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isReordering, setIsReordering] = useState(false);
   const [preparationErrors, setPreparationErrors] = useState<string[]>([]);
@@ -206,7 +208,7 @@ export const ManagedImageSection = ({
     };
   }, []);
 
-  const isBusy = isUploading || isPreparingImages || isReordering;
+  const isBusy = isUploading || preparationProgress !== null || isReordering;
   const hasFailedUpload = pendingImages.some((image) => image.stage === "failed");
   const completedCount = pendingImages.filter((image) => image.stage === "complete").length;
   const activeImage = pendingImages.find(
@@ -221,35 +223,23 @@ export const ManagedImageSection = ({
     localImages.map((image) => String(image.id)),
   );
 
-  const moveSavedImage = (activeId: string, overId: string) => {
-    if (isBusy) return;
-    setLocalImages((currentImages) => reorderItems(currentImages, activeId, overId));
-  };
-
-  const movePendingImage = (activeId: string, overId: string) => {
-    setPendingImages((currentImages) => reorderItems(currentImages, activeId, overId));
-  };
-
-  const moveSavedImageByStep = (imageId: string, step: number) => {
-    const currentIndex = localImages.findIndex((image) => String(image.id) === imageId);
-    const targetImage = localImages[currentIndex + step];
-
-    if (currentIndex === -1 || !targetImage) {
-      return;
+  const moveImage = (collection: ActiveDrag["collection"], activeId: string, overId: string) => {
+    if (collection === "saved") {
+      if (isBusy) return;
+      setLocalImages((currentImages) => reorderItems(currentImages, activeId, overId));
+    } else {
+      setPendingImages((currentImages) => reorderItems(currentImages, activeId, overId));
     }
-
-    moveSavedImage(imageId, String(targetImage.id));
   };
 
-  const movePendingImageByStep = (imageId: string, step: number) => {
-    const currentIndex = pendingImages.findIndex((image) => image.id === imageId);
-    const targetImage = pendingImages[currentIndex + step];
+  const moveImageByStep = (collection: ActiveDrag["collection"], imageId: string, step: number) => {
+    const items = collection === "saved" ? localImages : pendingImages;
+    const currentIndex = items.findIndex((image) => getItemId(image) === imageId);
+    const targetImage = items[currentIndex + step];
 
-    if (currentIndex === -1 || !targetImage) {
-      return;
-    }
+    if (currentIndex === -1 || !targetImage) return;
 
-    movePendingImage(imageId, targetImage.id);
+    moveImage(collection, imageId, getItemId(targetImage));
   };
 
   const handleDragStart =
@@ -313,11 +303,7 @@ export const ManagedImageSection = ({
     setDragOverId(dragOverIdRef.current);
 
     if (targetId !== currentDrag.itemId && targetId !== previousTargetId) {
-      if (currentDrag.collection === "saved") {
-        moveSavedImage(currentDrag.itemId, targetId);
-      } else {
-        movePendingImage(currentDrag.itemId, targetId);
-      }
+      moveImage(currentDrag.collection, currentDrag.itemId, targetId);
     }
   };
 
@@ -364,29 +350,16 @@ export const ManagedImageSection = ({
     setDragOverId(null);
   };
 
-  const handleSavedKeyDown = (imageId: string) => (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-      event.preventDefault();
-      moveSavedImageByStep(imageId, -1);
-    }
+  const handleImageKeyDown =
+    (collection: ActiveDrag["collection"], imageId: string) =>
+    (event: KeyboardEvent<HTMLButtonElement>) => {
+      const movesBackward = event.key === "ArrowLeft" || event.key === "ArrowUp";
+      const movesForward = event.key === "ArrowRight" || event.key === "ArrowDown";
+      if (!movesBackward && !movesForward) return;
 
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
       event.preventDefault();
-      moveSavedImageByStep(imageId, 1);
-    }
-  };
-
-  const handlePendingKeyDown = (imageId: string) => (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-      event.preventDefault();
-      movePendingImageByStep(imageId, -1);
-    }
-
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-      event.preventDefault();
-      movePendingImageByStep(imageId, 1);
-    }
-  };
+      moveImageByStep(collection, imageId, movesBackward ? -1 : 1);
+    };
 
   const handleFileSelect = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
@@ -408,8 +381,6 @@ export const ManagedImageSection = ({
       event.target.value = "";
       return;
     }
-
-    setIsPreparingImages(true);
 
     try {
       for (const [index, file] of selectableFiles.entries()) {
@@ -434,7 +405,7 @@ export const ManagedImageSection = ({
         }
       }
     } finally {
-      setIsPreparingImages(false);
+      setPreparationProgress(null);
       event.target.value = "";
     }
 
@@ -631,7 +602,7 @@ export const ManagedImageSection = ({
                 onPointerMove: handleDragMove,
                 onPointerUp: finishDrag,
                 onPointerCancel: cancelDrag,
-                onKeyDown: handleSavedKeyDown(imageId),
+                onKeyDown: handleImageKeyDown("saved", imageId),
                 "aria-describedby": savedHintId,
                 className: "cursor-grab touch-none active:cursor-grabbing",
                 draggable: false,
@@ -719,7 +690,7 @@ export const ManagedImageSection = ({
             className="sr-only"
             aria-label={messages.selectFiles}
           />
-          {isPreparingImages === true && (
+          {preparationProgress !== null && (
             <span className="text-sm text-muted-foreground" role="status">
               {messages.preparationProgress(preparationProgress.current, preparationProgress.total)}
             </span>
@@ -763,7 +734,7 @@ export const ManagedImageSection = ({
                       onPointerMove={handleDragMove}
                       onPointerUp={finishDrag}
                       onPointerCancel={cancelDrag}
-                      onKeyDown={handlePendingKeyDown(pendingImage.id)}
+                      onKeyDown={handleImageKeyDown("pending", pendingImage.id)}
                       disabled={isBusy}
                       className="block aspect-square w-full cursor-grab overflow-hidden rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:cursor-grabbing disabled:cursor-default touch-none"
                       aria-label={messages.reorderPendingImage(index + 1)}
