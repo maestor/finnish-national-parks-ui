@@ -29,7 +29,6 @@
   },
   "dependencies": {
     "@tailwindcss/typography": "^0.5.20",
-    "clsx": "^2.1.1",
     "jose": "^6.3.0",
     "lucide-react": "^1.88.0",
     "maplibre-gl": "^6.21.0",
