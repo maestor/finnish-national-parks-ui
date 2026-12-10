@@ -33,6 +33,13 @@ describe("service worker cache policy", () => {
     expect(
       getRuntimeCachePolicy({ pathname: "/retki/testi", sameOrigin: true, isRscRequest: true }),
     ).toBe("network-only");
+    expect(
+      getRuntimeCachePolicy({
+        pathname: "/icons/icon-32x32.png",
+        sameOrigin: true,
+        isRscRequest: true,
+      }),
+    ).toBe("network-only");
     expect(getRuntimeCachePolicy({ pathname: "/images/visit.jpg", sameOrigin: false })).toBe(
       "network-only",
     );

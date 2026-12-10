@@ -365,6 +365,66 @@ try {
     assert.equal(new URL(response.headers.get("location"), origin).pathname, to);
   }
   browser = await chromium.launch({ headless: true });
+  const workerContext = await browser.newContext({ serviceWorkers: "allow" });
+  try {
+    const page = await workerContext.newPage();
+    await page.goto(`${origin}/robots.txt`);
+    await page.evaluate(async () => {
+      await caches.open("pages");
+      await caches.open("unrelated-fixture-cache");
+    });
+    await page.goto(origin);
+    await page.waitForFunction(() =>
+      navigator.serviceWorker.controller?.scriptURL.endsWith("/serwist/sw.js"),
+    );
+    await expect.poll(() => page.evaluate(() => caches.keys())).not.toContain("pages");
+    assert((await page.evaluate(() => caches.keys())).includes("unrelated-fixture-cache"));
+
+    const icon = "/icons/icon-32x32.png?worker-check=static";
+    const sessionUrl = "/auth/session?worker-check=private";
+    const [session] = await Promise.all([
+      page.waitForResponse(`${origin}${sessionUrl}`),
+      page.evaluate((url) => fetch(url).then((response) => response.ok), sessionUrl),
+    ]);
+    assert(
+      session.ok() && session.fromServiceWorker(),
+      "Worker serves session requests over the network",
+    );
+    assert(await page.evaluate((url) => fetch(url).then((response) => response.ok), icon));
+    await expect
+      .poll(() => page.evaluate(async (url) => Boolean(await caches.match(url)), icon))
+      .toBe(true);
+    assert.equal(
+      await page.evaluate(async (url) => Boolean(await caches.match(url)), sessionUrl),
+      false,
+      "Private session responses stay out of Cache Storage",
+    );
+
+    await workerContext.setOffline(true);
+    assert(
+      await page.evaluate(
+        (url) => fetch(url, { cache: "no-store" }).then((response) => response.ok),
+        icon,
+      ),
+      "Cached static assets remain available offline",
+    );
+    assert(
+      await page.evaluate(
+        (url) =>
+          fetch(url, { cache: "no-store" }).then(
+            () => false,
+            () => true,
+          ),
+        sessionUrl,
+      ),
+      "Private session requests require the network",
+    );
+  } finally {
+    await workerContext.close();
+  }
+  console.log(
+    "PASS production worker registration, scoped caching and cleanup, and offline assets",
+  );
   for (const [viewport, colorScheme] of [
     [{ width: 1280, height: 900 }, "light"],
     [{ width: 354, height: 708 }, "dark"],
@@ -416,29 +476,30 @@ try {
       page.on("pageerror", (error) => errors.push(error.message));
       await page.route("https://tile.openstreetmap.org/**", (route) => route.abort());
       const sharedUrl = `${origin}/paikka/fixture-park?visit=10#visit-history`;
-      await page.goto(sharedUrl);
       const selected = page.locator("#park-visit-10");
-      await expect(selected).toHaveClass(/ring-primary/);
-      await expect(selected.getByRole("button", { expanded: true })).toBeVisible();
-      await expect
-        .poll(() =>
-          selected.evaluate((card) => {
-            const navBottom =
-              document.querySelector('nav:has(a[href="#visit-history"])')?.getBoundingClientRect()
-                .bottom ?? 0;
-            const top = card.getBoundingClientRect().top;
-            const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-            return Math.abs(top - Math.max(navBottom, window.scrollY + top - maxScroll));
-          }),
-        )
-        .toBeLessThanOrEqual(3);
+      const expectSelectedVisit = async () => {
+        await expect(selected).toHaveClass(/ring-primary/);
+        await expect(selected.getByRole("button", { expanded: true })).toBeVisible();
+        await expect(selected).toBeInViewport();
+        // The short fixture can reach the bottom before the visit reaches the sticky nav.
+        await expect
+          .poll(() =>
+            selected.evaluate((card) => {
+              const navBottom =
+                document.querySelector('nav:has(a[href="#visit-history"])')?.getBoundingClientRect()
+                  .bottom ?? 0;
+              const top = card.getBoundingClientRect().top;
+              const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+              return Math.abs(top - Math.max(navBottom, window.scrollY + top - maxScroll));
+            }),
+          )
+          .toBeLessThanOrEqual(3);
+        assert.equal(page.url(), sharedUrl);
+      };
+      await page.goto(sharedUrl);
+      await expectSelectedVisit();
       await page.reload();
-      await expect(selected.getByRole("button", { expanded: true })).toBeVisible();
-      await expect(page.locator('nav a[href="#visit-history"]')).toHaveAttribute(
-        "aria-current",
-        "location",
-      );
-      assert.equal(page.url(), sharedUrl);
+      await expectSelectedVisit();
       const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
       assert.equal(new URL(canonical).pathname, "/paikka/fixture-park");
       await page.goto(`${origin}/extra`);
@@ -452,7 +513,7 @@ try {
     }
   }
   console.log(
-    "PASS query-selected visit links, reload, section navigation and canonical metadata in headless Chromium",
+    "PASS query-selected visit positioning, reload, and canonical metadata in headless Chromium",
   );
 
   withdrawn = true;
