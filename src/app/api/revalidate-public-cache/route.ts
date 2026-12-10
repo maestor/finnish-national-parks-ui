@@ -12,7 +12,7 @@ import {
 } from "@/lib/public-cache";
 import { isSameOriginMutationRequest } from "@/lib/request-origin";
 import { appRoutes } from "@/lib/routes";
-import { isAdminSession, readSessionToken, verifySessionToken } from "@/lib/session-auth";
+import { hasValidAdminSession, readSessionToken } from "@/lib/session-auth";
 
 interface RevalidateRequestBody {
   // Older callers may still send this; publication changes always expire now.
@@ -25,25 +25,13 @@ interface RevalidateRequestBody {
 
 export const POST = async (request: Request) => {
   const token = readSessionToken(request.headers.get("cookie"));
-  const payload = token ? await verifySessionToken(token) : null;
-
-  if (!payload) {
+  if (!(await hasValidAdminSession(token))) {
     return Response.json(
       {
         ok: false,
         error: "Unauthorized",
       },
       { status: 401 },
-    );
-  }
-
-  if (!isAdminSession(payload)) {
-    return Response.json(
-      {
-        ok: false,
-        error: "Forbidden",
-      },
-      { status: 403 },
     );
   }
 

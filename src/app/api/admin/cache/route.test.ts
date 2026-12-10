@@ -9,8 +9,7 @@ const { verify, proxy, tag, path } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/session-auth", () => ({
   readSessionToken: (cookie: string | null) => (cookie ? "token" : null),
-  verifySessionToken: verify,
-  isAdminSession: (payload: { role?: string } | null) => payload?.role === "admin",
+  hasValidAdminSession: verify,
 }));
 vi.mock("@/lib/backend-proxy", () => ({ proxyBackendRequest: proxy }));
 vi.mock("next/cache", () => ({ revalidateTag: tag, revalidatePath: path }));
@@ -25,7 +24,7 @@ const request = (scope: string, origin = "http://localhost:4300", cookie = "__se
 describe("manual cache management", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    verify.mockResolvedValue({ role: "admin" });
+    verify.mockImplementation(async (token: string | null) => Boolean(token));
   });
 
   it("requires a live super-admin identity and same-origin request", async () => {
