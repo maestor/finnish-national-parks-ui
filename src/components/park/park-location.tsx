@@ -111,9 +111,12 @@ export const ParkLocation = ({
       .map((visit, index) => [visit.id, index + 1]),
   );
   const navigation = useParkTrailNavigation();
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [previewSlug, setPreviewSlug] = useState<string | null>(null);
-  const [request, setRequest] = useState<{ slug: string | null; sequence: number } | null>(null);
+  const [cameraRequest, setCameraRequest] = useState<{
+    slug: string | null;
+    sequence: number;
+  } | null>(null);
+  const selectedSlug = cameraRequest?.slug ?? null;
   const [chooserOpen, setChooserOpen] = useState(false);
   const [hasMoreChoicesBelow, setHasMoreChoicesBelow] = useState(false);
   const [status, setStatus] = useState("");
@@ -134,29 +137,9 @@ export const ParkLocation = ({
     : selectedArea
       ? t("mapAreaChoice", { name: selectedArea.name })
       : t("wholeArea");
-  useEffect(() => {
-    if (selectedSlug !== null && selectedName === undefined) {
-      setSelectedSlug(null);
-      setPreviewSlug(null);
-      setRequest((previous) => ({ slug: null, sequence: (previous?.sequence ?? 0) + 1 }));
-      setStatus(t("selectionStatus", { name: t("wholeArea") }));
-    }
-  }, [selectedName, selectedSlug, t]);
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 768px)");
-    const update = () => {
-      if (media.matches) {
-        setChooserOpen(false);
-        if (chooserOpen) requestAnimationFrame(() => listRef.current?.focus());
-      }
-    };
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, [chooserOpen]);
   const select = useCallback(
     (slug: string | null) => {
-      setSelectedSlug(slug);
-      setRequest((previous) => ({ slug, sequence: (previous?.sequence ?? 0) + 1 }));
+      setCameraRequest((previous) => ({ slug, sequence: (previous?.sequence ?? 0) + 1 }));
       setStatus(
         t("selectionStatus", {
           name:
@@ -168,6 +151,23 @@ export const ParkLocation = ({
     },
     [linkedTrails, linkedAreas, t],
   );
+  useEffect(() => {
+    if (selectedSlug !== null && selectedName === undefined) {
+      setPreviewSlug(null);
+      select(null);
+    }
+  }, [selectedName, selectedSlug, select]);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 768px)");
+    const update = () => {
+      if (media.matches) {
+        setChooserOpen(false);
+        if (chooserOpen) requestAnimationFrame(() => listRef.current?.focus());
+      }
+    };
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, [chooserOpen]);
   const externalRequest = navigation?.request;
   useEffect(() => {
     if (externalRequest) select(externalRequest.slug);
@@ -284,7 +284,7 @@ export const ParkLocation = ({
             visitedSlugs={visitedSlugs}
             selectedSlug={choices.selectedSlug}
             previewSlug={previewSlug}
-            cameraRequest={request}
+            cameraRequest={cameraRequest}
             onPreview={setPreviewSlug}
             onPick={select}
             onReset={() => select(null)}

@@ -59,7 +59,7 @@ for (const width of [1280, 354]) {
       await page.goto("/paikka/sipoonkorven-kansallispuisto?visit=999999#visit-history");
       const visit = page.locator("#park-visit-999999");
       const locations = visit.locator("section").filter({
-        has: page.getByRole("heading", { name: "Alueet ja reitit", exact: true }),
+        has: page.getByRole("heading", { name: "Alueet, paikat ja reitit", exact: true }),
       });
       await expect(locations.getByText("Rantaniitty")).toBeVisible();
       await expect(locations.getByText("Oma polku")).toBeVisible();
