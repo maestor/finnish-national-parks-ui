@@ -42,6 +42,7 @@ import {
   type PublicVisitTimelineTripItem,
   type PublicVisitTimelineVisitItem,
   type PublicVisitYearSection,
+  parsePublicVisitFilterParam,
 } from "@/lib/public-visits";
 import { appRoutes } from "@/lib/routes";
 import { LazyVisitsMap } from "./lazy-visits-map";
@@ -69,6 +70,11 @@ const INACTIVE_FILTER_LINK_CLASS_NAME =
   "border-border bg-control text-muted-foreground shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.52)] hover:brightness-105";
 const DISABLED_FILTER_PILL_CLASS_NAME =
   "cursor-not-allowed border-dashed border-border/70 bg-transparent text-muted-foreground shadow-none dark:bg-transparent";
+const PUBLIC_VISITS_VIEWS = [
+  "timeline",
+  "map",
+  "parks",
+] as const satisfies readonly PublicVisitsView[];
 const TIMELINE_BACK_TO_TOP_BUTTON_CLASS_NAME =
   "inline-flex items-center gap-2 rounded-full border border-border bg-control px-4 py-2 text-sm font-medium text-link shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.52)] transition-colors hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.06)]";
 const VISIT_CARD_LINK_CLASS_NAME =
@@ -281,11 +287,11 @@ const PublicVisitsTimelineContent = ({
   };
 
   const handleYearSelectChange = (event: ChangeEvent<HTMLSelectElement>) => {
-    const nextYear = event.target.value ? Number.parseInt(event.target.value, 10) : null;
+    const nextYear = parsePublicVisitFilterParam(event.target.value);
 
     router.push(
       createPublicVisitsHref({
-        year: Number.isNaN(nextYear ?? Number.NaN) ? null : nextYear,
+        year: nextYear,
         month: null,
         view,
       }),
@@ -294,12 +300,12 @@ const PublicVisitsTimelineContent = ({
   };
 
   const handleMonthSelectChange = (event: ChangeEvent<HTMLSelectElement>) => {
-    const nextMonth = event.target.value ? Number.parseInt(event.target.value, 10) : null;
+    const nextMonth = parsePublicVisitFilterParam(event.target.value);
 
     router.push(
       createPublicVisitsHref({
         year: selectedYear,
-        month: Number.isNaN(nextMonth ?? Number.NaN) ? null : nextMonth,
+        month: nextMonth,
         view,
       }),
       { scroll: false },
@@ -537,51 +543,28 @@ const PublicVisitsTimelineContent = ({
             </p>
           </div>
           <nav aria-label={t("views.label")} className="flex flex-wrap gap-2">
-            <Link
-              href={createPublicVisitsHref({
-                year: selectedYear,
-                month: selectedMonth,
-                view: "timeline",
-              })}
-              scroll={false}
-              aria-current={view === "timeline" ? "page" : undefined}
-              className={cn(
-                FILTER_LINK_CLASS_NAME,
-                view === "timeline"
-                  ? ACTIVE_FILTER_LINK_CLASS_NAME
-                  : INACTIVE_FILTER_LINK_CLASS_NAME,
-              )}
-            >
-              {t("views.timeline")}
-            </Link>
-            <Link
-              href={createPublicVisitsHref({
-                year: selectedYear,
-                month: selectedMonth,
-                view: "map",
-              })}
-              scroll={false}
-              aria-current={view === "map" ? "page" : undefined}
-              className={cn(
-                FILTER_LINK_CLASS_NAME,
-                view === "map" ? ACTIVE_FILTER_LINK_CLASS_NAME : INACTIVE_FILTER_LINK_CLASS_NAME,
-              )}
-            >
-              {t("views.map")}
-            </Link>
-            <Link
-              href={createPublicVisitsHref({
-                view: "parks",
-              })}
-              scroll={false}
-              aria-current={view === "parks" ? "page" : undefined}
-              className={cn(
-                FILTER_LINK_CLASS_NAME,
-                view === "parks" ? ACTIVE_FILTER_LINK_CLASS_NAME : INACTIVE_FILTER_LINK_CLASS_NAME,
-              )}
-            >
-              {t("views.parks")}
-            </Link>
+            {PUBLIC_VISITS_VIEWS.map((linkView) => {
+              const isActive = view === linkView;
+
+              return (
+                <Link
+                  key={linkView}
+                  href={createPublicVisitsHref({
+                    year: selectedYear,
+                    month: selectedMonth,
+                    view: linkView,
+                  })}
+                  scroll={false}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    FILTER_LINK_CLASS_NAME,
+                    isActive ? ACTIVE_FILTER_LINK_CLASS_NAME : INACTIVE_FILTER_LINK_CLASS_NAME,
+                  )}
+                >
+                  {t(`views.${linkView}`)}
+                </Link>
+              );
+            })}
           </nav>
         </div>
       </section>

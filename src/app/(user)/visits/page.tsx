@@ -9,7 +9,7 @@ import {
   buildVisitedMagnetParksModel,
   type FrontendTimelineVisit,
   fetchVisitsTimeline,
-  resolvePublicVisitsFilters,
+  parsePublicVisitFilterParam,
   resolvePublicVisitsView,
 } from "@/lib/public-visits";
 
@@ -57,17 +57,11 @@ const PublicVisitsPage = async ({ searchParams }: PublicVisitsPageProps) => {
     error = failure instanceof Error ? failure.message : t("unknownError");
   }
 
-  const { selectedYear, selectedMonth } = resolvePublicVisitsFilters(visits, {
-    yearParam: year,
-    monthParam: month,
-  });
-  const effectiveSelectedMonth = view === "map" ? null : selectedMonth;
-
   // Build the timeline model server-side so the client bundle receives only the
   // filtered sections and filter metadata, not the full visit history.
   const model = buildPublicVisitsTimelineModel(visits, {
-    selectedYear,
-    selectedMonth: effectiveSelectedMonth,
+    selectedYear: parsePublicVisitFilterParam(year),
+    selectedMonth: view === "map" ? null : parsePublicVisitFilterParam(month),
   });
   const mapMarkers =
     view === "map"
