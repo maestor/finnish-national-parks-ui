@@ -23,10 +23,10 @@ NEXT_PUBLIC_MAP_STYLE_URL=https://demotiles.maplibre.org/style.json
 Set `NEXT_PUBLIC_SITE_URL` to the preferred public origin (use your custom domain if applicable) and redeploy. Metadata, canonical links, and the sitemap share this origin. Without it, the app uses `VERCEL_PROJECT_PRODUCTION_URL`, then `VERCEL_URL`, then localhost. Redirect secondary domains to the preferred domain in Vercel; canonical links do not perform redirects.
 
 - `/robots.txt` advertises `/sitemap.xml` and allows public pages and rendering assets. API/auth paths are excluded from crawling.
-- `/llms.txt` serves a Finnish Markdown summary with an H1 and links to public pages and the sitemap, using the same canonical origin. Its copy comes from `messages/fi.json`; the response is generated statically without API reads and refreshed on deployment. Existing service-worker rules leave discovery responses network-only.
+- `/llms.txt` serves a Finnish Markdown summary with an H1 and links to public pages and the sitemap, using the same canonical origin. Its copy comes from `messages/fi.json`; the response is generated statically without API reads and refreshed on deployment.
 - Reissuvihko publishes no agent resources, so `/.well-known/ai-catalog.json` (Lighthouse's legacy path) and `/.well-known/ard.json` (the current ARD path) explicitly return empty HTTP 404 responses. This prevents the streamed HTML not-found page from being mistaken for a manifest with HTTP 200. Keep catalog discovery pointers absent until real resources are published; Lighthouse then marks the catalog audit as not applicable. See the [Lighthouse catalog audit](https://github.com/GoogleChrome/lighthouse/blob/v13.5.0/core/audits/agentic/ard-schema.js) and [ARD specification](https://agenticresourcediscovery.org/spec/).
 - `/sitemap.xml` reads the anonymous-user catalogue and published trip archive pages through the server-side API client, without session cookies. Its XML output is generated on the first request and cached, while its public reads use the shared force-cached, tag-revalidated fetchers; it excludes admin/preview/login/tokenized share URLs and fails on upstream errors instead of returning a misleading partial sitemap. Publication invalidation refreshes the sitemap path. It does not emit guessed modification dates or signed media URLs. A dedicated lightweight API sitemap feed should replace archive pagination if the catalogue grows enough to approach function time limits or 50,000 URLs.
-- Public pages have Finnish descriptions and canonical URLs without UI filter query parameters. Missing/hidden park fallback metadata is noindex. Login, admin, offline, and tokenized share responses carry `X-Robots-Tag: noindex, nofollow`; these pages remain crawlable so crawlers can read the directive. Vercel previews receive the same header globally. These rules do not replace authentication.
+- Public pages have Finnish descriptions and canonical URLs without UI filter query parameters. Missing/hidden park fallback metadata is noindex. Login, admin, and tokenized share responses carry `X-Robots-Tag: noindex, nofollow`; these pages remain crawlable so crawlers can read the directive. Vercel previews receive the same header globally. These rules do not replace authentication.
 - Saved trip and visit preview routes also declare `robots: noindex, nofollow`; their authenticated API data, route calculations, galleries, and signed images use no-store/private handling. API publication-dependent summaries use `private, no-store`, while catalog-only responses retain their existing cache policy.
 - Keep `public/googleff9155aacaf6c1d0.html` deployed after ownership verification.
 
@@ -54,7 +54,7 @@ The wildcard robots rule already allows `OAI-SearchBot` on public pages. OpenAI 
 
 ## Public rendering cache
 
-Home, map, trip archive, public park/trip details and sitemap output generate on first visit and reuse successful rendered output. Builds do not contact the backend. Fixed PNG icons generate during the build. Existing Finnish URLs, metadata and service-worker rules are retained.
+Home, map, trip archive, public park/trip details and sitemap output generate on first visit and reuse successful rendered output. Builds do not contact the backend. Fixed PNG icons generate during the build. Existing Finnish URLs and metadata are retained.
 
 Keep `AUTH_COOKIE_NAME` consistent with the API: the build's cookie-aware park rewrite sends session-bearing requests to an uncached/noindex internal route before public cache lookup. Hidden-park authorization remains in the API. Public park details use a six-hour, demand-driven fallback; an idle page is not scheduled for regeneration, and its first request after expiry can still receive stale output while Next.js regenerates it. Public park media URLs point to the API's stable application media route rather than expiring object-store signatures.
 
@@ -71,18 +71,13 @@ affected UI caches through the authenticated cache controls. For example,
 home-summary changes require expiring `home-summary` and revalidating `/`.
 API ETags alone cannot evict cached Next.js responses.
 
-## Service worker verification
+## PWA installation and worker retirement
 
-Production builds register the Serwist service worker. Development disables registration and removes a leftover registration for this app's worker, its scoped `serwist-precache-v2` cache and `public-static-v2`. Other origin caches and browser storage are preserved. If a normal localhost refresh loads stale JavaScript and reports old/new class-name hydration mismatches, hard-refresh once to load the development cleanup; subsequent normal refreshes should use current bundles.
+Reissuvihko installs over HTTPS and launches in standalone mode using its manifest and app icons. Pages require a network connection. Static assets use normal browser HTTP caching.
 
-When validating a deployment, include one real browser pass for:
+Keep serving the static retirement script at `/serwist/sw.js` with `Service-Worker-Allowed: /` and `Cache-Control: no-store` so users returning after a long absence can still update. During the browser's normal worker update, the script replaces the old worker, removes the scoped precache, `public-static-v2`, and the earlier named runtime caches, then unregisters itself. Cookies, preferences, and unrelated caches are preserved.
 
-- successful service worker registration
-- offline document fallback at `/~offline`
-- refresh behavior after a new deployment
-- public-page freshness after admin mutations trigger cache revalidation
-
-The local production build currently omits `/~offline` from the generated precache manifest. Offline document navigation fails in that build. The production cache suite separately verifies offline access to cached static assets.
+On an HTTPS preview, check a fresh install and standalone launch in Android Chrome, iOS Safari, and desktop Chrome or Edge. On the same preview origin, launch an app installed from the previous build and check that it still opens, preserves the session, navigates online, and drops the old registration and caches after the browser updates the worker. Check that offline navigation shows the browser's offline screen.
 
 ## Important domain rule
 

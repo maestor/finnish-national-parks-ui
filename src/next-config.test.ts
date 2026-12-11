@@ -61,7 +61,6 @@ describe("next.config", () => {
         "/hallinta/:path*",
         "/ajanjaksokatsaus/jako/:path*",
         "/vuosikatsaus/jako/:path*",
-        "/~offline",
       ]) {
         expect(rules?.find((rule) => rule.source === source)?.headers).toContainEqual({
           key: "X-Robots-Tag",
@@ -91,14 +90,6 @@ describe("next.config", () => {
       vi.unstubAllEnvs();
     }
   });
-  it("traces the Next config runtime files for the serwist route", async () => {
-    const nextConfig = await loadNextConfig();
-
-    expect(nextConfig.outputFileTracingIncludes).toEqual({
-      "/serwist*": ["./next.config.*", "./node_modules/next/dist/server/config*.js"],
-    });
-  });
-
   it("allowlists the R2 image host and the configured backend origin for next/image", async () => {
     const nextConfig = await loadNextConfig("https://reissuvihko-api.vercel.app");
     const remotePatterns = nextConfig.images?.remotePatterns ?? [];

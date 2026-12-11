@@ -1,4 +1,3 @@
-import { withSerwist } from "@serwist/turbopack";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { legacyAppRedirects } from "./src/lib/routes";
@@ -94,15 +93,6 @@ const isDevelopment = process.env.NODE_ENV === "development";
 const publicApiOrigin = getPublicApiOrigin();
 
 const nextConfig: NextConfig = {
-  // Serwist uses Browserslist on the server to target the service worker.
-  // Let Node resolve its dynamic CommonJS imports.
-  serverExternalPackages: ["browserslist"],
-  // The /serwist/* route is prerendered at build time, but if it is ever
-  // invoked dynamically Vercel still needs the config files traced into the
-  // server bundle, since `@serwist/turbopack` loads Next config on startup.
-  outputFileTracingIncludes: {
-    "/serwist*": ["./next.config.*", "./node_modules/next/dist/server/config*.js"],
-  },
   images: {
     // Public logos can load from the backend origin before redirecting to R2.
     // If either image origin changes, update this allowlist and
@@ -144,6 +134,13 @@ const nextConfig: NextConfig = {
           : []),
       ],
     },
+    {
+      source: "/serwist/sw.js",
+      headers: [
+        { key: "Service-Worker-Allowed", value: "/" },
+        { key: "Cache-Control", value: "no-store" },
+      ],
+    },
     ...[
       "/kirjaudu",
       "/login",
@@ -153,7 +150,6 @@ const nextConfig: NextConfig = {
       "/vuosikatsaus/jako/:path*",
       "/date-range-review/share/:path*",
       "/year-review/share/:path*",
-      "/~offline",
       "/park-access/:path*",
     ].map((source) => ({
       source,
@@ -176,4 +172,4 @@ const nextConfig: NextConfig = {
   redirects: async () => [...legacyAppRedirects],
 };
 
-export default withSerwist(withNextIntl(nextConfig));
+export default withNextIntl(nextConfig);

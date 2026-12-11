@@ -26,7 +26,7 @@ The app serves two audiences:
 | Map           | MapLibre GL JS                                |
 | API Client    | Typed fetch wrapper + OpenAPI-generated types |
 | State         | React hooks (Context + useReducer / useState) |
-| PWA           | `@serwist/turbopack` (Turbopack-compatible)   |
+| PWA           | Next.js web app manifest and install icons   |
 | i18n          | `next-intl` (Finnish default, extensible)     |
 | Testing       | Vitest + React Testing Library + Playwright   |
 | Lint / Format | Biome                                         |
@@ -43,14 +43,13 @@ src/
 │   ├── hallinta/               # Canonical Finnish admin routes (shims of control-panel/)
 │   ├── login|kirjaudu/         # Login implementation + Finnish shim
 │   ├── api/                    # Route handlers proxying the Hono backend
-│   ├── serwist/[path]/         # Service worker route (PWA)
 │   ├── error.tsx               # Shared route error boundary (per segment)
 │   ├── layout.tsx              # Root layout with providers
 │   └── globals.css             # Tailwind v4 + CSS variables
 ├── components/
 │   ├── layout/                 # Header, theme toggle, shared error fallback
 │   ├── map/                    # MapLibre wrapper
-│   ├── providers/              # Theme, Serwist, i18n providers
+│   ├── providers/              # Theme and app providers
 │   └── ui/                     # Button, inputs, cards
 ├── hooks/                      # Custom React hooks
 ├── lib/                        # API client, env validation, auth
@@ -146,12 +145,12 @@ Vercel deployment notes live in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## PWA
 
-The app includes Progressive Web App infrastructure using `@serwist/turbopack`, which is compatible with Next.js 16's default Turbopack bundler. Production builds register the service worker, while development keeps registration disabled to avoid cache interference during local iteration.
+Reissuvihko can be installed from supported browsers over HTTPS and opens in a standalone window. The installed app needs an internet connection and uses normal browser caching.
 
 Current PWA support includes:
 
 - Web app manifest with standalone display mode
-- Serwist-powered service worker and offline document fallback at `src/app/~offline/page.tsx`
+- [Installation and legacy worker update checks](docs/DEPLOYMENT.md#pwa-installation-and-worker-retirement)
 - Route-served install icons under `src/app/icons/`
 - Dedicated favicon and Apple touch icon metadata
 

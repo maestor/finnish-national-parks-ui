@@ -19,6 +19,9 @@ import {
 // This check owns its loopback servers and uses synthetic data/credentials only.
 const cwd = fileURLToPath(new URL("..", import.meta.url));
 const origin = "http://localhost:4399";
+const fixtureOrigin = "http://127.0.0.1:4398";
+const workerPath = "/serwist/sw.js";
+let retirementScript;
 const apiPrefix = `/${randomUUID()}`;
 const secret = "fixture-auth-secret-at-least-32-characters";
 const environment = {
@@ -42,6 +45,33 @@ let trailSlug = "former-trail";
 let parentTrailName = "Old standalone trail";
 const fixture = createServer((request, response) => {
   const url = new URL(request.url, "http://localhost");
+  if (url.pathname === "/worker-upgrade") {
+    response.writeHead(200, { "Content-Type": "text/html" });
+    response.end("<!doctype html><title>Worker upgrade fixture</title>");
+    return;
+  }
+  if (url.pathname === workerPath) {
+    response.writeHead(
+      200,
+      retirementScript?.headers ?? {
+        "Content-Type": "application/javascript",
+        "Service-Worker-Allowed": "/",
+        "Cache-Control": "no-store",
+      },
+    );
+    response.end(
+      retirementScript?.body ??
+        `
+      self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+      self.addEventListener("fetch", (event) => {
+        if (new URL(event.request.url).pathname === "/worker-upgrade-check") {
+          event.respondWith(new Response("old worker"));
+        }
+      });
+    `,
+    );
+    return;
+  }
   const path = url.pathname.startsWith(apiPrefix)
     ? url.pathname.slice(apiPrefix.length)
     : url.pathname;
@@ -367,64 +397,102 @@ try {
   browser = await chromium.launch({ headless: true });
   const workerContext = await browser.newContext({ serviceWorkers: "allow" });
   try {
-    const page = await workerContext.newPage();
-    await page.goto(`${origin}/robots.txt`);
-    await page.evaluate(async () => {
-      await caches.open("pages");
-      await caches.open("unrelated-fixture-cache");
-    });
-    await page.goto(origin);
-    await page.waitForFunction(() =>
-      navigator.serviceWorker.controller?.scriptURL.endsWith("/serwist/sw.js"),
-    );
-    await expect.poll(() => page.evaluate(() => caches.keys())).not.toContain("pages");
-    assert((await page.evaluate(() => caches.keys())).includes("unrelated-fixture-cache"));
-
-    const icon = "/icons/icon-32x32.png?worker-check=static";
-    const sessionUrl = "/auth/session?worker-check=private";
-    const [session] = await Promise.all([
-      page.waitForResponse(`${origin}${sessionUrl}`),
-      page.evaluate((url) => fetch(url).then((response) => response.ok), sessionUrl),
+    await workerContext.addCookies([
+      { name: "fixture_session", value: "kept", url: fixtureOrigin, httpOnly: true },
     ]);
-    assert(
-      session.ok() && session.fromServiceWorker(),
-      "Worker serves session requests over the network",
-    );
-    assert(await page.evaluate((url) => fetch(url).then((response) => response.ok), icon));
-    await expect
-      .poll(() => page.evaluate(async (url) => Boolean(await caches.match(url)), icon))
-      .toBe(true);
+    const page = await workerContext.newPage();
+    await page.goto(`${fixtureOrigin}/worker-upgrade`);
+    await page.evaluate(async (path) => {
+      await navigator.serviceWorker.register(path, { scope: "/", type: "module" });
+      const { scope } = await navigator.serviceWorker.ready;
+      for (const name of ["pages", "public-static-v2", `serwist-precache-v2-${scope}`]) {
+        await caches.open(name);
+      }
+      await caches.open("unrelated-fixture-cache");
+      await caches.open(`serwist-precache-v2-${scope}other/`);
+      localStorage.setItem("fixture-preference", "dark");
+    }, workerPath);
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
     assert.equal(
-      await page.evaluate(async (url) => Boolean(await caches.match(url)), sessionUrl),
-      false,
-      "Private session responses stay out of Cache Storage",
+      await page.evaluate(async () => (await fetch("/worker-upgrade-check")).text()),
+      "old worker",
     );
+    const legacyTab = await workerContext.newPage();
+    await legacyTab.goto(`${fixtureOrigin}/worker-upgrade`);
 
-    await workerContext.setOffline(true);
-    assert(
-      await page.evaluate(
-        (url) => fetch(url, { cache: "no-store" }).then((response) => response.ok),
-        icon,
+    const update = await get(workerPath);
+    assert.equal(update.response.status, 200);
+    assert.match(update.response.headers.get("content-type"), /javascript/);
+    assert.match(update.response.headers.get("cache-control"), /no-store/);
+    assert.equal(update.response.headers.get("service-worker-allowed"), "/");
+    retirementScript = {
+      body: update.body,
+      headers: Object.fromEntries(
+        ["content-type", "cache-control", "service-worker-allowed"].map((header) => [
+          header,
+          update.response.headers.get(header),
+        ]),
       ),
-      "Cached static assets remain available offline",
+    };
+
+    await page.reload();
+    await expect
+      .poll(
+        () => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length),
+        {
+          timeout: 15_000,
+        },
+      )
+      .toBe(0);
+    assert.equal(
+      await legacyTab.evaluate(async () => (await fetch("/worker-upgrade-check")).status),
+      404,
+      "The old worker stops intercepting requests with another tab still open",
     );
-    assert(
-      await page.evaluate(
-        (url) =>
-          fetch(url, { cache: "no-store" }).then(
-            () => false,
-            () => true,
-          ),
-        sessionUrl,
-      ),
-      "Private session requests require the network",
-    );
+    const storage = await page.evaluate(async () => ({
+      caches: (await caches.keys()).sort(),
+      preference: localStorage.getItem("fixture-preference"),
+    }));
+    assert.deepEqual(storage, {
+      caches: [`serwist-precache-v2-${fixtureOrigin}/other/`, "unrelated-fixture-cache"],
+      preference: "dark",
+    });
+    const cookies = await workerContext.cookies(fixtureOrigin);
+    assert.equal(cookies.find(({ name }) => name === "fixture_session")?.value, "kept");
+    await page.reload();
+    assert.equal(await page.evaluate(() => navigator.serviceWorker.controller), null);
   } finally {
     await workerContext.close();
   }
-  console.log(
-    "PASS production worker registration, scoped caching and cleanup, and offline assets",
-  );
+  console.log("PASS existing worker upgrades and unregisters, preserving unrelated storage");
+
+  const freshContext = await browser.newContext({ serviceWorkers: "allow" });
+  try {
+    const page = await freshContext.newPage();
+    const response = await page.goto(origin);
+    assert(response?.ok(), "Fresh launch loads the app");
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
+      "href",
+      "/manifest.webmanifest",
+    );
+    const installManifest = await (await page.request.get(`${origin}/manifest.webmanifest`)).json();
+    assert.equal(installManifest.display, "standalone");
+    assert.equal(installManifest.start_url, "/");
+    assert.equal(installManifest.scope, "/");
+    for (const size of [192, 512]) {
+      const icon = installManifest.icons.find(({ sizes }) => sizes === `${size}x${size}`);
+      assert(icon, `Manifest includes the ${size}px icon`);
+      const image = await page.request.get(new URL(icon.src, origin).href);
+      assert(image.ok() && image.headers()["content-type"].startsWith("image/png"));
+    }
+    const session = await freshContext.newCDPSession(page);
+    const { installabilityErrors } = await session.send("Page.getInstallabilityErrors");
+    assert.deepEqual(installabilityErrors, [], "Chromium recognizes the app as installable");
+    assert.deepEqual(await page.evaluate(() => navigator.serviceWorker.getRegistrations()), []);
+  } finally {
+    await freshContext.close();
+  }
+  console.log("PASS fresh launch with an installable manifest and no service worker");
   for (const [viewport, colorScheme] of [
     [{ width: 1280, height: 900 }, "light"],
     [{ width: 354, height: 708 }, "dark"],
