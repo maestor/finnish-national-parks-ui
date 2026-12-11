@@ -328,8 +328,10 @@ The control panel reads and updates curated home memory selections separately
 through the private featured-visit and featured-park endpoints. Save each
 selection independently and refresh `home-summary`. Park and trip covers also
 use independent settings so they can be saved without submitting other edits.
-Park descriptions are public detail data and share the safe Markdown renderer
-and editor used for trip descriptions and visit notes.
+Park descriptions are public detail data. Park and trip descriptions and visit
+and stop notes use the same CommonMark renderer. For clickable links, write
+`[Reittikartta](https://example.com)` or `<https://example.com>`. Bare URLs
+render as text.
 
 ### Visit-linked trails
 
