@@ -1,5 +1,4 @@
 import ReactMarkdown, { type Components } from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/cn";
 
 const components: Components = {
@@ -29,8 +28,6 @@ export const MarkdownContent = ({
       className,
     )}
   >
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-      {children}
-    </ReactMarkdown>
+    <ReactMarkdown components={components}>{children}</ReactMarkdown>
   </div>
 );

@@ -56,4 +56,29 @@ describe("Markdown descriptions", () => {
     await user.click(screen.getByRole("button", { name: "markdownEditor.edit" }));
     expect(screen.getByRole("textbox", { name: "Kuvaus" })).toHaveValue("");
   });
+
+  it("renders named links and angle-bracket URLs in the preview", async () => {
+    const user = userEvent.setup();
+    render(
+      <MarkdownEditor
+        id="description"
+        label="Kuvaus"
+        value="[Reittikartta](https://example.com/kartta) ja <https://example.com/reitti>"
+        onValueChange={() => {}}
+        placeholder="Kuvaus"
+        inputClassName=""
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "markdownEditor.preview" }));
+
+    expect(screen.getByRole("link", { name: "Reittikartta" })).toHaveAttribute(
+      "href",
+      "https://example.com/kartta",
+    );
+    expect(screen.getByRole("link", { name: "https://example.com/reitti" })).toHaveAttribute(
+      "href",
+      "https://example.com/reitti",
+    );
+  });
 });
