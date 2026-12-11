@@ -72,10 +72,8 @@ The `AUTH_JWT_SECRET` must match the backend's `AUTH_JWT_SECRET` exactly. `AUTH_
 | `npm run build`                       | Production build                                                                                       |
 | `npm run start`                       | Start production server                                                                                |
 | `npm run typecheck`                   | Clear and regenerate Next-generated route/page types, then run `tsc --noEmit`                          |
-| `npm run lint`                        | Biome lint check + Tailwind canonical class check                                                      |
-| `npm run lint:fix`                    | Auto-fix Biome issues + Tailwind canonical class fixes                                                 |
-| `npm run lint:tailwind:canonical`     | Report non-canonical Tailwind class names                                                              |
-| `npm run lint:tailwind:canonical:fix` | Rewrite Tailwind classes to canonical equivalents                                                      |
+| `npm run lint`                        | Run Biome checks, including Tailwind's `!` suffix                                                       |
+| `npm run lint:fix`                    | Apply safe Biome fixes                                                                                 |
 | `npm run test`                        | Run Vitest unit/component tests once                                                                   |
 | `npm run test:coverage`               | Run Vitest with V8 coverage summary + HTML report                                                      |
 | `npm run test:watch`                  | Run Vitest in watch mode                                                                               |
@@ -100,19 +98,17 @@ Dependency security exceptions
 
 `npm run typecheck` clears `.next/types` and `.next/dev/types`, then regenerates route and App Router typings through `next typegen` before running the project-local TypeScript 7 `tsc`. The Webpack production build also checks types via Next.js's default `tsc` CLI integration.
 
-Tailwind class naming rule:
+### Tailwind class names
 
-- Prefer Tailwind's canonical class spelling whenever the framework already has an equivalent utility.
-- Use the important suffix form (`max-w-none!`) instead of the prefix form (`!max-w-none`).
-- Prefer named or scale-based utilities such as `rounded-3xl`, `pt-6.5`, `h-104`, and `min-h-30` over equivalent arbitrary values like `rounded-[1.5rem]`, `pt-[26px]`, `h-[26rem]`, or `min-h-[120px]`.
-- `scripts/check-tailwind-canonical.mjs` is the repo's source of truth for this rule and runs as part of `npm run lint` and `npm run verify`.
-- The checker parses `.ts` and `.tsx` files with `@babel/parser` independently of the TypeScript compiler. Fix any reported syntax errors before rerunning the checker.
+Prefer canonical utilities such as `rounded-3xl`, `pt-6.5`, and `h-104` when they express the same value. In VS Code, install the recommended Tailwind CSS IntelliSense extension to get canonical-class suggestions based on `src/app/globals.css`. The workspace settings also enable suggestions in `cn(...)` and `twMerge(...)`. [Tailwind CSS IntelliSense](https://github.com/tailwindlabs/tailwindcss-intellisense/blob/main/packages/vscode-tailwindcss/README.md#tailwindcsslintsuggestcanonicalclasses)
 
-Workflow shorthand:
+Biome enforces the important suffix (`max-w-none!`) in `npm run lint` and `npm run verify`. Run `npm run lint:fix` to apply the safe rewrite.
+
+### Workflow shorthand
 
 - After the verify-phase results have been reported, a user reply such as `done` means the batch is accepted and the remaining workflow should continue automatically on the current branch: commit, push, and PR handoff without another stop for confirmation.
 
-Resource baseline:
+### Resource baseline
 
 - The API owns the deterministic O4 payload/query baseline. Run its
   `tests/integration/resource-baseline.integration.test.ts` against the sibling API repository for
