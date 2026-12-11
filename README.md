@@ -104,8 +104,8 @@ The dev server runs on **port 4300** by default: `http://localhost:4300`
 ```bash
 npm run verify        # typecheck + lint + unit tests + build
 npm run typecheck     # Clear generated Next types, regenerate them, then run TypeScript strict check
-npm run lint          # Biome lint check + Tailwind canonical class check
-npm run lint:fix      # Biome auto-fixes + Tailwind canonical class fixes
+npm run lint          # Biome checks, including Tailwind's ! suffix
+npm run lint:fix      # Apply safe Biome fixes
 npm run test          # Vitest unit tests
 npm run test:cache    # Synthetic production cache/privacy checks + headless Chromium
 npm run test:e2e      # Playwright E2E (chromium only)
@@ -160,7 +160,7 @@ Runtime caching is deliberately limited to same-origin Next static assets and ap
 ## Conventions
 
 - **Arrow functions only** — Enforced via Biome (`useArrowFunction: error`)
-- **Canonical Tailwind classes** — Prefer Tailwind's canonical utility names such as `max-w-none!`, `rounded-3xl`, `pt-6.5`, and `h-104` instead of equivalent non-canonical arbitrary or prefixed forms; `npm run lint` and `npm run lint:fix` enforce this
+- **Canonical Tailwind classes** — Use the [Tailwind CSS IntelliSense setup](docs/DEVELOPMENT.md#tailwind-class-names) for canonical utility suggestions while editing. Biome enforces the `!` suffix.
 - **Finnish UI copy** — All user-facing text is in Finnish via `next-intl`
 - **Finnish canonical URLs** — Public and admin page routes use Finnish slugs such as `/paikat`, `/kaynnit`, `/paikka/[slug]`, `/reissusuunnittelu`, and `/hallinta`; legacy English URLs still redirect
 - **Accessibility first** — Semantic HTML, ARIA labels, keyboard navigation, `prefers-reduced-motion` support

@@ -1,0 +1,4 @@
+{
+  "tailwindCSS.classFunctions": ["cn", "twMerge"],
+  "tailwindCSS.lint.suggestCanonicalClasses": "warning"
+}

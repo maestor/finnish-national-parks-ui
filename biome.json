@@ -40,6 +40,9 @@
         "noVar": "error",
         "noLeakedRender": "error",
         "noConsole": { "level": "warn", "options": { "allow": ["log"] } }
+      },
+      "nursery": {
+        "noTailwindLegacyImportant": "error"
       }
     }
   },
