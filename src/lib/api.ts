@@ -1,5 +1,3 @@
-import { env } from "./env";
-
 class ApiError extends Error {
   constructor(
     public status: number,
@@ -43,14 +41,6 @@ const getMessageFromErrorBody = (body: string): string | null => {
   return trimmedBody;
 };
 
-const getApiKey = (): string | undefined => {
-  if (typeof window !== "undefined") {
-    return undefined;
-  }
-
-  return env.API_KEY;
-};
-
 const isFormDataBody = (body: BodyInit | null | undefined): body is FormData => {
   return typeof FormData !== "undefined" && body instanceof FormData;
 };
@@ -90,7 +80,9 @@ const performApiFetch = async <T>(
     ...options
   }: ApiFetchOptions = {},
 ): Promise<T> => {
-  const url = typeof window === "undefined" ? `${env.NEXT_PUBLIC_API_URL}${path}` : path;
+  // Keep the environment schema and Zod out of the browser bundle.
+  const serverEnv = typeof window === "undefined" ? (await import("./env")).env : null;
+  const url = serverEnv ? `${serverEnv.NEXT_PUBLIC_API_URL}${path}` : path;
   const body = options?.body;
 
   const headers = new Headers(options?.headers);
@@ -98,7 +90,7 @@ const performApiFetch = async <T>(
     headers.set("Content-Type", "application/json");
   }
 
-  const apiKey = includeApiKey ? getApiKey() : undefined;
+  const apiKey = includeApiKey ? serverEnv?.API_KEY : undefined;
   if (apiKey) {
     headers.set("Authorization", `Bearer ${apiKey}`);
   }
