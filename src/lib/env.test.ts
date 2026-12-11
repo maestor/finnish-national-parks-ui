@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { z } from "zod";
 
 const originalEnv = { ...process.env };
-const originalJitless = z.config().jitless;
 
 const importEnvModule = async () => {
   vi.resetModules();
@@ -16,7 +14,6 @@ describe("env", () => {
     process.env = { ...originalEnv };
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
-    z.config({ jitless: originalJitless });
     vi.doMock("@/lib/env", () => ({
       env: {
         NEXT_PUBLIC_API_URL: "http://localhost:3004",
@@ -33,29 +30,6 @@ describe("env", () => {
       },
     }));
     vi.resetModules();
-  });
-
-  it("validates browser environment variables without attempting dynamic code evaluation", async () => {
-    process.env.NEXT_PUBLIC_API_URL = "http://localhost:3004";
-    const evaluate = vi.fn(function blockedEvaluation() {
-      throw new EvalError("Blocked by Content Security Policy");
-    });
-    vi.stubGlobal("Function", evaluate);
-
-    const { env } = await importEnvModule();
-
-    expect(env.NEXT_PUBLIC_API_URL).toBe("http://localhost:3004");
-    expect(evaluate).not.toHaveBeenCalled();
-  });
-
-  it("preserves the server's Zod compilation setting", async () => {
-    vi.stubGlobal("window", undefined);
-    process.env.NEXT_PUBLIC_API_URL = "http://localhost:3004";
-
-    const { env } = await importEnvModule();
-
-    expect(env.NEXT_PUBLIC_API_URL).toBe("http://localhost:3004");
-    expect(z.config().jitless).toBe(originalJitless);
   });
 
   it("does not require NEXT_PUBLIC_API_URL when only site metadata env is read", async () => {
@@ -78,13 +52,18 @@ describe("env", () => {
     expect(env.AUTH_COOKIE_NAME).toBe("__session");
   });
 
-  it("throws when required environment variables are invalid", async () => {
+  it("rejects a server API request before fetching when the backend URL is invalid", async () => {
+    vi.stubGlobal("window", undefined);
     process.env.NEXT_PUBLIC_API_URL = "not-a-url";
+    const fetch = vi.spyOn(globalThis, "fetch");
 
-    const { env } = await importEnvModule();
+    await importEnvModule();
+    const { apiFetch } = await import("./api");
 
-    expect(() => env.NEXT_PUBLIC_API_URL).toThrow("Invalid environment variables");
-    expect(() => env.NEXT_PUBLIC_API_URL).toThrow(/NEXT_PUBLIC_API_URL/);
+    await expect(apiFetch("/api/home-summary")).rejects.toThrow(
+      /Invalid environment variables.*NEXT_PUBLIC_API_URL/,
+    );
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("rejects an AUTH_JWT_SECRET shorter than 32 characters", async () => {

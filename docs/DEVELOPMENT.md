@@ -451,6 +451,8 @@ The shared header search requests the combined `/api/search` index only when ope
 
 The browser does **not** need direct access to `API_KEY`. Next.js route handlers relay browser auth and admin write requests to the backend and attach the server-side key there.
 
+Keep the `env.ts` import in the server branch of the shared API helper so the browser build omits Zod. The server still validates environment variables and session claims.
+
 Use `apiPublicFetch<T>(path, options?)` for cacheable public server-side reads:
 
 - Does **not** forward request cookies
