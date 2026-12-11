@@ -5,13 +5,10 @@ import { Suspense } from "react";
 import "./globals.css";
 import { Header } from "@/components/layout/header";
 import { HomeMapControlsProvider } from "@/components/providers/home-map-controls-provider";
-import { SerwistProvider } from "@/components/providers/serwist-provider";
 import { SnackbarProvider } from "@/components/providers/snackbar-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { resolveMetadataBase } from "@/lib/site-url";
 import messages from "../../messages/fi.json";
-
-const shouldDisableSerwist = process.env.NODE_ENV === "development";
 
 export const generateMetadata = async (): Promise<Metadata> => {
   const t = await getTranslations("metadata");
@@ -85,31 +82,29 @@ const RootLayout = async ({
           {messages.layout.skipToContent}
         </a>
         <NextIntlClientProvider locale={locale} messages={messages}>
-          <SerwistProvider swUrl="/serwist/sw.js" disable={shouldDisableSerwist}>
-            <ThemeProvider
-              attribute="class"
-              defaultTheme="system"
-              enableSystem
-              disableTransitionOnChange
-            >
-              <SnackbarProvider>
-                <Suspense>
-                  <HomeMapControlsProvider>
-                    <div className="relative flex min-h-screen flex-col">
-                      <Header />
-                      <main
-                        id="main-content"
-                        tabIndex={-1}
-                        className="flex flex-1 scroll-mt-14 flex-col"
-                      >
-                        {children}
-                      </main>
-                    </div>
-                  </HomeMapControlsProvider>
-                </Suspense>
-              </SnackbarProvider>
-            </ThemeProvider>
-          </SerwistProvider>
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+          >
+            <SnackbarProvider>
+              <Suspense>
+                <HomeMapControlsProvider>
+                  <div className="relative flex min-h-screen flex-col">
+                    <Header />
+                    <main
+                      id="main-content"
+                      tabIndex={-1}
+                      className="flex flex-1 scroll-mt-14 flex-col"
+                    >
+                      {children}
+                    </main>
+                  </div>
+                </HomeMapControlsProvider>
+              </Suspense>
+            </SnackbarProvider>
+          </ThemeProvider>
         </NextIntlClientProvider>
       </body>
     </html>

@@ -1472,10 +1472,6 @@
       "title": "404",
       "description": "Tätä sivua ei löytynyt.",
       "goHome": "Palaa etusivulle"
-    },
-    "offline": {
-      "title": "Olet offline-tilassa",
-      "description": "Sivu ei ole saatavilla ilman internetyhteyttä. Tarkista yhteytesi ja yritä uudelleen."
     }
   }
 }

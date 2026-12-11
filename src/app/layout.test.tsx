@@ -3,15 +3,9 @@ import type { ReactElement, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import RootLayout, { generateMetadata, viewport } from "./layout";
 
-const {
-  getTranslationsMock,
-  intlProviderPropsMock,
-  serwistProviderPropsMock,
-  themeProviderPropsMock,
-} = vi.hoisted(() => ({
+const { getTranslationsMock, intlProviderPropsMock, themeProviderPropsMock } = vi.hoisted(() => ({
   getTranslationsMock: vi.fn(),
   intlProviderPropsMock: vi.fn(),
-  serwistProviderPropsMock: vi.fn(),
   themeProviderPropsMock: vi.fn(),
 }));
 
@@ -44,21 +38,6 @@ vi.mock("@/components/providers/home-map-controls-provider", () => ({
   HomeMapControlsProvider: ({ children }: { children: ReactNode }) => (
     <div data-testid="home-map-controls-provider">{children}</div>
   ),
-}));
-
-vi.mock("@/components/providers/serwist-provider", () => ({
-  SerwistProvider: ({
-    children,
-    swUrl,
-    disable,
-  }: {
-    children: ReactNode;
-    swUrl: string;
-    disable?: boolean;
-  }) => {
-    serwistProviderPropsMock({ swUrl, disable });
-    return <div data-testid="serwist-provider">{children}</div>;
-  },
 }));
 
 vi.mock("@/components/providers/theme-provider", () => ({
@@ -129,7 +108,6 @@ describe("RootLayout", () => {
     render(layout.props.children.props.children);
 
     expect(screen.getByTestId("intl-provider")).toBeInTheDocument();
-    expect(screen.getByTestId("serwist-provider")).toBeInTheDocument();
     expect(screen.getByTestId("theme-provider")).toBeInTheDocument();
     expect(screen.getByTestId("home-map-controls-provider")).toBeInTheDocument();
     expect(screen.getByTestId("app-header")).toBeInTheDocument();
@@ -147,10 +125,6 @@ describe("RootLayout", () => {
         locale: "fi",
       }),
     );
-    expect(serwistProviderPropsMock).toHaveBeenCalledWith({
-      swUrl: "/serwist/sw.js",
-      disable: false,
-    });
     expect(themeProviderPropsMock).toHaveBeenCalledWith({
       attribute: "class",
       defaultTheme: "system",
@@ -212,30 +186,5 @@ describe("RootLayout", () => {
       width: "device-width",
       initialScale: 1,
     });
-  });
-
-  it("keeps service worker registration enabled in production builds", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.resetModules();
-
-    try {
-      const layoutModule = await import("./layout");
-      const productionLayout = (await layoutModule.default({
-        children: <div data-testid="page-content">page</div>,
-      })) as ReactElement<{
-        children: ReactElement<{
-          children: ReactNode;
-        }>;
-      }>;
-
-      render(productionLayout.props.children.props.children);
-
-      expect(serwistProviderPropsMock).toHaveBeenCalledWith({
-        swUrl: "/serwist/sw.js",
-        disable: false,
-      });
-    } finally {
-      vi.unstubAllEnvs();
-    }
   });
 });

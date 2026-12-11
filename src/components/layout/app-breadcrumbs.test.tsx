@@ -26,7 +26,6 @@ describe("page breadcrumbs", () => {
     "/parks",
     "/kirjaudu",
     "/login",
-    "/~offline",
     "/auth/dev-login",
     "/vuosikatsaus/jako/token",
     "/ajanjaksokatsaus/jako/token",

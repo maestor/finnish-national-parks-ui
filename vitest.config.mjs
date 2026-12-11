@@ -21,8 +21,6 @@ export default defineConfig({
         "src/proxy.ts",
         "src/app/manifest.ts",
         "src/app/robots.ts",
-        "src/app/sw.ts",
-        "src/app/serwist/**",
         "src/**/*.{test,spec}.{ts,tsx}",
         "src/**/loading.tsx",
         "src/lib/api-types.ts",

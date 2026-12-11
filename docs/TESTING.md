@@ -146,11 +146,11 @@ sizes under normal and reduced motion.
 
 ## Production cache verification
 
-Before maintainer review, run `npm run test:cache` when changing public rendering, route caching, sitemap generation, fixed icons, the cookie-aware park rewrite, or service worker caching. It builds against a stopped synthetic API endpoint, then owns temporary loopback fixture/UI servers on ports 4398/4399. Both ports must be free. Synthetic API and JWT settings override the corresponding local settings. The command replaces the local `.next` production build and closes its browser and servers on completion or failure.
+Before maintainer review, run `npm run test:cache` when changing public rendering, route caching, sitemap generation, fixed icons, the cookie-aware park rewrite, or service worker retirement. It builds against a stopped synthetic API endpoint, then owns temporary loopback fixture/UI servers on ports 4398/4399. Both ports must be free. Synthetic API and JWT settings override the corresponding local settings. The command replaces the local `.next` production build and closes its browser and servers on completion or failure.
 
 The check proves rendered cache hits without repeated API reads, edit and sitemap invalidation, super-admin bulk refresh of park and trip details, withdrawal with the normal mutation profile, hidden-park isolation in both request orders, upstream failure recovery, Finnish redirects, query-selected visit links on reload, and public HTML before hydration. Its import fixture also covers parent refresh after a trail rename, disappearance of the former standalone URL, unaffected detail reuse, unauthorized invalidation rejection, and stable application media URLs in public HTML. It checks the cache management page at desktop and mobile sizes, the production prerender manifest for on-demand pages and build-generated icons. Fixtures in `src/test/fixtures/public-cache.mts` are checked against generated API types.
 
-The worker check covers registration, offline access to cached static assets, network-only treatment of session requests, and scoped removal of legacy caches. Browser checks use the project's version-matched Chromium headless shell with `headless: true`, no desktop browser channel and no personal session. Install the prerequisite with `npx playwright install chromium --only-shell` if absent. Report the cache check alongside focused Vitest results in the review handoff. See the [verification checklist](#verification-checklist-before-handoff).
+The PWA check exercises a browser upgrade from an active legacy worker, scoped cache and registration removal with another tab open, and preservation of cookies and preferences. It also checks the install manifest, icons, and Chromium installability on a fresh visit. Browser checks use the project's version-matched Chromium headless shell with `headless: true`, no desktop browser channel and no personal session. Install the prerequisite with `npx playwright install chromium --only-shell` if absent. Report the cache check alongside focused Vitest results in the review handoff. See the [verification checklist](#verification-checklist-before-handoff).
 
 ## Coverage Baseline
 
@@ -158,7 +158,7 @@ Use `npm run test:coverage` when you want the current coverage baseline for the 
 
 - Follow the `intelligence-testing` skill when deciding what coverage work matters: protect realistic behavior first, then measure.
 - The command writes reports to `coverage/`, including an HTML report and `coverage-summary.json` for before/after comparisons.
-- The report intentionally excludes non-app noise such as top-level tool config files, `next-env.d.ts`, `e2e/**` specs, generated API types, `src/test/**` helpers, and framework-only entrypoints like the proxy, manifest, robots, and Serwist/service worker bridge files.
+- The report intentionally excludes non-app noise such as top-level tool config files, `next-env.d.ts`, `e2e/**` specs, generated API types, `src/test/**` helpers, and framework-only entrypoints like the proxy, manifest, and robots. The static retirement script is exercised by `npm run test:cache`.
 - Coverage thresholds are enforced at `90%` for statements, functions, and lines, and `83%` for branches.
 - Keep runtime hooks, `lib/**`, i18n request code, and other real app support modules in the report unless the team explicitly decides they are outside the product-code baseline.
 - Treat coverage as a feedback tool, not a replacement for behavior-first test selection.
@@ -276,7 +276,7 @@ When a change touches security, resilience, or resource usage, add the cheapest 
 - **Trip route visibility** — Test authenticated route-waypoint proxy writes, contiguous mixed visit/stop/waypoint ordering, and public trip rendering based on `route.available` rather than visible itinerary count.
 - **External origins and uploads** — Verify that remote asset and upload flows only use the documented allowlist or trusted target set, especially when changing image, map, or presigned-upload behavior.
 - **Secrets and client safety** — Prefer tests that prove server-only secrets stay server-only and that client code uses redirects, cookies, and public routes instead of raw privileged credentials.
-- **Offline and media-heavy features** — When changing service worker, caching, or image optimization behavior, add focused verification for the user-visible fallback and the expected network-saving path.
+- **Caching and media-heavy features** — When changing caching or image optimization, verify the expected network savings and user-visible behavior under a slow connection.
 - **Publication and preview** — Cover explicit publish/draft creation payloads, independent trip and visit status transitions, dirty-save behavior, private preview route/gallery requests, and signed-image optimizer bypass. Do not treat mocked UI tests as proof of API or storage privacy.
 
 ---

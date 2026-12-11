@@ -40,7 +40,6 @@ import PublicVisitsPage, {
 import PublicYearReviewPage, {
   generateMetadata as generatePublicYearReviewMetadata,
 } from "./(user)/year-review/share/[shareId]/page";
-import OfflinePage from "./~offline/page";
 import ControlPanelDateRangeReviewPage, {
   generateMetadata as generateControlPanelDateRangeReviewMetadata,
 } from "./control-panel/date-range-review/page";
@@ -2960,12 +2959,5 @@ describe("App pages", () => {
       "href",
       "/",
     );
-  });
-
-  it("renders the offline page", async () => {
-    render(await OfflinePage());
-
-    expect(screen.getByRole("heading", { name: "errors.offline.title" })).toBeInTheDocument();
-    expect(screen.getByText("errors.offline.description")).toBeInTheDocument();
   });
 });

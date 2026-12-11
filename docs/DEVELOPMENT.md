@@ -23,7 +23,7 @@ Authentication is Google OAuth with an allowlist managed by the backend. The bac
 | UI Icons    | Lucide React                                    |
 | i18n        | next-intl (Finnish `fi` hardcoded)              |
 | Theme       | next-themes (dark/light/system)                 |
-| PWA         | Serwist                                         |
+| PWA         | Next.js manifest and install icons              |
 | Testing     | Vitest + jsdom, Testing Library, Playwright     |
 | Lint/Format | Biome                                           |
 | HTTP Client | Hand-rolled `fetch` wrapper in `src/lib/api.ts` |
@@ -574,16 +574,9 @@ See `AGENTS.md` for the full convention list. Key rules:
 
 ## PWA Assets
 
-- The web app manifest is defined in `src/app/manifest.ts`
-- The Serwist worker source lives in `src/app/sw.ts`
-- The service worker route is exposed from `src/app/serwist/[path]/route.ts`
-- App install icons are served from `src/app/icons/`
-- The shared icon artwork and image responses live in `src/lib/pwa-icon.tsx`
-- Changes to offline, caching, or service-worker registration behavior must be verified against the intended production experience and documented in the same PR.
-- Runtime caching is intentionally narrow: only same-origin `/_next/static/` assets, app icons, and the favicon may enter Cache Storage. API, auth, admin, review-share, RSC/navigation, optimized-image, signed-media, and cross-origin requests are NetworkOnly. Worker activation removes the old broad runtime caches (`apis`, page/RSC, cross-origin, and image caches) while preserving the active precache and unrelated origin storage.
-- Development disables worker registration and removes leftover registrations matching this app's worker URL, their scoped `serwist-precache-v2` caches and `public-static-v2`; unrelated caches, cookies and other browser storage are preserved. After running a local production build, hard-refresh once if normal refreshes combine stale client bundles with current server HTML. See [service worker verification](DEPLOYMENT.md#service-worker-verification).
-- `@serwist/turbopack` currently pins Browserslist exactly. The root `browserslist` override holds its transitive build-tool dependency at the patched 4.28.9 release until Serwist ships a compatible update; do not remove it without rerunning `npm audit --omit=dev` and the production build.
-- The Next.js server build leaves Browserslist external so Node.js can resolve its dynamic CommonJS imports while Serwist determines the service worker's browser targets.
+- The web app manifest lives in `src/app/manifest.ts`. Install icons are served from `src/app/icons/` and share the artwork in `src/lib/pwa-icon.tsx`.
+- The installed app uses normal browser HTTP caching and requires a connection. Fresh visits register no worker.
+- `public/serwist/sw.js` serves existing registrations at their original URL. It replaces the old worker, deletes its named caches, and unregisters itself. See [PWA installation and worker retirement](DEPLOYMENT.md#pwa-installation-and-worker-retirement).
 
 ---
 
