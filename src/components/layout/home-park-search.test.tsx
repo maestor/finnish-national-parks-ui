@@ -203,16 +203,49 @@ describe("HomeParkSearch", () => {
     expect(screen.getByTestId("focus-request")).toHaveTextContent("petikon-luontovirkistysalue");
   });
 
-  it("matches a trip by its visited place and sorts the two result tiers in Finnish order", async () => {
+  it("ranks visited parks, trips, then unvisited parks by match count and Finnish name", async () => {
     const searchIndex: CombinedSearchIndex = {
-      parks: parks.map((park) =>
-        park.slug === "paijanne"
-          ? { ...park, name: "Nuuksion kansallispuisto", slug: "nuuksio", visited: true }
-          : { ...park, name: "Aulangon puisto", slug: "aulanko", visited: false },
-      ),
+      parks: [
+        { ...parks[0], name: "Kolin kansallispuisto", slug: "koli", trailNames: ["Kallion polku"] },
+        {
+          ...parks[0],
+          name: "Nuuksion kansallispuisto",
+          slug: "nuuksio",
+          trailNames: ["Kallion polku", "Kallion kierros"],
+        },
+        { ...parks[1], name: "Aulangon puisto", slug: "aulanko", trailNames: ["Kallion polku"] },
+        {
+          ...parks[1],
+          name: "Sipoonkorven kansallispuisto",
+          slug: "sipoonkorpi",
+          trailNames: ["Kallion polku", "Kallion kierros", "Kallion reitti"],
+        },
+      ],
       trips: [
-        { name: "Syysretki", slug: "syysretki", stopNames: [], visitedParkSlugs: ["nuuksio"] },
-        { name: "Evon retki", slug: "evon-retki", stopNames: [], visitedParkSlugs: ["nuuksio"] },
+        {
+          name: "Ähtärin retki",
+          slug: "ahtarin-retki",
+          stopNames: ["Kallion laavu"],
+          visitedParkSlugs: [],
+        },
+        {
+          name: "Syysretki",
+          slug: "syysretki",
+          stopNames: ["Iso kallio ja pieni kallio"],
+          visitedParkSlugs: ["nuuksio"],
+        },
+        {
+          name: "Öinen retki",
+          slug: "oinen-retki",
+          stopNames: ["Kallion näköalapaikka"],
+          visitedParkSlugs: [],
+        },
+        {
+          name: "Evon retki",
+          slug: "evon-retki",
+          stopNames: ["Kallion reitti"],
+          visitedParkSlugs: ["nuuksio"],
+        },
       ],
     };
     vi.mocked(apiFetch).mockResolvedValueOnce(searchIndex);
@@ -221,11 +254,28 @@ describe("HomeParkSearch", () => {
 
     fireEvent.focus(screen.getByRole("combobox", { name: "layout.parkSearch.label" }));
 
-    const rows = await screen.findAllByRole("listitem");
-    expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringContaining("Evon retki"),
+    expect((await screen.findAllByRole("listitem")).map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Kolin kansallispuisto"),
       expect.stringContaining("Nuuksion kansallispuisto"),
+      expect.stringContaining("Evon retki"),
       expect.stringContaining("Syysretki"),
+      expect.stringContaining("Ähtärin retki"),
+      expect.stringContaining("Öinen retki"),
+      expect.stringContaining("Aulangon puisto"),
+      expect.stringContaining("Sipoonkorven kansallispuisto"),
+    ]);
+
+    fireEvent.change(screen.getByRole("combobox", { name: "layout.parkSearch.label" }), {
+      target: { value: " KALLIO " },
+    });
+    expect(screen.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Nuuksion kansallispuisto"),
+      expect.stringContaining("Kolin kansallispuisto"),
+      expect.stringContaining("Syysretki"),
+      expect.stringContaining("Evon retki"),
+      expect.stringContaining("Ähtärin retki"),
+      expect.stringContaining("Öinen retki"),
+      expect.stringContaining("Sipoonkorven kansallispuisto"),
       expect.stringContaining("Aulangon puisto"),
     ]);
 
