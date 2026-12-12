@@ -27,18 +27,18 @@ type SearchResult =
   | { kind: "park"; park: CombinedSearchIndex["parks"][number] }
   | { kind: "trip"; trip: CombinedSearchIndex["trips"][number] };
 
+type ScoredSearchResult = SearchResult & { score: number };
+
 const finnishSearchCollator = new Intl.Collator("fi-FI", { sensitivity: "base" });
 
-const sortSearchResults = (results: SearchResult[]) =>
+const sortSearchResults = (results: ScoredSearchResult[]) =>
   results.sort((left, right) => {
-    const leftName = left.kind === "trip" ? left.trip.name : left.park.name;
-    const rightName = right.kind === "trip" ? right.trip.name : right.park.name;
+    const leftItem = left.kind === "trip" ? left.trip : left.park;
+    const rightItem = right.kind === "trip" ? right.trip : right.park;
     return (
-      finnishSearchCollator.compare(leftName, rightName) ||
-      left.kind.localeCompare(right.kind) ||
-      (left.kind === "trip" ? left.trip.slug : left.park.slug).localeCompare(
-        right.kind === "trip" ? right.trip.slug : right.park.slug,
-      )
+      right.score - left.score ||
+      finnishSearchCollator.compare(leftItem.name, rightItem.name) ||
+      leftItem.slug.localeCompare(rightItem.slug)
     );
   });
 
@@ -119,39 +119,44 @@ export const HomeParkSearch = () => {
     if (!searchIndex) return [];
 
     const parkNamesBySlug = new Map(searchIndex.parks.map((park) => [park.slug, park.name]));
-    const matches = (value: string) => value.toLocaleLowerCase("fi-FI").includes(trimmedQuery);
-    const matchingParks = (visited: boolean): SearchResult[] =>
-      searchIndex.parks
-        .filter((park) => park.visited === visited)
-        .filter(
-          (park) =>
-            trimmedQuery.length === 0 ||
-            [
-              park.name,
-              getParkTypeDisplayName(park),
-              park.type.name,
-              park.address,
-              ...park.trailNames,
-              ...(park.areaNames ?? []),
-            ].some(matches),
-        )
-        .map((park) => ({ kind: "park", park }));
-    const matchingTrips: SearchResult[] = searchIndex.trips
-      .filter(
-        (trip) =>
-          trimmedQuery.length === 0 ||
-          matches(trip.name) ||
-          trip.stopNames.some(matches) ||
-          trip.visitedParkSlugs.some((slug) => {
-            const parkName = parkNamesBySlug.get(slug);
-            return parkName ? matches(parkName) : false;
-          }),
-      )
-      .map((trip) => ({ kind: "trip", trip }));
+    const countMatches = (values: (string | null | undefined)[]) => {
+      if (!trimmedQuery) return 0;
+      return values.reduce(
+        (total, value) =>
+          total + (value ?? "").toLocaleLowerCase("fi-FI").split(trimmedQuery).length - 1,
+        0,
+      );
+    };
+    const matchingParks = searchIndex.parks
+      .map((park) => ({
+        kind: "park" as const,
+        park,
+        score: countMatches([
+          park.name,
+          park.address,
+          park.type.name,
+          park.displayTypeName === park.type.name ? undefined : park.displayTypeName,
+          ...park.trailNames,
+          ...(park.areaNames ?? []),
+        ]),
+      }))
+      .filter(({ score }) => !trimmedQuery || score > 0);
+    const matchingTrips = searchIndex.trips
+      .map((trip) => ({
+        kind: "trip" as const,
+        trip,
+        score: countMatches([
+          trip.name,
+          ...trip.stopNames,
+          ...trip.visitedParkSlugs.map((slug) => parkNamesBySlug.get(slug)),
+        ]),
+      }))
+      .filter(({ score }) => !trimmedQuery || score > 0);
 
     return [
-      ...sortSearchResults([...matchingParks(true), ...matchingTrips]),
-      ...sortSearchResults(matchingParks(false)),
+      ...sortSearchResults(matchingParks.filter(({ park }) => park.visited)),
+      ...sortSearchResults(matchingTrips),
+      ...sortSearchResults(matchingParks.filter(({ park }) => !park.visited)),
     ];
   }, [query, searchIndex]);
 
