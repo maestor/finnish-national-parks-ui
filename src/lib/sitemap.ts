@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { fetchMapSummary } from "@/lib/frontend-summaries";
 import { fetchPublicTripArchive } from "@/lib/public-trips";
-import { appRoutes } from "@/lib/routes";
+import { appRoutes, publicVisitsRoutes } from "@/lib/routes";
 import { siteUrl } from "@/lib/site-url";
 
 export const buildSitemap = async (): Promise<MetadataRoute.Sitemap> => {
@@ -9,7 +9,7 @@ export const buildSitemap = async (): Promise<MetadataRoute.Sitemap> => {
   const urls = new Set([
     appRoutes.home,
     appRoutes.parks,
-    appRoutes.visits,
+    ...Object.values(publicVisitsRoutes),
     appRoutes.trips,
     appRoutes.tripPlanner,
     ...summary.parks.map((park) => appRoutes.park(park.slug)),

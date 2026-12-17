@@ -126,7 +126,7 @@ describe("HomeVisitStats", () => {
         totalVisits={0}
         backToStartLabel="Takaisin alkuun"
         progressItems={[
-          { label: "Magneettijahti", visited: 0, total: 0, href: "/kaynnit?view=parks" },
+          { label: "Magneettijahti", visited: 0, total: 0, href: "/kaynnit/magneettijahti" },
         ]}
       />,
     );
@@ -135,7 +135,7 @@ describe("HomeVisitStats", () => {
     expect(container.querySelector("[style]")).toHaveStyle({ width: "0%" });
     expect(screen.getByRole("link", { name: /Magneettijahti/ })).toHaveAttribute(
       "href",
-      "/kaynnit?view=parks",
+      "/kaynnit/magneettijahti",
     );
   });
 });

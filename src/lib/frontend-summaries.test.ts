@@ -199,7 +199,7 @@ describe("createHomeProgressItems", () => {
         total: 36,
         href: "/paikat?filter=all&visitStatus=visited",
       },
-      { label: "Magneettijahti", visited: 3, total: 8, href: "/kaynnit?view=parks" },
+      { label: "Magneettijahti", visited: 3, total: 8, href: "/kaynnit/magneettijahti" },
       {
         label: "Erämaa-/retkeilyalue",
         visited: 2,
@@ -229,7 +229,7 @@ describe("createHomeProgressItems", () => {
         total: 0,
         href: "/paikat?filter=all&visitStatus=visited",
       },
-      { label: "Magneettijahti", visited: 0, total: 0, href: "/kaynnit?view=parks" },
+      { label: "Magneettijahti", visited: 0, total: 0, href: "/kaynnit/magneettijahti" },
     ]);
   });
 

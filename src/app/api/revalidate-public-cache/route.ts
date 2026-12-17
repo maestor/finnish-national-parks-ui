@@ -11,7 +11,7 @@ import {
   PUBLIC_VISITS_TAG,
 } from "@/lib/public-cache";
 import { isSameOriginMutationRequest } from "@/lib/request-origin";
-import { appRoutes } from "@/lib/routes";
+import { appRoutes, publicVisitsRoutes } from "@/lib/routes";
 import { hasValidAdminSession, readSessionToken } from "@/lib/session-auth";
 
 interface RevalidateRequestBody {
@@ -82,7 +82,7 @@ export const POST = async (request: Request) => {
   revalidatePath(appRoutes.parks, "page");
   revalidatePath(appRoutes.tripPlanner, "page");
   revalidatePath(appRoutes.trips, "page");
-  revalidatePath(appRoutes.visits, "page");
+  for (const path of Object.values(publicVisitsRoutes)) revalidatePath(path, "page");
   revalidatePath("/sitemap.xml");
   revalidatePath(appRoutes.controlPanel.parks, "page");
 

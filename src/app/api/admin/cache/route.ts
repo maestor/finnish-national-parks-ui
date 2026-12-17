@@ -10,6 +10,7 @@ import {
   PUBLIC_VISITS_TAG,
 } from "@/lib/public-cache";
 import { isSameOriginMutationRequest } from "@/lib/request-origin";
+import { publicVisitsRoutes } from "@/lib/routes";
 import { hasValidAdminSession, readSessionToken } from "@/lib/session-auth";
 
 const scopes = ["home", "map", "visits", "parks", "trips", "all"] as const;
@@ -58,7 +59,7 @@ export const POST = async (request: Request) => {
   }
   if (includes("visits")) {
     revalidateTag(PUBLIC_VISITS_TAG, profile);
-    revalidatePath("/kaynnit", "page");
+    for (const path of Object.values(publicVisitsRoutes)) revalidatePath(path, "page");
   }
   if (includes("parks")) {
     revalidateTag(PUBLIC_PARK_DETAILS_TAG, profile);

@@ -47,6 +47,8 @@ describe("manual cache management", () => {
     ["home", "home-summary", "/"],
     ["map", "map-summary", "/paikat"],
     ["visits", "public-visits", "/kaynnit"],
+    ["visits", "public-visits", "/kaynnit/kartta"],
+    ["visits", "public-visits", "/kaynnit/magneettijahti"],
     ["trips", "public-trip-details", "/retki/[slug]"],
     ["all", "public-park-details", "/paikka/[slug]"],
   ])("expires %s for a super admin", async (scope, expectedTag, expectedPath) => {
