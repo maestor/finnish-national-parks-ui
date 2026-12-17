@@ -2,7 +2,7 @@ import { apiPublicFetch } from "./api";
 import type { paths } from "./api-types";
 import { type FilterableMapPark, getParkTypeDisplayName, type Visit } from "./parks";
 import { PUBLIC_VISITS_TAG } from "./public-cache";
-import { appRoutes, createPathWithSearchParams } from "./routes";
+import { appRoutes, createPathWithSearchParams, publicVisitsRoutes } from "./routes";
 
 interface BuildPublicVisitsTimelineModelOptions {
   currentYear?: number;
@@ -37,7 +37,7 @@ export interface PublicVisitsTimelineModel {
   selectedYear: number | null;
 }
 
-export type PublicVisitsView = "timeline" | "map" | "parks";
+export type PublicVisitsView = keyof typeof publicVisitsRoutes;
 
 export type PublicVisitsMapPark = Pick<FilterableMapPark, "markerPoint" | "name" | "slug">;
 
@@ -232,7 +232,7 @@ export const fetchVisitsTimeline = async (): Promise<{ visits: FrontendTimelineV
     },
   });
 
-export const resolvePublicVisitsView = (value?: string | string[]): PublicVisitsView => {
+export const resolveLegacyPublicVisitsView = (value?: string | string[]): PublicVisitsView => {
   const normalizedValue = normalizeSearchParam(value);
 
   if (normalizedValue === "map") {
@@ -249,7 +249,7 @@ export const resolvePublicVisitsView = (value?: string | string[]): PublicVisits
 export const createPublicVisitsHref = ({
   month,
   year,
-  view,
+  view = "timeline",
 }: {
   month?: number | null;
   year?: number | null;
@@ -257,10 +257,9 @@ export const createPublicVisitsHref = ({
 }) => {
   const includedYear = view !== "parks" && typeof year === "number" ? year : null;
 
-  return createPathWithSearchParams(appRoutes.visits, {
+  return createPathWithSearchParams(publicVisitsRoutes[view], {
     year: includedYear,
     month: view !== "map" && includedYear !== null && typeof month === "number" ? month : null,
-    view: view === "map" || view === "parks" ? view : undefined,
   });
 };
 

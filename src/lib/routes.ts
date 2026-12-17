@@ -1,6 +1,12 @@
 const CONTROL_PANEL_ROOT = "/hallinta";
 const PUBLIC_TRIP_ROOT = "/retki";
 
+export const publicVisitsRoutes = {
+  timeline: "/kaynnit",
+  map: "/kaynnit/kartta",
+  parks: "/kaynnit/magneettijahti",
+} as const;
+
 export const appRoutes = {
   home: "/",
   login: "/kirjaudu",
@@ -8,7 +14,7 @@ export const appRoutes = {
   park: (slug: string) => `/paikka/${slug}`,
   trips: "/retket",
   trip: (slug: string) => `/retki/${slug}`,
-  visits: "/kaynnit",
+  visits: publicVisitsRoutes.timeline,
   tripPlanner: "/reissusuunnittelu",
   dateRangeReviewShare: (shareId: string) => `/ajanjaksokatsaus/jako/${shareId}`,
   dateRangeReviewShareImage: (shareId: string) => `/ajanjaksokatsaus/jako/${shareId}/kuva`,
@@ -255,7 +261,7 @@ export const appRoutePatterns = {
     const normalizedPath = normalizePathname(path);
     return normalizedPath === appRoutes.trips || normalizedPath.startsWith(`${PUBLIC_TRIP_ROOT}/`);
   },
-  isVisitsPath: (path: string) => normalizePathname(path) === appRoutes.visits,
+  isVisitsPath: (path: string) => isExactOrNestedPath(normalizePathname(path), appRoutes.visits),
   isDateRangeReviewSharePath: (path: string) =>
     /^\/ajanjaksokatsaus\/jako\/[^/]+$/.test(normalizePathname(path)),
   isYearReviewSharePath: (path: string) =>

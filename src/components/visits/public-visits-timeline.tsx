@@ -44,7 +44,7 @@ import {
   type PublicVisitYearSection,
   parsePublicVisitFilterParam,
 } from "@/lib/public-visits";
-import { appRoutes } from "@/lib/routes";
+import { appRoutes, publicVisitsRoutes } from "@/lib/routes";
 import { LazyVisitsMap } from "./lazy-visits-map";
 import { PublicVisitedNationalParks } from "./public-visited-national-parks";
 
@@ -530,7 +530,10 @@ const PublicVisitsTimelineContent = ({
   return (
     <div className={PUBLIC_BREADCRUMB_PAGE_SHELL_CLASS_NAME}>
       <section className={PUBLIC_HERO_PANEL_CLASS_NAME}>
-        <AppBreadcrumbs path={appRoutes.visits} className={PUBLIC_HERO_BREADCRUMB_CLASS_NAME} />
+        <AppBreadcrumbs
+          path={publicVisitsRoutes[view]}
+          className={PUBLIC_HERO_BREADCRUMB_CLASS_NAME}
+        />
         <div className="flex flex-col gap-4">
           <div className={PUBLIC_HERO_HEADING_STACK_CLASS_NAME}>
             <div className={PUBLIC_EYEBROW_BADGE_CLASS_NAME}>

@@ -149,7 +149,9 @@ src/app/
 Canonical end-user URLs are Finnish-only:
 
 - `/paikat`
-- `/kaynnit`
+- `/kaynnit` (timeline)
+- `/kaynnit/kartta` (visits map)
+- `/kaynnit/magneettijahti` (Magneettijahti)
 - `/retket`
 - `/retki/[slug]`
 - `/paikka/[slug]`
@@ -168,6 +170,8 @@ Existing visit edit values always take precedence.
 Legacy English URLs such as `/parks`, `/visits`, `/park/[slug]`, `/trip-planner`, `/control-panel`, `/control-panel/date-range-review`, `/control-panel/year-review`, `/date-range-review/share/[shareId]`, `/year-review/share/[shareId]`, and `/login` still redirect to the Finnish canonical route.
 
 **Shim convention:** page implementations live in English-named directories (`(user)/parks/`, `(user)/park/[slug]/`, `(user)/visits/`, `(user)/trip-planner/`, `control-panel/**`, `login/`). The canonical Finnish route directories hold one-line re-export shims (for example `src/app/hallinta/page.tsx` → `export { default } from "../control-panel/page"`). Keep this pattern when adding routes: implement in the English-named directory, expose the Finnish canonical route as a shim, and add a legacy redirect to `legacyAppRedirects` in `src/lib/routes.ts` when an English URL already exists.
+
+Saved visits URLs with `view=map` or `view=parks` redirect to the corresponding Finnish route. Timeline filters use `year` and `month`, and the map uses `year`. Visit cache invalidation refreshes all three pages.
 
 ### Keyboard access to content
 
@@ -189,7 +193,7 @@ The park hero top-aligns its title/facts block. On desktop, its fixed-size logo 
 
 `Breadcrumbs` renders a labeled navigation landmark, ordered path, decorative baseline-aligned separators, real ancestor links, and one non-link current item. Mobile shows the immediate linked parent, subsequent context, and current page; earlier ancestors use `sr-only`, remain in the accessibility tree, and become visible on keyboard focus. Breadcrumb links disable prefetch to avoid background authenticated editor requests from previews.
 
-Public trails begin with **Reissuvihko** (`layout.siteTitle`, `/`); nested control-panel trails begin with **Hallinta**. Park editors keep the park name as non-link context. Trip/visit previews link back to their editor. Preserve contextual public-page, preview, and editing actions; remove only exact duplicate list navigation. The front page reserves no breadcrumb space. Login, auth callbacks/dev-login, error/offline screens, and tokenized shared reviews omit breadcrumbs. The renderer lists no sections beyond the supplied page, so it does not expose super-admin navigation on other routes.
+Public trails begin with **Reissuvihko** (`layout.siteTitle`, `/`), and nested control-panel trails begin with **Hallinta**. The visits trail links **Käynnit** to the timeline and ends with **Aikajana**, **Kartta**, or **Magneettijahti**. Park editors keep the park name as non-link context. Trip/visit previews link back to their editor. Preserve contextual public-page, preview, and editing actions; remove only exact duplicate list navigation. The front page reserves no breadcrumb space. Login, auth callbacks/dev-login, error/offline screens, and tokenized shared reviews omit breadcrumbs. The renderer lists no sections beyond the supplied page, so it does not expose super-admin navigation on other routes.
 
 ### Error Handling
 
@@ -369,7 +373,7 @@ MapLibre GL v6 ships ESM-only and cannot auto-detect its worker URL inside the N
 
 ### Public result-map point rendering
 
-The public catalogue map (`/paikat`), visits map (`/kaynnit?view=map`), and trip-planner result map share the point-layer adapter in `src/components/map/map-point-layer.ts`. Visible places are one unclustered GeoJSON source rendered by a reusable MapLibre pin layer; they are not individual DOM markers or one popup per place. Each map keeps at most one active popup and updates the source data when filters or results change.
+The public catalogue map (`/paikat`), visits map (`/kaynnit/kartta`), and trip-planner result map share the point-layer adapter in `src/components/map/map-point-layer.ts`. Visible places are one unclustered GeoJSON source rendered by a reusable MapLibre pin layer; they are not individual DOM markers or one popup per place. Each map keeps at most one active popup and updates the source data when filters or results change.
 
 Canvas points are not individually keyboard-focusable. The header park search, visits-map result list, and trip-planner result list remain the accessible searchable or link-based alternatives for selecting a place. Trip-planner origin and destination pins remain small DOM markers because they are fixed endpoints, not catalogue-sized result sets.
 

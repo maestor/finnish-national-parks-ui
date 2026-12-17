@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-import { appRoutes, normalizeAppPath } from "@/lib/routes";
+import { appRoutes, normalizeAppPath, publicVisitsRoutes } from "@/lib/routes";
 import { type BreadcrumbItem, Breadcrumbs } from "./breadcrumbs";
 
 interface AppBreadcrumbsProps {
@@ -15,7 +15,6 @@ export const AppBreadcrumbs = ({ path, entityName, className }: AppBreadcrumbsPr
   const admin = { label: t("layout.nav.controlPanel"), href: appRoutes.controlPanel.root };
   const publicSections: Record<string, string> = {
     [appRoutes.trips]: "layout.nav.trips",
-    [appRoutes.visits]: "layout.nav.visits",
     [appRoutes.tripPlanner]: "layout.nav.tripPlanner",
     [appRoutes.controlPanel.root]: "layout.nav.controlPanel",
   };
@@ -29,8 +28,18 @@ export const AppBreadcrumbs = ({ path, entityName, className }: AppBreadcrumbsPr
     [appRoutes.controlPanel.cache]: "controlPanel.cacheManagement.title",
   };
 
+  const visitsView = Object.entries(publicVisitsRoutes).find(
+    ([, route]) => route === pathname,
+  )?.[0];
+
   let items: BreadcrumbItem[];
-  if (publicSections[pathname]) {
+  if (visitsView) {
+    items = [
+      home,
+      { label: t("layout.nav.visits"), href: appRoutes.visits },
+      { label: t(`visits.views.${visitsView}`) },
+    ];
+  } else if (publicSections[pathname]) {
     items = [home, { label: t(publicSections[pathname]) }];
   } else if (adminSections[pathname]) {
     items = [admin, { label: t(adminSections[pathname]) }];

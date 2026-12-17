@@ -854,7 +854,7 @@ describe("PublicVisitsTimeline", () => {
 
     expect(timelineLink).toHaveAttribute("href", "/kaynnit?year=2024&month=6");
     expect(timelineLink).toHaveAttribute("aria-current", "page");
-    expect(mapLink).toHaveAttribute("href", "/kaynnit?year=2024&view=map");
+    expect(mapLink).toHaveAttribute("href", "/kaynnit/kartta?year=2024");
     expect(mapLink).not.toHaveAttribute("aria-current");
   });
 
@@ -919,11 +919,11 @@ describe("PublicVisitsTimeline", () => {
 
     expect(screen.getByRole("link", { name: "2025" })).toHaveAttribute(
       "href",
-      "/kaynnit?year=2025&view=map",
+      "/kaynnit/kartta?year=2025",
     );
     expect(screen.getByRole("link", { name: "visits.filters.allYearsLabel" })).toHaveAttribute(
       "href",
-      "/kaynnit?view=map",
+      "/kaynnit/kartta",
     );
 
     expect(
@@ -934,7 +934,7 @@ describe("PublicVisitsTimeline", () => {
     fireEvent.change(screen.getByLabelText("visits.filters.yearSelectLabel"), {
       target: { value: "2025" },
     });
-    expect(mockPush).toHaveBeenLastCalledWith("/kaynnit?year=2025&view=map", {
+    expect(mockPush).toHaveBeenLastCalledWith("/kaynnit/kartta?year=2025", {
       scroll: false,
     });
   });
@@ -1021,7 +1021,7 @@ describe("PublicVisitsTimeline", () => {
     );
     expect(within(viewNav).getByRole("link", { name: "visits.views.map" })).toHaveAttribute(
       "href",
-      "/kaynnit?view=map",
+      "/kaynnit/kartta",
     );
 
     expect(

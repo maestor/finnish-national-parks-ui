@@ -113,6 +113,8 @@ describe("revalidate public cache route", () => {
     expect(revalidatePathMock).toHaveBeenCalledWith("/paikat", "page");
     expect(revalidatePathMock).toHaveBeenCalledWith("/retket", "page");
     expect(revalidatePathMock).toHaveBeenCalledWith("/kaynnit", "page");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/kaynnit/kartta", "page");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/kaynnit/magneettijahti", "page");
     expect(revalidatePathMock).toHaveBeenCalledWith("/hallinta/paikat", "page");
     expect(revalidatePathMock).toHaveBeenCalledWith("/paikka/pallas", "page");
     expect(revalidatePathMock).toHaveBeenCalledWith("/retki/kesaretki", "page");

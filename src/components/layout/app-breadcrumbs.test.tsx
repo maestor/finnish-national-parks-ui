@@ -37,8 +37,10 @@ describe("page breadcrumbs", () => {
   });
 
   it.each([
-    ["/kaynnit", "Käynnit", "/"],
-    ["/visits", "Käynnit", "/"],
+    ["/kaynnit", "Aikajana", "/kaynnit"],
+    ["/visits", "Aikajana", "/kaynnit"],
+    ["/kaynnit/kartta?year=2024", "Kartta", "/kaynnit"],
+    ["/kaynnit/magneettijahti", "Magneettijahti", "/kaynnit"],
     ["/retket", "Retket", "/"],
     ["/trips?year=2026", "Retket", "/"],
     ["/reissusuunnittelu", "Matkaopas", "/"],

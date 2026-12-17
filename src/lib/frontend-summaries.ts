@@ -13,7 +13,7 @@ import {
   MAP_SUMMARY_TAG,
   PUBLIC_PARK_DETAILS_TAG,
 } from "./public-cache";
-import { appRoutes } from "./routes";
+import { appRoutes, publicVisitsRoutes } from "./routes";
 
 export type HomeSummary =
   paths["/api/home-summary"]["get"]["responses"][200]["content"]["application/json"];
@@ -137,7 +137,7 @@ export const createHomeProgressItems = (
       label: magnetHuntLabel,
       visited: summary.magnetProgress.visitedParks,
       total: summary.magnetProgress.totalParks,
-      href: `${appRoutes.visits}?view=parks`,
+      href: publicVisitsRoutes.parks,
     },
     ...progressItems.map((item) => ({
       label: item.label,

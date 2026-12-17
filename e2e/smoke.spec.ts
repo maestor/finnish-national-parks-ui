@@ -15,7 +15,7 @@ test("home page loads", async ({ page }) => {
     "/kaynnit",
   );
   await page.getByRole("link", { name: /^Magneettijahti/ }).click();
-  await expect(page).toHaveURL(/\/kaynnit\?view=parks$/);
+  await expect(page).toHaveURL(/\/kaynnit\/magneettijahti$/);
   await expect(page.getByRole("link", { name: "Magneettijahti", exact: true })).toHaveAttribute(
     "aria-current",
     "page",

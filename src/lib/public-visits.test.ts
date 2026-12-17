@@ -7,7 +7,7 @@ import {
   type FrontendTimelineVisit,
   type PublicVisitsMagnetSummaryPark,
   type PublicVisitsMapPark,
-  resolvePublicVisitsView,
+  resolveLegacyPublicVisitsView,
 } from "./public-visits";
 
 const createTimelineVisit = (
@@ -115,19 +115,19 @@ const magnetSummaryParks: PublicVisitsMagnetSummaryPark[] = [
   },
 ];
 
-describe("resolvePublicVisitsView", () => {
+describe("resolveLegacyPublicVisitsView", () => {
   it("defaults to the timeline view for missing, unknown, or empty params", () => {
-    expect(resolvePublicVisitsView(undefined)).toBe("timeline");
-    expect(resolvePublicVisitsView("")).toBe("timeline");
-    expect(resolvePublicVisitsView("timeline")).toBe("timeline");
-    expect(resolvePublicVisitsView("bogus")).toBe("timeline");
+    expect(resolveLegacyPublicVisitsView(undefined)).toBe("timeline");
+    expect(resolveLegacyPublicVisitsView("")).toBe("timeline");
+    expect(resolveLegacyPublicVisitsView("timeline")).toBe("timeline");
+    expect(resolveLegacyPublicVisitsView("bogus")).toBe("timeline");
   });
 
   it("resolves the map view only for the explicit map param", () => {
-    expect(resolvePublicVisitsView("map")).toBe("map");
-    expect(resolvePublicVisitsView("parks")).toBe("parks");
-    expect(resolvePublicVisitsView(["map", "timeline"])).toBe("map");
-    expect(resolvePublicVisitsView(["bogus", "map"])).toBe("timeline");
+    expect(resolveLegacyPublicVisitsView("map")).toBe("map");
+    expect(resolveLegacyPublicVisitsView("parks")).toBe("parks");
+    expect(resolveLegacyPublicVisitsView(["map", "timeline"])).toBe("map");
+    expect(resolveLegacyPublicVisitsView(["bogus", "map"])).toBe("timeline");
   });
 });
 
@@ -141,18 +141,18 @@ describe("createPublicVisitsHref", () => {
   });
 
   it("keeps map URLs year-only even when a month is present", () => {
-    expect(createPublicVisitsHref({ view: "map" })).toBe("/kaynnit?view=map");
-    expect(createPublicVisitsHref({ year: 2024, view: "map" })).toBe("/kaynnit?year=2024&view=map");
+    expect(createPublicVisitsHref({ view: "map" })).toBe("/kaynnit/kartta");
+    expect(createPublicVisitsHref({ year: 2024, view: "map" })).toBe("/kaynnit/kartta?year=2024");
     expect(createPublicVisitsHref({ year: 2024, month: 6, view: "map" })).toBe(
-      "/kaynnit?year=2024&view=map",
+      "/kaynnit/kartta?year=2024",
     );
   });
 
   it("keeps the national parks view free of year and month filters", () => {
-    expect(createPublicVisitsHref({ view: "parks" })).toBe("/kaynnit?view=parks");
-    expect(createPublicVisitsHref({ year: 2024, view: "parks" })).toBe("/kaynnit?view=parks");
+    expect(createPublicVisitsHref({ view: "parks" })).toBe("/kaynnit/magneettijahti");
+    expect(createPublicVisitsHref({ year: 2024, view: "parks" })).toBe("/kaynnit/magneettijahti");
     expect(createPublicVisitsHref({ year: 2024, month: 6, view: "parks" })).toBe(
-      "/kaynnit?view=parks",
+      "/kaynnit/magneettijahti",
     );
   });
 });

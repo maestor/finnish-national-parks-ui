@@ -54,7 +54,7 @@ export const Header = () => {
   const pathname = usePathname();
   const normalizedPathname = normalizeAppPath(pathname);
   const isControlPanel = appRoutePatterns.isControlPanelPath(pathname);
-  const isPublicVisitsPage = normalizedPathname === appRoutes.visits;
+  const isPublicVisitsPath = appRoutePatterns.isVisitsPath(pathname);
   const isPublicTripsPath = appRoutePatterns.isTripsPath(pathname);
   const isDateRangeReviewSharePage = appRoutePatterns.isDateRangeReviewSharePath(pathname);
   const isYearReviewSharePage = appRoutePatterns.isYearReviewSharePath(pathname);
@@ -229,8 +229,13 @@ export const Header = () => {
       {
         href: appRoutes.visits,
         label: t("nav.visits"),
-        isCurrent: isPublicVisitsPage,
-        ariaCurrent: isPublicVisitsPage ? "page" : undefined,
+        isCurrent: isPublicVisitsPath,
+        ariaCurrent:
+          normalizedPathname === appRoutes.visits
+            ? "page"
+            : isPublicVisitsPath
+              ? "location"
+              : undefined,
       },
       {
         href: appRoutes.trips,
@@ -264,7 +269,7 @@ export const Header = () => {
       auth.isAuthenticated,
       isControlPanel,
       isPublicTripsPath,
-      isPublicVisitsPage,
+      isPublicVisitsPath,
       normalizedPathname,
       t,
     ],

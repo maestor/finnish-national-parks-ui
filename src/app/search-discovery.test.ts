@@ -77,6 +77,8 @@ describe("search discovery", () => {
       "https://reissuvihko.example.com/",
       "https://reissuvihko.example.com/paikat",
       "https://reissuvihko.example.com/kaynnit",
+      "https://reissuvihko.example.com/kaynnit/kartta",
+      "https://reissuvihko.example.com/kaynnit/magneettijahti",
       "https://reissuvihko.example.com/retket",
       "https://reissuvihko.example.com/reissusuunnittelu",
       "https://reissuvihko.example.com/paikka/nuuksio",
@@ -101,7 +103,7 @@ describe("search discovery", () => {
   it("keeps the public entry pages when there are no parks or trips", async () => {
     vi.mocked(fetchMapSummary).mockResolvedValue(createMapSummary([]));
     vi.mocked(fetchPublicTripArchive).mockResolvedValue({ trips: [], nextCursor: null, total: 0 });
-    expect(await sitemap()).toHaveLength(5);
+    expect(await sitemap()).toHaveLength(7);
   });
 
   it("does not hide an archive failure after reading the catalogue", async () => {
@@ -123,7 +125,8 @@ describe("search discovery", () => {
     const variants = [
       ["/paikat?filter=national-park&visitStatus=visited&park=pallas", "/paikat"],
       ["/paikka/pallas?visit=42#visit-history", "/paikka/pallas"],
-      ["/kaynnit?view=map&year=2026&month=7", "/kaynnit"],
+      ["/kaynnit?year=2026&month=7", "/kaynnit"],
+      ["/kaynnit/kartta?year=2026", "/kaynnit/kartta"],
     ] as const;
 
     for (const [pagePath, canonicalPath] of variants) {

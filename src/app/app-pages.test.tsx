@@ -15,6 +15,15 @@ import HomePage, { generateMetadata as generateHomeMetadata } from "./(user)/[[.
 import PublicDateRangeReviewPage, {
   generateMetadata as generatePublicDateRangeReviewMetadata,
 } from "./(user)/date-range-review/share/[shareId]/page";
+import PublicVisitsMapPage, {
+  generateMetadata as generatePublicVisitsMapMetadata,
+} from "./(user)/kaynnit/kartta/page";
+import PublicVisitsMagnetHuntPage, {
+  generateMetadata as generatePublicVisitsMagnetHuntMetadata,
+} from "./(user)/kaynnit/magneettijahti/page";
+import PublicVisitsPage, {
+  generateMetadata as generatePublicVisitsMetadata,
+} from "./(user)/kaynnit/page";
 import UserLayout from "./(user)/layout";
 import PublicMapError from "./(user)/paikat/[[...path]]/error";
 import ParksMapPage, {
@@ -34,9 +43,6 @@ import PublicTripsPage, {
 import TripPlannerRoutePage, {
   generateMetadata as generateTripPlannerMetadata,
 } from "./(user)/trip-planner/page";
-import PublicVisitsPage, {
-  generateMetadata as generatePublicVisitsMetadata,
-} from "./(user)/visits/page";
 import PublicYearReviewPage, {
   generateMetadata as generatePublicYearReviewMetadata,
 } from "./(user)/year-review/share/[shareId]/page";
@@ -132,6 +138,9 @@ vi.mock("next/navigation", () => ({
   unstable_rethrow: () => undefined,
   useRouter: () => ({ push: vi.fn() }),
   notFound: mockNotFound,
+  permanentRedirect: (path: string) => {
+    throw new Error(`NEXT_REDIRECT:${path}`);
+  },
 }));
 
 vi.mock("@/components/map/park-explorer", () => ({
@@ -977,7 +986,7 @@ describe("App pages", () => {
     );
     expect(screen.getByRole("link", { name: /home.statistics.magnetHunt/ })).toHaveAttribute(
       "href",
-      "/kaynnit?view=parks",
+      "/kaynnit/magneettijahti",
     );
     const special = screen.getByRole("region", { name: "home.specialVisit.title" });
     expect(screen.getByRole("link", { name: "Tuttu puisto" })).toHaveAttribute(
@@ -2051,8 +2060,8 @@ describe("App pages", () => {
       });
 
     await renderPublicRoute(
-      await PublicVisitsPage({
-        searchParams: Promise.resolve({ view: "map", year: "2024", month: "6" }),
+      await PublicVisitsMapPage({
+        searchParams: Promise.resolve({ year: "2024", month: "6" }),
       }),
     );
 
@@ -2081,14 +2090,44 @@ describe("App pages", () => {
     );
   });
 
-  it("builds translated metadata for the public visits page", async () => {
-    await expect(generatePublicVisitsMetadata()).resolves.toEqual(
-      createExpectedShareMetadata("visits.title", {
-        pagePath: "/kaynnit",
-        description: "metadata.visitsDescription",
-      }),
+  it("renders Magneettijahti from its direct route", async () => {
+    vi.mocked(apiPublicFetch)
+      .mockResolvedValueOnce({ visits: [timelineVisit] })
+      .mockResolvedValueOnce({ parks: [] });
+
+    await renderPublicRoute(await PublicVisitsMagnetHuntPage());
+
+    expect(apiPublicFetch).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("public-visits-timeline")).toHaveTextContent(
+      "total:1|filtered:1|year:all|month:all|error:none|view:parks|markers:0|top:none",
     );
   });
+
+  it.each([
+    ["map", "/kaynnit/kartta?year=2024"],
+    ["parks", "/kaynnit/magneettijahti"],
+  ])("redirects saved visits links for %s", async (view, destination) => {
+    await expect(
+      PublicVisitsPage({ searchParams: Promise.resolve({ view, year: "2024", month: "6" }) }),
+    ).rejects.toThrow(`NEXT_REDIRECT:${destination}`);
+    expect(apiPublicFetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [generatePublicVisitsMetadata, "visits.title", "/kaynnit"],
+    [generatePublicVisitsMapMetadata, "visits.views.map", "/kaynnit/kartta"],
+    [generatePublicVisitsMagnetHuntMetadata, "visits.views.parks", "/kaynnit/magneettijahti"],
+  ])(
+    "builds translated metadata for each public visits route",
+    async (generateMetadata, title, pagePath) => {
+      await expect(generateMetadata()).resolves.toEqual(
+        createExpectedShareMetadata(title, {
+          pagePath,
+          description: "metadata.visitsDescription",
+        }),
+      );
+    },
+  );
 
   it("calls notFound for malformed or missing date-range review shares", async () => {
     await expect(
