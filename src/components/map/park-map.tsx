@@ -503,6 +503,7 @@ export const ParkMap = ({
   toggleLabels,
   floatingControls,
 }: ParkMapProps) => {
+  const cluster = !onToggleRemoved;
   const initialBoundsRef = useRef<maplibregl.LngLatBoundsLike>(
     parks.length > 0 ? getBoundsForVisibleParks(parks) : FINLAND_BOUNDS,
   );
@@ -740,7 +741,7 @@ export const ParkMap = ({
     const cleanupCompactAttribution = initializeCompactAttribution(map, container);
 
     map.on("load", () => {
-      prepareMapPointIcon(map);
+      if (!cluster) prepareMapPointIcon(map);
       setIsMapLoaded(true);
     });
 
@@ -760,7 +761,7 @@ export const ParkMap = ({
       setIsUserLocationActive(false);
       setIsMapLoaded(false);
     };
-  }, [cancelClose]);
+  }, [cancelClose, cluster]);
 
   // Keep the shared point source and its single popup interaction path in sync.
   useEffect(() => {
@@ -774,11 +775,15 @@ export const ParkMap = ({
           ? removedSlugs?.has(park.slug)
             ? "#ef4444"
             : "#16a34a"
-          : getVisitStatusColor(park),
+          : park.visitedSummary.visited
+            ? "#128253"
+            : "#475569",
+        visited: park.visitedSummary.visited,
         id: park.slug,
         latitude: park.markerPoint.lat,
         longitude: park.markerPoint.lon,
       })),
+      { cluster },
     );
 
     return bindMapPointLayerEvents(map, {
@@ -814,6 +819,7 @@ export const ParkMap = ({
       },
     });
   }, [
+    cluster,
     parks,
     parksBySlug,
     isMapLoaded,
@@ -899,17 +905,19 @@ export const ParkMap = ({
         closeButton: false,
         closeOnClick: false,
         maxWidth: "280px",
-        offset: {
-          center: [0, 12],
-          top: [0, 0],
-          bottom: [0, -30],
-          left: [16, -16],
-          right: [-16, -16],
-          "top-left": [0, 0],
-          "top-right": [0, 0],
-          "bottom-left": [0, -32],
-          "bottom-right": [0, -32],
-        },
+        offset: onToggleRemoved
+          ? {
+              center: [0, 12],
+              top: [0, 0],
+              bottom: [0, -30],
+              left: [16, -16],
+              right: [-16, -16],
+              "top-left": [0, 0],
+              "top-right": [0, 0],
+              "bottom-left": [0, -32],
+              "bottom-right": [0, -32],
+            }
+          : 15,
       });
 
     popupRef.current = popup;
@@ -925,6 +933,7 @@ export const ParkMap = ({
     activeSlug,
     buildPopupContent,
     hoveredSlug,
+    onToggleRemoved,
     isMapLoaded,
     parksBySlug,
     pinMobileControlsToViewport,

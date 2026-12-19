@@ -7,14 +7,13 @@ export const MAP_POINT_ICON_ID = "public-map-pin";
 
 const MAP_POINT_ICON_SIZE = 48;
 
-export interface MapPointLayerPoint {
-  color: string;
-  id: string;
+export interface MapPointLayerPoint extends MapPointFeatureProperties {
   latitude: number;
   longitude: number;
 }
 
 interface MapPointFeatureProperties {
+  visited?: boolean;
   color: string;
   id: string;
 }
@@ -41,6 +40,7 @@ const createMapPointFeatureCollection = (
     id: point.id,
     properties: {
       color: point.color,
+      visited: point.visited,
       id: point.id,
     },
     geometry: {
@@ -55,7 +55,11 @@ const getPointSource = (map: maplibregl.Map): maplibregl.GeoJSONSource | undefin
   return source?.type === "geojson" ? (source as maplibregl.GeoJSONSource) : undefined;
 };
 
-export const syncMapPointLayer = (map: maplibregl.Map, points: MapPointLayerPoint[]) => {
+export const syncMapPointLayer = (
+  map: maplibregl.Map,
+  points: MapPointLayerPoint[],
+  { cluster = false } = {},
+) => {
   const data = createMapPointFeatureCollection(points);
   const source = getPointSource(map);
 
@@ -65,10 +69,75 @@ export const syncMapPointLayer = (map: maplibregl.Map, points: MapPointLayerPoin
     map.addSource(MAP_POINT_SOURCE_ID, {
       type: "geojson",
       data,
+      ...(cluster && {
+        cluster,
+        clusterRadius: 38,
+        clusterMaxZoom: 14,
+        clusterProperties: { visitedCount: ["+", ["case", ["get", "visited"], 1, 0]] },
+      }),
     });
   }
 
-  if (!map.getLayer(MAP_POINT_LAYER_ID)) {
+  if (map.getLayer(MAP_POINT_LAYER_ID)) return;
+
+  if (cluster) {
+    const grouped: maplibregl.ExpressionSpecification = ["has", "point_count"];
+    map.addLayer({
+      id: MAP_POINT_LAYER_ID,
+      type: "circle",
+      source: MAP_POINT_SOURCE_ID,
+      paint: {
+        "circle-radius": [
+          "case",
+          grouped,
+          ["step", ["get", "point_count"], 13, 10, 15, 100, 18],
+          ["boolean", ["feature-state", "selected"], false],
+          13,
+          10,
+        ],
+        "circle-color": [
+          "case",
+          grouped,
+          [
+            "case",
+            ["==", ["get", "visitedCount"], 0],
+            "#475569",
+            ["==", ["get", "visitedCount"], ["get", "point_count"]],
+            "#126748",
+            "#145ee0",
+          ],
+          ["get", "color"],
+        ],
+        "circle-stroke-width": 2,
+        "circle-stroke-color": "#ffffff",
+      },
+    });
+    const unvisited: maplibregl.ExpressionSpecification = [
+      "!",
+      ["any", grouped, ["get", "visited"]],
+    ];
+    map.addLayer({
+      id: "park-labels",
+      type: "symbol",
+      source: MAP_POINT_SOURCE_ID,
+      layout: {
+        "text-field": [
+          "case",
+          grouped,
+          ["to-string", ["get", "point_count"]],
+          ["get", "visited"],
+          "✓",
+          "◇",
+        ],
+        "text-font": ["Arial Bold"],
+        "text-size": ["case", unvisited, 17, 13],
+        "text-offset": ["case", unvisited, ["literal", [0, -0.13]], ["literal", [0, 0]]],
+        "text-allow-overlap": true,
+        "text-ignore-placement": true,
+      },
+      paint: { "text-color": "#ffffff" },
+    });
+  } else {
     map.addLayer({
       id: MAP_POINT_LAYER_ID,
       type: "symbol",
@@ -147,17 +216,6 @@ export const setMapPointSelection = (
   }
 };
 
-const getMapPointIdFromEvent = (
-  map: maplibregl.Map,
-  event: maplibregl.MapMouseEvent,
-): string | null => {
-  const feature = map.queryRenderedFeatures(event.point, {
-    layers: [MAP_POINT_LAYER_ID],
-  })[0];
-  const id = feature?.properties?.id;
-  return typeof id === "string" ? id : null;
-};
-
 export const bindMapPointLayerEvents = (
   map: maplibregl.Map,
   handlers: {
@@ -171,33 +229,53 @@ export const bindMapPointLayerEvents = (
   let hoveredPointId: string | null | undefined;
   const canvas = map.getCanvas();
 
-  const handleClick = (event: maplibregl.MapMouseEvent) => {
-    const id = getMapPointIdFromEvent(map, event);
-    if (id === null) {
-      handlers.onBackgroundClick();
-    } else {
+  const hit = (event: maplibregl.MapMouseEvent) =>
+    map.queryRenderedFeatures(event.point, { layers: [MAP_POINT_LAYER_ID] })[0];
+
+  let disposed = false;
+  const handleClick = async (event: maplibregl.MapMouseEvent) => {
+    const feature = hit(event);
+    const id = feature?.properties.id;
+    if (typeof id === "string") {
       handlers.onPointClick(id);
+      return;
+    }
+    handlers.onBackgroundClick();
+    const clusterId = feature?.properties.cluster_id;
+    if (typeof clusterId === "number" && feature.geometry.type === "Point") {
+      const [lng, lat] = feature.geometry.coordinates;
+      const zoom = await getPointSource(map)
+        ?.getClusterExpansionZoom(clusterId)
+        .catch(() => undefined);
+      if (!disposed && zoom !== undefined) map.easeTo({ center: [lng, lat], zoom });
     }
   };
 
   const updateHover = (id: string | null) => {
     if (id === hoveredPointId) return;
     hoveredPointId = id;
-    canvas.style.cursor = id === null ? "" : "pointer";
+
     if (id === null) {
       handlers.onPointLeave();
     } else {
       handlers.onPointEnter(id);
     }
   };
-  const handleMove = (event: maplibregl.MapMouseEvent) =>
-    updateHover(getMapPointIdFromEvent(map, event));
-  const handleOut = () => updateHover(null);
+  const handleMove = (event: maplibregl.MapMouseEvent) => {
+    const feature = hit(event);
+    canvas.style.cursor = feature ? "pointer" : "";
+    updateHover(feature?.properties.id ?? null);
+  };
+  const handleOut = () => {
+    canvas.style.cursor = "";
+    updateHover(null);
+  };
 
   map.on("click", handleClick);
   map.on("mousemove", handleMove);
   map.on("mouseout", handleOut);
   return () => {
+    disposed = true;
     map.off("click", handleClick);
     map.off("mousemove", handleMove);
     map.off("mouseout", handleOut);
