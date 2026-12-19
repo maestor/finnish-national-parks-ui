@@ -77,6 +77,11 @@ const parks: FilterableMapPark[] = [
   },
 ];
 
+const parkGroup = {
+  properties: { cluster_id: 42, point_count: 2 },
+  geometry: { type: "Point", coordinates: [23.3, 67.3] },
+};
+
 const triggerMapLoad = () => {
   act(() => {
     for (const handler of loadHandlers.splice(0)) {
@@ -237,7 +242,7 @@ const createMockMap = (container: HTMLElement) => {
     addLayer: vi.fn((layer: { id: string }) => {
       layers.add(layer.id);
     }),
-    queryRenderedFeatures: vi.fn(() => {
+    queryRenderedFeatures: vi.fn((): Array<typeof parkGroup | { properties: { id: string } }> => {
       if (!renderedPointSlug) {
         return [];
       }
@@ -303,6 +308,50 @@ describe("ParkMap", () => {
   afterEach(() => {
     vi.useRealTimers();
     document.body.innerHTML = "";
+  });
+
+  it("zooms to the split of a group without opening a park popup", async () => {
+    render(<ParkMap parks={parks} />);
+    triggerMapLoad();
+    expect(mapInstance?.addSource).toHaveBeenCalledWith(
+      "public-map-points",
+      expect.objectContaining({ cluster: true }),
+    );
+    mapInstance?.queryRenderedFeatures
+      .mockReturnValueOnce([parkGroup])
+      .mockReturnValueOnce([parkGroup]);
+    triggerMapEvent("mousemove");
+    expect(mapInstance?.getCanvas().style.cursor).toBe("pointer");
+    triggerMapEvent("click");
+    await vi.waitFor(() =>
+      expect(easeToMock).toHaveBeenCalledWith(
+        expect.objectContaining({ center: [23.3, 67.3], zoom: 8 }),
+      ),
+    );
+    expect(popupInstances).toHaveLength(0);
+  });
+
+  it("ignores a pending group zoom after filtering out its places", async () => {
+    const { rerender } = render(<ParkMap parks={parks} />);
+    triggerMapLoad();
+    mapInstance?.queryRenderedFeatures.mockReturnValueOnce([parkGroup]);
+    triggerMapEvent("click");
+    rerender(<ParkMap parks={[]} />);
+    await act(async () => {});
+    expect(easeToMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps singles selectable when a group no longer exists in the source", async () => {
+    render(<ParkMap parks={parks} />);
+    triggerMapLoad();
+    mapInstance
+      ?.getSource("public-map-points")
+      ?.getClusterExpansionZoom.mockRejectedValueOnce(new Error("Cluster not found"));
+    mapInstance?.queryRenderedFeatures.mockReturnValueOnce([parkGroup]);
+    await act(async () => triggerMapEvent("click"));
+    expect(easeToMock).not.toHaveBeenCalled();
+    triggerMapEvent("click", "hetta");
+    expect(screen.getByText("Hetta")).toBeInTheDocument();
   });
 
   it("renders map container with accessible label", () => {

@@ -373,7 +373,7 @@ MapLibre GL v6 ships ESM-only and cannot auto-detect its worker URL inside the N
 
 ### Public result-map point rendering
 
-The public catalogue map (`/paikat`), visits map (`/kaynnit/kartta`), and trip-planner result map share the point-layer adapter in `src/components/map/map-point-layer.ts`. Visible places are one unclustered GeoJSON source rendered by a reusable MapLibre pin layer; they are not individual DOM markers or one popup per place. Each map keeps at most one active popup and updates the source data when filters or results change.
+The public catalogue map (`/paikat`), visits map (`/kaynnit/kartta`), and trip-planner result map share the point-layer adapter in `src/components/map/map-point-layer.ts`. Each map uses one GeoJSON source. Only the public catalogue enables MapLibre clustering. Numbered circles count filtered places (green for visited, slate for unvisited, blue for a mix). Selecting a group zooms to its next split. Single places use a checkmark or outlined diamond. The other maps and the admin catalogue keep individual pins. Each map keeps at most one active popup and updates the source data when filters or results change.
 
 Canvas points are not individually keyboard-focusable. The header park search, visits-map result list, and trip-planner result list remain the accessible searchable or link-based alternatives for selecting a place. Trip-planner origin and destination pins remain small DOM markers because they are fixed endpoints, not catalogue-sized result sets.
 
