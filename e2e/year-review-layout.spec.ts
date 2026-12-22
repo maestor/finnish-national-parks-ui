@@ -110,6 +110,24 @@ for (const [width, colorScheme] of [
           expect(bounds[index].top).toBeGreaterThan(bounds[index - 1].bottom);
         }
       }
+      const photos = story.locator("img:visible");
+      expect(await photos.count()).toBeGreaterThan(2);
+      for (const photo of await photos.all()) {
+        await expect(photo).toHaveCSS("object-fit", "cover");
+        expect(
+          await photo.evaluate((image) => {
+            const frame = image.parentElement;
+            if (!frame) throw new Error("Missing photo frame");
+            const style = getComputedStyle(image);
+            return (
+              image.clientWidth === frame.clientWidth &&
+              image.clientHeight === frame.clientHeight &&
+              style.padding === "0px"
+            );
+          }),
+          "photo fills the frame without padding",
+        ).toBe(true);
+      }
       const cards = story.getByRole("article");
       expect(await cards.count()).toBeGreaterThan(2);
       const rows = await cards.evaluateAll((elements) =>

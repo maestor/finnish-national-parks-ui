@@ -845,7 +845,7 @@ describe("YearReviewStory", () => {
     expect(screen.queryByText("Käynti 12. kesäkuuta 2025")).not.toBeInTheDocument();
   });
 
-  it("uses a portrait-friendly image treatment for tall featured photos", () => {
+  it("fills the frame while keeping the portrait milestone layout", () => {
     render(<YearReviewStory story={portraitMilestoneStory} mode="preview" />);
 
     expect(
@@ -853,7 +853,7 @@ describe("YearReviewStory", () => {
     ).toHaveAttribute("data-story-layout", "portrait-split");
     expect(screen.getByRole("img", { name: "Pystysuuntainen kuva" })).toHaveAttribute(
       "data-class-name",
-      expect.stringContaining("object-contain"),
+      expect.stringContaining("object-cover"),
     );
     expect(screen.getByRole("img", { name: "Pystysuuntainen kuva" })).toHaveAttribute(
       "data-src",

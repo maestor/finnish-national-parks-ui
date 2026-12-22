@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
 import { PUBLIC_PANEL_CLASS_NAME } from "@/components/layout/public-page-styles";
 import {
   getMediaRevealClassName,
@@ -209,31 +208,24 @@ const isPortraitStoryImage = (image: YearReviewStoryImage) => {
 interface StoryFeaturedImagePanelProps {
   active: boolean;
   alt: string;
-  children?: ReactNode;
   delayMs: number;
   image: YearReviewStoryImage;
-  landscapeImageClassName: string;
-  portraitImageClassName?: string;
   resolution?: "full" | "thumb";
   sizes: string;
   shouldAnimateEntry: boolean;
-  wrapperClassName?: string;
+  wrapperClassName: string;
 }
 
 const StoryFeaturedImagePanel = ({
   active,
   alt,
-  children,
   delayMs,
   image,
-  landscapeImageClassName,
-  portraitImageClassName,
   resolution = "full",
   sizes,
   shouldAnimateEntry,
   wrapperClassName,
 }: StoryFeaturedImagePanelProps) => {
-  const isPortrait = isPortraitStoryImage(image);
   const dimensions =
     resolution === "thumb" ? getStoryThumbDimensions(image) : getStoryImageDimensions(image);
 
@@ -242,7 +234,6 @@ const StoryFeaturedImagePanel = ({
       className={cn(
         "relative overflow-hidden rounded-3xl border border-border bg-control shadow-[0_24px_56px_rgba(var(--shadow-rgb),0.24)]",
         getMediaRevealClassName(shouldAnimateEntry),
-        isPortrait && "mx-auto w-full max-w-96 bg-control",
         wrapperClassName,
       )}
       style={getRevealStyle(shouldAnimateEntry, delayMs)}
@@ -255,15 +246,11 @@ const StoryFeaturedImagePanel = ({
         sizes={sizes}
         unoptimized={resolution === "thumb"}
         className={cn(
-          "w-full motion-safe:transition-transform motion-safe:duration-1000 motion-safe:ease-out",
-          isPortrait
-            ? (portraitImageClassName ?? "h-112 object-contain p-3")
-            : landscapeImageClassName,
-          !isPortrait && (active ? "motion-safe:scale-100" : "motion-safe:scale-105"),
+          "h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-1000 motion-safe:ease-out",
+          active ? "motion-safe:scale-100" : "motion-safe:scale-105",
         )}
       />
       <div className="absolute inset-0 bg-gradient-to-t from-hero/84 via-hero/16 to-transparent" />
-      {children}
     </div>
   );
 };
@@ -577,12 +564,10 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                           }
                           delayMs={300}
                           image={card.featuredImage}
-                          landscapeImageClassName="h-72 object-cover sm:h-80"
-                          portraitImageClassName="h-104 object-contain p-3"
                           sizes="(min-width: 1024px) 28rem, 100vw"
                           resolution="full"
                           shouldAnimateEntry={shouldAnimateCardEntry}
-                          wrapperClassName="lg:max-w-none"
+                          wrapperClassName="mx-auto h-104 w-full max-w-96 lg:max-w-none"
                         />
                       ) : null}
 
@@ -637,7 +622,7 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                           }
                           delayMs={300}
                           image={card.featuredImage}
-                          landscapeImageClassName="h-72 object-cover sm:h-80"
+                          wrapperClassName="h-72 sm:h-80"
                           sizes="(min-width: 1024px) 28rem, 100vw"
                           shouldAnimateEntry={shouldAnimateCardEntry}
                         />
@@ -677,8 +662,11 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                           alt={getPhotoHighlightImageAlt(card, t("story.photoHeading"))}
                           delayMs={260}
                           image={card.featuredImage}
-                          landscapeImageClassName="h-80 object-cover sm:h-96"
-                          portraitImageClassName="h-112 object-contain p-3 sm:h-120"
+                          wrapperClassName={
+                            isPortraitStoryImage(card.featuredImage)
+                              ? "mx-auto h-112 w-full max-w-96 sm:h-120"
+                              : "h-80 sm:h-96"
+                          }
                           sizes="(min-width: 1024px) 32rem, 100vw"
                           shouldAnimateEntry={shouldAnimateCardEntry}
                         />
@@ -857,7 +845,7 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                         "grid gap-3",
                         getRevealClassName(shouldAnimateCardEntry),
                         tripHasPortraitFeaturedImage
-                          ? "lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] lg:items-start"
+                          ? "lg:grid-cols-[minmax(0,1.22fr)_minmax(0,0.78fr)] lg:items-start"
                           : card.featuredImage
                             ? "lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]"
                             : "lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]",
@@ -906,28 +894,17 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                         </div>
                       </div>
 
-                      {tripHasPortraitFeaturedImage && card.featuredImage ? (
+                      {card.featuredImage ? (
                         <StoryFeaturedImagePanel
                           active={isActive}
                           alt={card.featuredImage.alt ?? card.trip.name}
                           delayMs={300}
                           image={card.featuredImage}
-                          landscapeImageClassName="h-80 object-cover"
-                          portraitImageClassName="h-104 object-contain p-3"
-                          sizes="(min-width: 1024px) 28rem, 100vw"
-                          shouldAnimateEntry={shouldAnimateCardEntry}
-                          wrapperClassName="lg:max-w-none"
-                        />
-                      ) : null}
-
-                      {card.featuredImage && !tripHasPortraitFeaturedImage ? (
-                        <StoryFeaturedImagePanel
-                          active={isActive}
-                          alt={card.featuredImage.alt ?? card.trip.name}
-                          delayMs={300}
-                          image={card.featuredImage}
-                          landscapeImageClassName="h-80 object-cover"
-                          portraitImageClassName="h-112 object-contain p-3"
+                          wrapperClassName={
+                            tripHasPortraitFeaturedImage
+                              ? "mx-auto h-104 w-full max-w-96 lg:max-w-none"
+                              : "h-80"
+                          }
                           sizes="(min-width: 1024px) 28rem, 100vw"
                           shouldAnimateEntry={shouldAnimateCardEntry}
                         />
@@ -980,12 +957,10 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                                   }
                                   delayMs={180 + parkIndex * 90}
                                   image={parkMoment.featuredImage}
-                                  landscapeImageClassName="h-72 object-cover"
-                                  portraitImageClassName="h-72 object-contain p-3"
                                   resolution="thumb"
                                   sizes="(min-width: 1280px) 20rem, (min-width: 768px) 24rem, 100vw"
                                   shouldAnimateEntry={shouldAnimateCardEntry}
-                                  wrapperClassName="max-w-none rounded-none border-0 bg-transparent shadow-none"
+                                  wrapperClassName="h-72 rounded-none border-0 bg-transparent shadow-none"
                                 />
                               ) : null}
                             </div>
