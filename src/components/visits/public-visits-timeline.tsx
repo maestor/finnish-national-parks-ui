@@ -48,6 +48,35 @@ import { appRoutes, publicVisitsRoutes } from "@/lib/routes";
 import { LazyVisitsMap } from "./lazy-visits-map";
 import { PublicVisitedNationalParks } from "./public-visited-national-parks";
 
+const TimelineCover = ({
+  image,
+  loading,
+}: {
+  image: NonNullable<PublicVisitTimelineVisitItem["visit"]["featuredImage"]>;
+  loading: "eager" | "lazy";
+}) => {
+  const [failedUrl, setFailedUrl] = useState<string>();
+  return (
+    <picture>
+      {image.fullUrl && image.fullUrl !== failedUrl && (
+        <source
+          media="(min-resolution: 1.25dppx), (min-width: 430px)"
+          srcSet={`/_next/image?url=${encodeURIComponent(image.fullUrl)}&w=828&q=75`}
+        />
+      )}
+      <Image
+        src={image.url}
+        alt=""
+        fill
+        unoptimized
+        loading={loading}
+        onError={() => setFailedUrl(image.fullUrl)}
+        className={`object-cover ${MEMORY_CARD_IMAGE_HOVER_CLASS_NAME}`}
+      />
+    </picture>
+  );
+};
+
 interface PublicVisitsTimelineProps {
   availableYears: number[];
   error?: string | null;
@@ -378,14 +407,7 @@ const PublicVisitsTimelineContent = ({
     );
     return image ? (
       <div className="relative aspect-video overflow-hidden bg-muted">
-        <Image
-          src={image.url}
-          alt=""
-          fill
-          unoptimized
-          loading={imageLoading}
-          className={`object-cover ${MEMORY_CARD_IMAGE_HOVER_CLASS_NAME}`}
-        />
+        <TimelineCover image={image} loading={imageLoading} />
         {header}
         <ParkTypeBadge
           label={visit.park.typeLabel}

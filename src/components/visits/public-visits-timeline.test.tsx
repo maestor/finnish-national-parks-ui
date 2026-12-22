@@ -200,7 +200,10 @@ describe("PublicVisitsTimeline", () => {
       [
         {
           ...visits[0],
-          featuredImage: { url: "https://example.test/loose-thumb.jpg" },
+          featuredImage: {
+            url: "https://example.test/loose-thumb.jpg",
+            fullUrl: "https://example.test/full.jpg",
+          },
           imageCount: 1,
         },
         {
@@ -218,6 +221,13 @@ describe("PublicVisitsTimeline", () => {
       "src",
       "https://example.test/loose-thumb.jpg",
     );
+    expect(looseLink.querySelector("source")).toHaveAttribute(
+      "srcset",
+      "/_next/image?url=https%3A%2F%2Fexample.test%2Ffull.jpg&w=828&q=75",
+    );
+    fireEvent.error(within(looseLink).getByAltText(""));
+    expect(looseLink.querySelector("source")).toBeNull();
+    expect(tripLink.querySelector("source")).toBeNull();
     expect(within(tripLink).getByAltText("")).toHaveAttribute(
       "src",
       "https://example.test/trip-thumb.jpg",
@@ -231,7 +241,7 @@ describe("PublicVisitsTimeline", () => {
       [looseLink, "15.6.2024"],
       [tripLink, "10.8.2024"],
     ] as const) {
-      const imageSurface = within(link).getByAltText("").parentElement;
+      const imageSurface = within(link).getByAltText("").closest<HTMLElement>(".aspect-video");
       if (!imageSurface) throw new Error("Missing visit image surface");
       expect(within(imageSurface).getByText(date)).toBeVisible();
       expect(within(link).getByText("visits.item.viewVisit")).toHaveClass("sr-only");
