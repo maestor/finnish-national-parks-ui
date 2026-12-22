@@ -284,6 +284,7 @@ Public API terminology and access caveat:
 - During local `next dev`, stable backend media URLs resolve through `localhost`; `next.config.ts` enables `images.dangerouslyAllowLocalIP` only in development so the optimizer can reach the local API. Production keeps the private-IP SSRF guard enabled.
 - `next.config.ts` keeps optimized-image cache entries alive for at least 31 days (`images.minimumCacheTTL = 2678400`) and constrains generated widths/qualities to the app's actual usage (`deviceSizes`, `imageSizes`, `qualities`, `formats`) so Vercel does not generate unnecessary variants.
 - Small local social icons, park logos, backend-provided visit thumbnail URLs, and compact review-story grid media opt out of Vercel optimization with `unoptimized` because they are already tiny or pre-sized. Full review-story media uses responsive Next image variants with explicit `sizes` values.
+- On `/kaynnit`, screens at least 430 CSS pixels wide or at least 1.25 dppx use one cached 828px, quality-75 Next.js variant from the first photo’s `fullUrl`. Smaller standard-density screens, older timeline payloads and optimizer failures use the original thumbnail. The first two photos load eagerly and the rest load lazily. Deploy the API first and refresh `public-visits` to expose the new URLs.
 - Keep large lightbox images optimized; stable application media URLs make the public read-model payloads safe to cache without making the bucket public.
 - If the backend moves image hosting or its public origin, update `next.config.ts` and this note in the same change. Do not widen the allowlist with wildcards.
 
@@ -299,7 +300,7 @@ reject extra path segments.
 | --- | --- | --- |
 | Home | `GET /api/home-summary` | Cache under `home-summary`. This one read supplies catalog progress, magnet progress, and latest and curated memory previews. |
 | Map | `GET /api/map-summary` | Cache under `map-summary`. The latest-visit link uses `lastVisitId` from the same result as the summary date. |
-| Visits | `GET /api/visits-timeline` | Cache under `public-visits`. The map and visited national parks views also read map summary. Timeline cards use the first ordered thumbnail and show linked trails alongside the linked-area summary or free-text target. Expanded content loads on demand. |
+| Visits | `GET /api/visits-timeline` | Cache under `public-visits`. The map and visited national parks views also read map summary. Timeline cards use the first ordered photo and show linked trails alongside the linked-area summary or free-text target. Expanded content loads on demand. |
 | Trip archive | `GET /api/trips/archive` | Cache the first page under `public-trips`. Further pages load through the cursor-based archive proxy. Back navigation restores the loaded list and position without persisting media URLs. |
 | Park detail | `GET /api/parks/{slug}` and `GET /api/parks/{slug}/visits` | Cache public reads under `public-park:{slug}`. Weather loads separately after hydration through the same-origin proxy with `no-store`. |
 | Trip detail | `GET /api/trips/slug/{slug}` | Cache public details under `public-trip:{slug}`. Route geometry and private, no-store gallery pages load separately. |

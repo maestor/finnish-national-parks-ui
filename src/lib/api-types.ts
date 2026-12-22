@@ -4301,6 +4301,8 @@ export interface paths {
                                 featuredImage: {
                                     /** Format: uri */
                                     url: string;
+                                    /** Format: uri */
+                                    fullUrl?: string;
                                 } | null;
                                 /** Format: date-time */
                                 createdAt: string;
