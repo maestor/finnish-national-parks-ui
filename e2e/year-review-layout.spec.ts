@@ -53,6 +53,20 @@ for (const [width, colorScheme] of [
       await page.goto("/hallinta/vuosikatsaus?year=2026");
       const story = page.locator('[data-testid="year-review-story"]:visible');
       await expect(story).toBeVisible();
+      // Reduced motion shows the breakdown even before the slide becomes active.
+      const seasons = story
+        .getByRole("list", { name: "Käynnit vuodenajoittain" })
+        .getByRole("listitem");
+      await expect(seasons).toHaveCount(4);
+      for (const season of await seasons.all()) {
+        const percentage = Number((await season.textContent())?.match(/(\d+)%/)?.[1]);
+        const fill = await season.locator('div[aria-hidden="true"]').evaluate((track) => {
+          const bar = track.firstElementChild;
+          if (!bar) throw new Error("Missing seasonal bar");
+          return (100 * bar.getBoundingClientRect().width) / track.getBoundingClientRect().width;
+        });
+        expect(Math.abs(fill - percentage)).toBeLessThan(0.51);
+      }
       const intro = story.locator('[data-card-index="0"]');
       const tripLabel = intro.getByText("Retkiä yhteensä", { exact: true });
       const tripTotal = (await tripLabel.locator("..").locator("p").last().textContent()) ?? "";

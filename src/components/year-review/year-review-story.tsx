@@ -1,12 +1,20 @@
 "use client";
 
 import {
+  ArrowUpRight,
   CalendarDays,
   Camera,
   Compass,
+  Flag,
+  Footprints,
+  type LucideIcon,
+  Magnet,
   MapPinned,
   Route,
   Sparkles,
+  Sunrise,
+  Sunset,
+  TentTree,
   Trees,
   Trophy,
 } from "lucide-react";
@@ -18,7 +26,6 @@ import {
   getRevealClassName,
   getRevealStyle,
   getReviewStoryParkGridClassName,
-  REVIEW_STORY_METRIC_TILE_CLASS_NAME as METRIC_TILE_CLASS_NAME,
   ReviewStoryFooter,
   ReviewStoryPlaceCard,
   ReviewStorySectionHeader,
@@ -34,7 +41,7 @@ import { cn } from "@/lib/cn";
 import { formatFinnishDateRange, formatFinnishLongDate } from "@/lib/fi-date";
 import { getVisitAreas, getVisitTrails } from "@/lib/public-visits";
 import { appRoutes } from "@/lib/routes";
-import { SEASON_EMOJIS } from "@/lib/seasons";
+import { getVisitSeason, SEASON_EMOJIS } from "@/lib/seasons";
 import type {
   YearReviewCard,
   YearReviewMostVisitedPark,
@@ -44,6 +51,8 @@ import type {
   YearReviewStoryImage,
 } from "@/lib/year-review";
 import { getYearReviewSteps, type YearReviewStep } from "@/lib/year-review";
+import { Lakeshore } from "./lakeshore";
+import { SeasonMagnet } from "./season-magnet";
 import { VisitMap } from "./visit-map";
 
 interface YearReviewStoryProps {
@@ -73,30 +82,12 @@ const formatWeekday = (weekday: number) =>
 
 const getSeasonLabelKey = (season: YearReviewSeason) => `seasons.${season}` as const;
 
-const SEASON_CARD_META: Record<
-  YearReviewSeason,
-  {
-    barClassName: string;
-    emoji: string;
-  }
-> = {
-  spring: {
-    barClassName: "bg-emerald-300",
-    emoji: SEASON_EMOJIS.spring,
-  },
-  summer: {
-    barClassName: "bg-amber-300",
-    emoji: SEASON_EMOJIS.summer,
-  },
-  autumn: {
-    barClassName: "bg-amber-600",
-    emoji: SEASON_EMOJIS.autumn,
-  },
-  winter: {
-    barClassName: "bg-sky-300",
-    emoji: SEASON_EMOJIS.winter,
-  },
-};
+const seasonBars = {
+  spring: "bg-emerald-700 dark:bg-emerald-300",
+  summer: "bg-yellow-700 dark:bg-amber-300",
+  autumn: "bg-orange-800 dark:bg-orange-400",
+  winter: "bg-sky-700 dark:bg-sky-300",
+} satisfies Record<YearReviewSeason, string>;
 
 const findProfileCard = (story: YearReviewStoryData): YearReviewProfileCard | null =>
   story.cards.find((card): card is YearReviewProfileCard => card.kind === "profile") ?? null;
@@ -106,30 +97,141 @@ const REPEAT_SPOTLIGHT_MIN_VISITS = 3;
 const getSummaryHighlights = (story: YearReviewStoryData) => [
   {
     labelKey: "stats.trips",
+    icon: Route,
     value: story.summary.tripCount ?? null,
   },
   {
     labelKey: "stats.visits",
+    icon: Footprints,
     value: story.summary.visitCount,
   },
   {
     labelKey: "stats.newParks",
+    icon: Trees,
     value: story.summary.newParkCount,
   },
   {
     labelKey: "stats.images",
+    icon: Camera,
     value: story.summary.imageCount,
   },
   {
     labelKey: "stats.activeMonths",
+    icon: CalendarDays,
     value: story.summary.activeMonthCount,
   },
 ];
 
-const getIntroHighlights = (story: YearReviewStoryData) =>
-  getSummaryHighlights(story)
-    .filter((item) => item.labelKey !== "stats.visits")
-    .slice(0, 3);
+const Highlights = ({ story, intro = false }: { story: YearReviewStoryData; intro?: boolean }) => {
+  const t = useTranslations("yearReview");
+  const items = getSummaryHighlights(story);
+  return (
+    <div
+      className={cn("grid gap-x-3 gap-y-5", intro ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-5")}
+    >
+      {items
+        .filter(
+          (item) =>
+            !intro || (item.labelKey !== "stats.visits" && item.labelKey !== "stats.activeMonths"),
+        )
+        .map(({ labelKey, value, icon: Icon }) => (
+          <div
+            key={labelKey}
+            className={cn(
+              "row-span-2 grid grid-rows-subgrid gap-1 text-center",
+              !intro && "last:col-span-2 sm:last:col-span-1",
+            )}
+          >
+            <p className="flex flex-col items-center gap-2 text-sm font-medium text-muted-foreground [overflow-wrap:anywhere]">
+              <Icon
+                aria-hidden="true"
+                className="size-10 rounded-full bg-primary/10 p-2 text-primary sm:size-12 sm:p-2.5"
+              />
+              {t(labelKey)}
+            </p>
+            <p
+              className={cn(
+                "font-black tracking-tight",
+                value !== null ? "text-3xl sm:text-4xl" : "text-sm",
+              )}
+            >
+              {value ?? t("story.notAvailable")}
+            </p>
+          </div>
+        ))}
+    </div>
+  );
+};
+
+const FeatureStat = ({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: number;
+}) => (
+  <div className="grid grid-cols-[auto_1fr] items-center gap-x-3">
+    <Icon
+      aria-hidden="true"
+      className="row-span-2 size-12 rounded-full bg-primary/10 p-3 text-primary"
+    />
+    <p className="text-sm font-medium text-muted-foreground">{label}</p>
+    <p className="text-4xl font-black tracking-tight">{value}</p>
+  </div>
+);
+
+const TrailLandscape = ({ scene }: { scene: "first-visit" | "last-visit" | "trip" }) => {
+  const evening = scene === "last-visit";
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 540 110"
+      preserveAspectRatio="xMidYMax slice"
+      className="absolute inset-x-0 bottom-0 h-24 w-full sm:h-28"
+    >
+      <circle cx="374" cy="50" r="31" fill={evening ? "#f49a77" : "#ffd278"} />
+      <path fill={evening ? "#987b99" : "#80b9ac"} d="M0 25Q70 7 162 44T350 50T540 26V110H0Z" />
+      <path fill={evening ? "#53567a" : "#438781"} d="M0 35Q95 76 189 52T371 63T540 44V110H0Z" />
+      <path
+        fill={evening ? "#293954" : "#1d5b55"}
+        d="M0 55Q75 40 170 76Q270 99 366 77T540 51V110H0Z"
+      />
+      <path
+        fill="#ffe1a3"
+        d="M183 110Q201 91 290 87T312 63Q300 58 338 53Q311 58 326 63Q407 86 301 94Q251 98 246 110Z"
+      />
+      <g className={evening ? "text-slate-900" : "text-teal-950"} fill="currentColor">
+        <path d="M0 70L170 110H0ZM540 60L363 110H540Z" />
+        <path
+          d="M66 91L82 64H73L88 40H81L95 10L109 40H102L117 64H108L124 100Z
+               M108 98L121 80H114L126 62H120L134 33L148 62H142L154 80H147L160 108Z
+               M390 103L401 84H395L408 63H402L416 37L430 63H424L437 84H431L442 89Z
+               M423 95L438 61H429L444 38H437L451 6L465 38H458L473 61H464L479 79Z"
+        />
+        {scene === "trip" && (
+          <g transform="translate(270 11)">
+            <path stroke="currentColor" strokeWidth="4" strokeLinecap="round" d="M0 0V52" />
+            <path fill="#fcb553" d="M2 0L42 11L2 22Z" />
+          </g>
+        )}
+      </g>
+    </svg>
+  );
+};
+
+const StoryEmblem = ({ icon: Icon }: { icon: LucideIcon }) => (
+  <div
+    aria-hidden="true"
+    className="relative grid h-full min-h-52 place-items-center overflow-hidden bg-primary/5 text-primary"
+  >
+    <div className="absolute size-72 rounded-full border border-primary/15 shadow-[0_0_0_30px_var(--color-primary)] opacity-10" />
+    <div className="grid size-44 -rotate-6 place-items-center rounded-full border-2 border-dashed border-primary/50 outline-4 outline-offset-4 outline-primary/20">
+      <Icon className="size-24" strokeWidth={1.2} />
+    </div>
+  </div>
+);
 
 const getRepeatSpotlight = (
   mostVisitedPark: YearReviewMostVisitedPark | null,
@@ -250,7 +352,6 @@ const StoryFeaturedImagePanel = ({
           active ? "motion-safe:scale-100" : "motion-safe:scale-105",
         )}
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-hero/84 via-hero/16 to-transparent" />
     </div>
   );
 };
@@ -371,16 +472,19 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
           const entryState = getCardEntryState(cardKey);
           const shouldAnimateCardEntry = entryState === "entry";
           const hasCardBeenSeen = entryState !== "upcoming";
+          const hasLakeshore =
+            card.kind === "intro" || card.kind === "summary" || card.kind === "empty";
           const milestoneAreaCount =
             card.kind === "milestone" ? getVisitAreas(card.visit).length : 0;
-          const milestoneHasPortraitFeaturedImage =
-            card.kind === "milestone" &&
-            card.featuredImage !== null &&
-            isPortraitStoryImage(card.featuredImage);
-          const tripHasPortraitFeaturedImage =
-            card.kind === "trip-highlight" &&
-            card.featuredImage !== null &&
-            isPortraitStoryImage(card.featuredImage);
+          const isFeature =
+            card.kind === "milestone" ||
+            card.kind === "trip-highlight" ||
+            card.kind === "photo-highlight";
+          const portrait =
+            isFeature && card.featuredImage !== null && isPortraitStoryImage(card.featuredImage);
+          const photoLeft =
+            card.kind === "photo-highlight" ||
+            (card.kind === "milestone" && card.milestone === "first-visit");
 
           return (
             <section
@@ -395,7 +499,7 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
               className={cn(
                 CARD_CONTAINER_CLASS_NAME,
                 "theme-memory text-foreground",
-                card.kind === "visit-map" && "p-0 sm:p-0",
+                (card.kind === "visit-map" || isFeature) && "p-0 sm:p-0",
               )}
             >
               {card.kind !== "visit-map" && (
@@ -416,51 +520,38 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                 </div>
               )}
 
-              <div className={card.kind === "visit-map" ? "relative" : CARD_INNER_GRID_CLASS_NAME}>
+              {hasLakeshore === true && <Lakeshore evening={card.kind === "summary"} />}
+              <div
+                className={
+                  card.kind === "visit-map" || isFeature
+                    ? "relative"
+                    : cn(
+                        CARD_INNER_GRID_CLASS_NAME,
+                        hasLakeshore && "justify-center pb-40 sm:pb-52",
+                      )
+                }
+              >
                 {card.kind === "empty" && (
-                  <>
-                    <div
-                      className={cn("space-y-4", getRevealClassName(shouldAnimateCardEntry))}
-                      style={getRevealStyle(shouldAnimateCardEntry, 0)}
-                    >
-                      <div className={STORY_EYEBROW_BADGE_CLASS_NAME}>
-                        <Sparkles className="h-4 w-4" aria-hidden="true" />
-                        <span>{t("eyebrow")}</span>
-                      </div>
-                      <HeadingTag className="max-w-3xl text-4xl font-black tracking-tight text-foreground sm:text-6xl">
-                        {card.year}
-                      </HeadingTag>
-                      <div className="max-w-2xl space-y-3">
-                        <h3 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                          {t("story.emptyTitle")}
-                        </h3>
-                        <p className="text-sm leading-6 text-muted-foreground sm:text-base">
-                          {t("story.emptyDescription")}
-                        </p>
-                      </div>
+                  <div
+                    className={cn("space-y-4", getRevealClassName(shouldAnimateCardEntry))}
+                    style={getRevealStyle(shouldAnimateCardEntry, 0)}
+                  >
+                    <div className={STORY_EYEBROW_BADGE_CLASS_NAME}>
+                      <Sparkles className="h-4 w-4" aria-hidden="true" />
+                      <span>{t("eyebrow")}</span>
                     </div>
-
-                    <div
-                      className={cn(
-                        "grid gap-3 sm:grid-cols-3",
-                        getRevealClassName(shouldAnimateCardEntry),
-                      )}
-                      style={getRevealStyle(shouldAnimateCardEntry, 160)}
-                    >
-                      {getSummaryHighlights(story)
-                        .slice(0, 3)
-                        .map((item) => (
-                          <div key={item.labelKey} className={METRIC_TILE_CLASS_NAME}>
-                            <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                              {t(item.labelKey)}
-                            </p>
-                            <p className="mt-2 text-3xl font-black tracking-tight text-foreground">
-                              {item.value ?? t("story.notAvailable")}
-                            </p>
-                          </div>
-                        ))}
+                    <HeadingTag className="max-w-3xl text-4xl font-black tracking-tight text-foreground sm:text-6xl">
+                      {card.year}
+                    </HeadingTag>
+                    <div className="max-w-2xl space-y-3">
+                      <h3 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                        {t("story.emptyTitle")}
+                      </h3>
+                      <p className="text-sm leading-6 text-muted-foreground sm:text-base">
+                        {t("story.emptyDescription")}
+                      </p>
                     </div>
-                  </>
+                  </div>
                 )}
 
                 {card.kind === "intro" && (
@@ -483,7 +574,7 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
 
                     <div
                       className={cn(
-                        "grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.95fr)] lg:items-end",
+                        "grid gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-center",
                         getRevealClassName(shouldAnimateCardEntry),
                       )}
                       style={getRevealStyle(shouldAnimateCardEntry, 160)}
@@ -492,7 +583,7 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                         <p className="text-sm font-semibold uppercase tracking-[0.24em] text-muted-foreground">
                           {t("story.primaryStatLabel")}
                         </p>
-                        <div className="mt-3 flex items-end gap-3">
+                        <div className="mt-3 flex flex-wrap items-end gap-3">
                           <p className="text-7xl font-black tracking-[-0.04em] text-foreground sm:text-8xl">
                             {card.primaryStat.value}
                           </p>
@@ -502,239 +593,242 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                         </div>
                       </div>
 
-                      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
-                        {getIntroHighlights(story).map((item) => (
-                          <div key={item.labelKey} className={METRIC_TILE_CLASS_NAME}>
-                            <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                              {t(item.labelKey)}
-                            </p>
-                            <p className="mt-2 text-3xl font-black tracking-tight text-foreground">
-                              {item.value ?? t("story.notAvailable")}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
+                      <Highlights story={story} intro />
                     </div>
                   </>
                 )}
 
-                {card.kind === "milestone" && (
-                  <>
-                    <div
-                      className={getRevealClassName(shouldAnimateCardEntry)}
-                      style={getRevealStyle(shouldAnimateCardEntry, 0)}
-                    >
-                      <ReviewStorySectionHeader
-                        badge={
-                          card.milestone === "first-visit"
-                            ? t("story.firstVisitTitle")
-                            : t("story.lastVisitTitle")
-                        }
-                        icon={<CalendarDays className="h-5 w-5" aria-hidden="true" />}
-                        title={
-                          <h3 className="max-w-3xl text-3xl font-black tracking-tight text-foreground sm:text-5xl">
-                            {card.visit.park.name}
-                          </h3>
-                        }
-                        caption={formatVisitDate(card.visit.visitedOn)}
-                      />
-                    </div>
-
+                {isFeature === true && (
+                  <div
+                    className={cn(
+                      "grid lg:min-h-128 [overflow-wrap:anywhere]",
+                      photoLeft ? "lg:grid-cols-[46%_54%]" : "lg:grid-cols-[54%_46%]",
+                    )}
+                    data-story-layout={
+                      portrait
+                        ? card.kind !== "trip-highlight"
+                          ? "portrait-split"
+                          : "portrait-media-right"
+                        : undefined
+                    }
+                  >
                     <div
                       className={cn(
-                        "grid gap-4",
-                        getRevealClassName(shouldAnimateCardEntry),
-                        milestoneHasPortraitFeaturedImage
-                          ? "lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] lg:items-start"
-                          : card.featuredImage
-                            ? "lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]"
-                            : "lg:grid-cols-[minmax(0,1fr)_minmax(0,0.82fr)]",
+                        "relative min-w-0",
+                        !photoLeft && "lg:order-last",
+                        card.kind === "photo-highlight" &&
+                          "bg-slate-950 px-2 py-6 before:absolute before:inset-x-2 before:top-2 before:h-2 before:bg-[repeating-linear-gradient(to_right,#d0ddd7_0_10px,transparent_10px_20px)] after:absolute after:inset-x-2 after:bottom-2 after:h-2 after:bg-[repeating-linear-gradient(to_right,#d0ddd7_0_10px,transparent_10px_20px)]",
                       )}
-                      data-story-layout={
-                        milestoneHasPortraitFeaturedImage ? "portrait-split" : undefined
-                      }
-                      style={getRevealStyle(shouldAnimateCardEntry, 180)}
-                    >
-                      {milestoneHasPortraitFeaturedImage && card.featuredImage ? (
-                        <StoryFeaturedImagePanel
-                          active={isActive}
-                          alt={
-                            card.featuredImage.alt ??
-                            `${card.visit.park.name}, ${formatVisitDate(card.visit.visitedOn)}`
-                          }
-                          delayMs={300}
-                          image={card.featuredImage}
-                          sizes="(min-width: 1024px) 28rem, 100vw"
-                          resolution="full"
-                          shouldAnimateEntry={shouldAnimateCardEntry}
-                          wrapperClassName="mx-auto h-104 w-full max-w-96 lg:max-w-none"
-                        />
-                      ) : null}
-
-                      <div className="grid content-start gap-3">
-                        {milestoneAreaCount > 0 && (
-                          <div className={METRIC_TILE_CLASS_NAME}>
-                            <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                              {formatAreaLabel(milestoneAreaCount)}
-                            </p>
-                            <VisitAreaNames
-                              visit={card.visit}
-                              className="mt-2 block text-foreground"
-                              primaryClassName="text-xl font-semibold"
-                            />
-                          </div>
-                        )}
-                        <ReviewStoryTrails
-                          trails={getVisitTrails(card.visit)}
-                          className={METRIC_TILE_CLASS_NAME}
-                          variant="tile"
-                        />
-                        {card.visit.trip !== null && (
-                          <div className={METRIC_TILE_CLASS_NAME}>
-                            <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                              {t("story.tripLabel")}
-                            </p>
-                            <Link
-                              href={appRoutes.trip(card.visit.trip.slug)}
-                              className="mt-2 inline-flex text-xl font-semibold text-foreground underline decoration-input underline-offset-4 transition-colors hover:text-foreground"
-                            >
-                              {card.visit.trip.name}
-                            </Link>
-                          </div>
-                        )}
-
-                        <div className={METRIC_TILE_CLASS_NAME}>
-                          <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                            {t("stats.images")}
-                          </p>
-                          <p className="mt-2 text-4xl font-black tracking-tight text-foreground">
-                            {card.visit.imageCount}
-                          </p>
-                        </div>
-                      </div>
-
-                      {card.featuredImage && !milestoneHasPortraitFeaturedImage ? (
-                        <StoryFeaturedImagePanel
-                          active={isActive}
-                          alt={
-                            card.featuredImage.alt ??
-                            `${card.visit.park.name}, ${formatVisitDate(card.visit.visitedOn)}`
-                          }
-                          delayMs={300}
-                          image={card.featuredImage}
-                          wrapperClassName="h-72 sm:h-80"
-                          sizes="(min-width: 1024px) 28rem, 100vw"
-                          shouldAnimateEntry={shouldAnimateCardEntry}
-                        />
-                      ) : null}
-                    </div>
-                  </>
-                )}
-
-                {card.kind === "photo-highlight" && (
-                  <>
-                    <div
-                      className={getRevealClassName(shouldAnimateCardEntry)}
-                      style={getRevealStyle(shouldAnimateCardEntry, 0)}
-                    >
-                      <ReviewStorySectionHeader
-                        badge={t("story.photoTitle")}
-                        icon={<Camera className="h-5 w-5" aria-hidden="true" />}
-                        title={
-                          <h3 className="text-3xl font-black tracking-tight text-foreground sm:text-5xl">
-                            {t("story.photoHeading")}
-                          </h3>
-                        }
-                        caption={t("story.photoCaption", { count: card.totalImageCount })}
-                      />
-                    </div>
-
-                    <div
-                      className={cn(
-                        "grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-start",
-                        getRevealClassName(shouldAnimateCardEntry),
-                      )}
-                      style={getRevealStyle(shouldAnimateCardEntry, 180)}
                     >
                       {card.featuredImage ? (
                         <StoryFeaturedImagePanel
                           active={isActive}
-                          alt={getPhotoHighlightImageAlt(card, t("story.photoHeading"))}
-                          delayMs={260}
-                          image={card.featuredImage}
-                          wrapperClassName={
-                            isPortraitStoryImage(card.featuredImage)
-                              ? "mx-auto h-112 w-full max-w-96 sm:h-120"
-                              : "h-80 sm:h-96"
+                          alt={
+                            card.kind === "photo-highlight"
+                              ? getPhotoHighlightImageAlt(card, t("story.photoHeading"))
+                              : (card.featuredImage.alt ??
+                                (card.kind === "milestone"
+                                  ? `${card.visit.park.name}, ${formatVisitDate(card.visit.visitedOn)}`
+                                  : card.trip.name))
                           }
+                          delayMs={0}
+                          image={card.featuredImage}
                           sizes="(min-width: 1024px) 32rem, 100vw"
                           shouldAnimateEntry={shouldAnimateCardEntry}
+                          wrapperClassName={cn(
+                            "rounded-none border-0 shadow-none lg:absolute lg:inset-0 lg:h-auto",
+                            portrait ? "h-80 sm:h-112" : "h-60 sm:h-96",
+                            card.kind === "photo-highlight" && "lg:inset-x-2 lg:inset-y-6",
+                          )}
                         />
-                      ) : null}
-
-                      <div className="space-y-3">
-                        {card.visit ? (
-                          <>
-                            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                              {t("story.photoVisitTitle")}
-                            </p>
-                            <div className="space-y-2">
-                              <Link
-                                href={appRoutes.park(card.visit.park.slug)}
-                                className="text-2xl font-bold tracking-tight hover:underline"
-                              >
-                                {card.visit.park.name}
-                              </Link>
-                              <p className="text-sm text-muted-foreground">
+                      ) : (
+                        <StoryEmblem
+                          icon={
+                            card.kind === "milestone"
+                              ? TentTree
+                              : card.kind === "photo-highlight"
+                                ? Camera
+                                : Route
+                          }
+                        />
+                      )}
+                    </div>
+                    <div
+                      className={cn(
+                        "relative flex min-w-0 flex-col justify-center gap-6 p-6 sm:p-10",
+                        card.kind !== "photo-highlight" && "pb-28 sm:pb-32",
+                        getRevealClassName(shouldAnimateCardEntry),
+                      )}
+                      style={getRevealStyle(shouldAnimateCardEntry, 160)}
+                    >
+                      {card.kind === "milestone" && (
+                        <>
+                          <ReviewStorySectionHeader
+                            badge={
+                              card.milestone === "first-visit"
+                                ? t("story.firstVisitTitle")
+                                : t("story.lastVisitTitle")
+                            }
+                            icon={
+                              card.milestone === "first-visit" ? (
+                                <Sunrise aria-hidden="true" />
+                              ) : (
+                                <Sunset aria-hidden="true" />
+                              )
+                            }
+                            title={<h3>{card.visit.park.name}</h3>}
+                            caption={
+                              <time dateTime={card.visit.visitedOn}>
                                 {formatVisitDate(card.visit.visitedOn)}
-                              </p>
-                            </div>
-                            <div className="grid gap-3 sm:grid-cols-2">
-                              <div className={METRIC_TILE_CLASS_NAME}>
-                                <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                                  {t("story.photoVisitCount")}
+                              </time>
+                            }
+                          />
+                          <div className="grid gap-4 border-l-2 border-dashed border-primary/30 pl-5">
+                            {milestoneAreaCount > 0 && (
+                              <div>
+                                <p className="text-sm text-muted-foreground">
+                                  {formatAreaLabel(milestoneAreaCount)}
                                 </p>
-                                <p className="mt-2 text-4xl font-black tracking-tight text-foreground">
-                                  {card.visit.imageCount}
-                                </p>
+                                <VisitAreaNames
+                                  visit={card.visit}
+                                  className="block text-foreground"
+                                  primaryClassName="text-xl font-semibold"
+                                />
                               </div>
-                              <div className={METRIC_TILE_CLASS_NAME}>
-                                <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                                  {t("stats.images")}
-                                </p>
-                                <p className="mt-2 text-4xl font-black tracking-tight text-foreground">
-                                  {card.totalImageCount}
-                                </p>
-                              </div>
-                            </div>
-                            <VisitAreaNames
-                              visit={card.visit}
-                              label={formatAreaLabel}
-                              className="block text-sm text-muted-foreground"
+                            )}
+                            <ReviewStoryTrails
+                              trails={getVisitTrails(card.visit)}
+                              className="[&>p:first-child]:text-sm [&>p:first-child]:normal-case [&>p:first-child]:tracking-normal [&>p:last-child]:mt-0"
+                              variant="tile"
                             />
-                            <ReviewStoryTrails trails={getVisitTrails(card.visit)} />
                             {card.visit.trip !== null && (
-                              <p className="text-sm text-muted-foreground">
-                                <span className="font-semibold">{t("story.tripLabel")}:</span>{" "}
+                              <div>
+                                <p className="text-sm text-muted-foreground">
+                                  {t("story.tripLabel")}
+                                </p>
                                 <Link
                                   href={appRoutes.trip(card.visit.trip.slug)}
-                                  className="hover:underline"
+                                  className="text-xl font-semibold underline underline-offset-4"
                                 >
                                   {card.visit.trip.name}
                                 </Link>
-                              </p>
+                              </div>
                             )}
-                          </>
-                        ) : (
-                          <div className={METRIC_TILE_CLASS_NAME}>
+                            <FeatureStat
+                              icon={Camera}
+                              label={t("stats.images")}
+                              value={card.visit.imageCount}
+                            />
+                          </div>
+                        </>
+                      )}
+                      {card.kind === "photo-highlight" && (
+                        <>
+                          <ReviewStorySectionHeader
+                            badge={t("story.photoTitle")}
+                            icon={<Camera aria-hidden="true" />}
+                            title={
+                              <h3>{t("story.photoCaption", { count: card.totalImageCount })}</h3>
+                            }
+                          />
+                          {card.visit ? (
+                            <div className="space-y-3 border-t border-border pt-5">
+                              <p className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">
+                                {t("story.photoVisitTitle")}
+                              </p>
+                              <Link
+                                href={appRoutes.park(card.visit.park.slug)}
+                                className="block text-2xl font-bold tracking-tight hover:underline"
+                              >
+                                {card.visit.park.name}
+                              </Link>
+                              <time
+                                className="block text-sm text-muted-foreground"
+                                dateTime={card.visit.visitedOn}
+                              >
+                                {formatVisitDate(card.visit.visitedOn)}
+                              </time>
+                              <FeatureStat
+                                icon={Camera}
+                                label={t("story.photoVisitCount")}
+                                value={card.visit.imageCount}
+                              />
+                              <VisitAreaNames
+                                visit={card.visit}
+                                label={formatAreaLabel}
+                                className="block text-sm text-muted-foreground"
+                              />
+                              <ReviewStoryTrails trails={getVisitTrails(card.visit)} />
+                              {card.visit.trip !== null && (
+                                <p className="text-sm text-muted-foreground">
+                                  <span className="font-semibold">{t("story.tripLabel")}:</span>{" "}
+                                  <Link
+                                    href={appRoutes.trip(card.visit.trip.slug)}
+                                    className="hover:underline"
+                                  >
+                                    {card.visit.trip.name}
+                                  </Link>
+                                </p>
+                              )}
+                            </div>
+                          ) : (
                             <p className="text-sm text-muted-foreground">
                               {t("story.notAvailable")}
                             </p>
+                          )}
+                        </>
+                      )}
+                      {card.kind === "trip-highlight" && (
+                        <>
+                          <ReviewStorySectionHeader
+                            badge={t("story.tripHighlightTitle")}
+                            icon={<Flag aria-hidden="true" />}
+                            title={
+                              <h3>
+                                <Link
+                                  href={appRoutes.trip(card.trip.slug)}
+                                  className="hover:underline underline-offset-4"
+                                >
+                                  {card.trip.name}{" "}
+                                  <ArrowUpRight
+                                    aria-hidden="true"
+                                    className="inline size-7 text-link"
+                                  />
+                                </Link>
+                              </h3>
+                            }
+                            caption={t("story.tripHighlightCaption")}
+                          />
+                          {card.trip.dateRange !== null && (
+                            <p className="flex items-center gap-3 font-semibold">
+                              <CalendarDays aria-hidden="true" className="size-5 text-primary" />
+                              {formatFinnishDateRange(
+                                card.trip.dateRange.start,
+                                card.trip.dateRange.end,
+                              )}
+                            </p>
+                          )}
+                          <div className="flex flex-wrap gap-x-8 gap-y-4 border-t border-border pt-5">
+                            <FeatureStat
+                              icon={Footprints}
+                              label={t("stats.visits")}
+                              value={card.trip.visitCount}
+                            />
+                            <FeatureStat
+                              icon={Camera}
+                              label={t("stats.images")}
+                              value={card.trip.imageCount}
+                            />
                           </div>
-                        )}
-                      </div>
+                        </>
+                      )}
+                      {card.kind !== "photo-highlight" && (
+                        <TrailLandscape
+                          scene={card.kind === "milestone" ? card.milestone : "trip"}
+                        />
+                      )}
                     </div>
-                  </>
+                  </div>
                 )}
 
                 {card.kind === "profile" && (
@@ -756,159 +850,99 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
 
                     <div
                       className={cn(
-                        "grid gap-3 sm:grid-cols-2 xl:grid-cols-4",
+                        "grid flex-1 items-center gap-8 lg:grid-cols-2",
                         getRevealClassName(shouldAnimateCardEntry),
                       )}
                       style={getRevealStyle(shouldAnimateCardEntry, 180)}
                     >
-                      <div className={METRIC_TILE_CLASS_NAME}>
-                        <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                          {t("stats.newParks")}
-                        </p>
-                        <p className="mt-2 text-4xl font-black tracking-tight text-foreground">
-                          {story.summary.newParkCount}
-                        </p>
-                      </div>
-                      <div className={METRIC_TILE_CLASS_NAME}>
-                        <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                          {t("stats.parks")}
-                        </p>
-                        <p className="mt-2 text-4xl font-black tracking-tight text-foreground">
-                          {story.summary.distinctParkCount}
-                        </p>
-                      </div>
-                      <div className={METRIC_TILE_CLASS_NAME}>
-                        <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                          {repeatSpotlight ? t("story.returnedPlace") : t("story.topType")}
-                        </p>
-                        <p className="mt-2 text-xl font-semibold text-foreground">
-                          {repeatSpotlight?.name ?? card.topTypeLabel ?? t("story.notAvailable")}
-                        </p>
-                        {repeatSpotlight && (
-                          <p className="mt-2 text-sm text-muted-foreground">
-                            {repeatSpotlight.visitCount}{" "}
-                            {t("story.visitCountLabel", { count: repeatSpotlight.visitCount })}
-                          </p>
-                        )}
-                      </div>
-                      <div className={METRIC_TILE_CLASS_NAME}>
-                        <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                          {t("story.busiestRhythm")}
-                        </p>
-                        <div className="mt-2 space-y-2 text-sm text-muted-foreground">
-                          <p>
-                            <span className="font-semibold text-foreground">
-                              {t("story.busiestMonth")}
-                            </span>
-                            {`: ${
-                              card.busiestMonth === null
-                                ? t("story.notAvailable")
-                                : formatMonth(card.busiestMonth)
-                            }`}
-                          </p>
-                          <p>
-                            <span className="font-semibold text-foreground">
-                              {t("story.busiestWeekday")}
-                            </span>
-                            {`: ${
-                              card.busiestWeekday === null
-                                ? t("story.notAvailable")
-                                : formatWeekday(card.busiestWeekday)
-                            }`}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {card.kind === "trip-highlight" && (
-                  <>
-                    <div
-                      className={getRevealClassName(shouldAnimateCardEntry)}
-                      style={getRevealStyle(shouldAnimateCardEntry, 0)}
-                    >
-                      <ReviewStorySectionHeader
-                        badge={t("story.tripHighlightTitle")}
-                        icon={<MapPinned className="h-5 w-5" aria-hidden="true" />}
-                        title={
-                          <h3 className="max-w-3xl text-3xl font-black tracking-tight text-foreground sm:text-5xl">
-                            {card.trip.name}
-                          </h3>
-                        }
-                        caption={t("story.tripHighlightCaption")}
-                      />
-                    </div>
-
-                    <div
-                      className={cn(
-                        "grid gap-3",
-                        getRevealClassName(shouldAnimateCardEntry),
-                        tripHasPortraitFeaturedImage
-                          ? "lg:grid-cols-[minmax(0,1.22fr)_minmax(0,0.78fr)] lg:items-start"
-                          : card.featuredImage
-                            ? "lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]"
-                            : "lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]",
-                      )}
-                      data-story-layout={
-                        tripHasPortraitFeaturedImage ? "portrait-media-right" : undefined
-                      }
-                      style={getRevealStyle(shouldAnimateCardEntry, 180)}
-                    >
-                      <div className="grid gap-3 sm:grid-cols-2 lg:content-start">
-                        <div className={METRIC_TILE_CLASS_NAME}>
-                          <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                            {t("stats.visits")}
-                          </p>
-                          <p className="mt-2 text-4xl font-black tracking-tight text-foreground">
-                            {card.trip.visitCount}
-                          </p>
-                        </div>
-                        <div className={METRIC_TILE_CLASS_NAME}>
-                          <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                            {t("stats.images")}
-                          </p>
-                          <p className="mt-2 text-4xl font-black tracking-tight text-foreground">
-                            {card.trip.imageCount}
-                          </p>
-                        </div>
-
-                        <div className={cn(METRIC_TILE_CLASS_NAME, "sm:col-span-2")}>
-                          <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                            {t("story.tripLabel")}
-                          </p>
-                          <Link
-                            href={appRoutes.trip(card.trip.slug)}
-                            className="mt-2 inline-flex text-2xl font-semibold text-foreground underline decoration-input underline-offset-4 transition-colors hover:text-foreground"
+                      <figure
+                        aria-label={t("stats.parks")}
+                        className="flex flex-wrap items-center justify-center gap-6"
+                      >
+                        <div className="relative grid size-48 place-content-center text-center xl:size-60">
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 100 100"
+                            className="absolute inset-0 size-full -rotate-90 fill-none stroke-10"
                           >
-                            {card.trip.name}
-                          </Link>
-                          {card.trip.dateRange !== null && (
+                            <circle
+                              cx="50"
+                              cy="50"
+                              r="44"
+                              className="stroke-amber-700 dark:stroke-amber-300"
+                            />
+                            <circle
+                              cx="50"
+                              cy="50"
+                              r="44"
+                              pathLength="100"
+                              strokeDasharray={`${(100 * story.summary.newParkCount) / Math.max(1, story.summary.distinctParkCount)} 100`}
+                              className="stroke-primary"
+                            />
+                          </svg>
+                          <p className="text-sm">{t("stats.parks")}</p>
+                          <p className="text-6xl font-black">{story.summary.distinctParkCount}</p>
+                        </div>
+                        <figcaption className="grid grid-cols-2 gap-4 sm:grid-cols-1">
+                          <div>
+                            <p className="text-sm before:mr-2 before:inline-block before:size-3 before:rounded-full before:bg-primary">
+                              {t("stats.newParks")}
+                            </p>
+                            <p className="text-3xl font-bold">{story.summary.newParkCount}</p>
+                          </div>
+                          <div>
+                            <p className="text-sm before:mr-2 before:inline-block before:size-3 before:rounded-full before:bg-amber-700 dark:before:bg-amber-300">
+                              {t("stats.revisitedParks")}
+                            </p>
+                            <p className="text-3xl font-bold">{story.summary.revisitedParkCount}</p>
+                          </div>
+                        </figcaption>
+                      </figure>
+                      <div className="min-w-0 space-y-5">
+                        <div>
+                          <p className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+                            <MapPinned aria-hidden="true" className="size-5" />
+                            {repeatSpotlight ? t("story.returnedPlace") : t("story.topType")}
+                          </p>
+                          <p className="mt-2 text-3xl font-black tracking-tight text-foreground [overflow-wrap:anywhere]">
+                            {repeatSpotlight?.name ?? card.topTypeLabel ?? t("story.notAvailable")}
+                          </p>
+                          {repeatSpotlight && (
                             <p className="mt-2 text-sm text-muted-foreground">
-                              {formatFinnishDateRange(
-                                card.trip.dateRange.start,
-                                card.trip.dateRange.end,
-                              )}
+                              {repeatSpotlight.visitCount}{" "}
+                              {t("story.visitCountLabel", { count: repeatSpotlight.visitCount })}
                             </p>
                           )}
                         </div>
+                        <div className="border-t border-border pt-5">
+                          <p className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+                            <CalendarDays aria-hidden="true" className="size-5" />
+                            {t("story.busiestRhythm")}
+                          </p>
+                          <dl className="mt-3 flex flex-wrap gap-x-10 gap-y-3">
+                            <div>
+                              <dt className="text-sm text-muted-foreground">
+                                {t("story.busiestMonth")}
+                              </dt>
+                              <dd className="text-xl font-bold">
+                                {card.busiestMonth === null
+                                  ? t("story.notAvailable")
+                                  : formatMonth(card.busiestMonth)}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-sm text-muted-foreground">
+                                {t("story.busiestWeekday")}
+                              </dt>
+                              <dd className="text-xl font-bold">
+                                {card.busiestWeekday === null
+                                  ? t("story.notAvailable")
+                                  : formatWeekday(card.busiestWeekday)}
+                              </dd>
+                            </div>
+                          </dl>
+                        </div>
                       </div>
-
-                      {card.featuredImage ? (
-                        <StoryFeaturedImagePanel
-                          active={isActive}
-                          alt={card.featuredImage.alt ?? card.trip.name}
-                          delayMs={300}
-                          image={card.featuredImage}
-                          wrapperClassName={
-                            tripHasPortraitFeaturedImage
-                              ? "mx-auto h-104 w-full max-w-96 lg:max-w-none"
-                              : "h-80"
-                          }
-                          sizes="(min-width: 1024px) 28rem, 100vw"
-                          shouldAnimateEntry={shouldAnimateCardEntry}
-                        />
-                      ) : null}
                     </div>
                   </>
                 )}
@@ -921,7 +955,7 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                     >
                       <ReviewStorySectionHeader
                         badge={t("story.newParksTitle")}
-                        icon={<Trees className="h-5 w-5" aria-hidden="true" />}
+                        icon={<Magnet className="h-5 w-5" aria-hidden="true" />}
                         title={
                           <h3 className="text-3xl font-black tracking-tight text-foreground sm:text-5xl">
                             {t("story.newParksHeading", { count: card.parks.length })}
@@ -936,10 +970,11 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                         <ReviewStoryPlaceCard
                           key={parkMoment.park.slug}
                           className={cn(
-                            "row-span-4 grid grid-rows-subgrid gap-0 overflow-hidden rounded-card border border-border bg-control shadow-[0_24px_56px_rgba(var(--shadow-rgb),0.2)]",
+                            "row-span-4 grid grid-rows-subgrid gap-0 overflow-visible rounded-none border-0 bg-transparent shadow-none",
                             getMediaRevealClassName(shouldAnimateCardEntry),
                           )}
-                          contentClassName="row-span-3 grid grid-rows-subgrid items-start gap-3 space-y-0"
+                          contentClassName="row-span-3 grid grid-rows-subgrid items-start gap-2 space-y-0 px-1 pb-4 pt-5"
+                          linkClassName="font-bold tracking-tight decoration-primary/30 hover:decoration-current wrap-anywhere"
                           style={{
                             ...getRevealStyle(shouldAnimateCardEntry, 180 + parkIndex * 90),
                             // Layout containment prevents sharing subgrid rows across cards.
@@ -947,7 +982,7 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                           }}
                           href={appRoutes.park(parkMoment.park.slug)}
                           image={
-                            <div>
+                            <div className="relative">
                               {parkMoment.featuredImage ? (
                                 <StoryFeaturedImagePanel
                                   active={isActive}
@@ -960,9 +995,17 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                                   resolution="thumb"
                                   sizes="(min-width: 1280px) 20rem, (min-width: 768px) 24rem, 100vw"
                                   shouldAnimateEntry={shouldAnimateCardEntry}
-                                  wrapperClassName="h-72 rounded-none border-0 bg-transparent shadow-none"
+                                  wrapperClassName="h-60 rounded-2xl border-0 shadow-sm"
                                 />
-                              ) : null}
+                              ) : (
+                                <div className="h-60 overflow-hidden rounded-2xl">
+                                  <StoryEmblem icon={Trees} />
+                                </div>
+                              )}
+                              <SeasonMagnet
+                                season={getVisitSeason(parkMoment.visitedOn)}
+                                className="absolute -bottom-3 right-3 size-16 drop-shadow-md"
+                              />
                             </div>
                           }
                           name={parkMoment.park.name}
@@ -997,64 +1040,88 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                             {t("story.seasonalCaption")}
                           </h3>
                         }
-                        caption={
-                          card.strongestSeason
-                            ? t("story.strongestSeasonValue", {
-                                season: t(getSeasonLabelKey(card.strongestSeason)),
-                              })
-                            : t("story.notAvailable")
-                        }
                       />
                     </div>
-
-                    <div className="grid gap-3">
-                      {(["spring", "summer", "autumn", "winter"] as YearReviewSeason[]).map(
-                        (season, seasonIndex) => {
-                          const value = card.visitsBySeason[season];
-                          const seasonMeta = SEASON_CARD_META[season];
-                          const widthPercent =
-                            story.summary.visitCount > 0
-                              ? Math.round((value / story.summary.visitCount) * 100)
-                              : 0;
-
-                          return (
-                            <div
-                              key={season}
-                              className={cn(
-                                METRIC_TILE_CLASS_NAME,
-                                getRevealClassName(shouldAnimateCardEntry),
-                              )}
-                              style={getRevealStyle(shouldAnimateCardEntry, 150 + seasonIndex * 90)}
-                            >
-                              <div className="flex items-center justify-between gap-4">
-                                <p className="flex items-center gap-2 font-semibold text-foreground">
-                                  <span aria-hidden="true" className="text-base leading-none">
-                                    {seasonMeta.emoji}
-                                  </span>
-                                  {t(getSeasonLabelKey(season))}
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                  {`${value} ${t("stats.visitCount")} (${widthPercent}%)`}
-                                </p>
-                              </div>
-                              <div className="mt-3 h-3 rounded-full bg-control">
+                    <div className="grid flex-1 items-center gap-8 md:grid-cols-[1fr_2fr]">
+                      <div
+                        className={cn(
+                          "flex items-center justify-center gap-4 md:flex-col md:text-center",
+                          getRevealClassName(shouldAnimateCardEntry),
+                        )}
+                        style={getRevealStyle(shouldAnimateCardEntry, 120)}
+                      >
+                        {card.strongestSeason !== null && (
+                          <SeasonMagnet
+                            season={card.strongestSeason}
+                            className="size-24 shrink-0 drop-shadow-lg md:size-44 lg:size-52"
+                          />
+                        )}
+                        <dl>
+                          <dt className="text-sm font-medium text-muted-foreground">
+                            {t("story.strongestSeasonLabel")}
+                          </dt>
+                          <dd className="text-3xl font-black tracking-tight">
+                            {card.strongestSeason
+                              ? t(getSeasonLabelKey(card.strongestSeason))
+                              : t("story.notAvailable")}
+                          </dd>
+                        </dl>
+                      </div>
+                      <ul aria-label={t("story.seasonalCaption")} className="grid gap-6">
+                        {(["spring", "summer", "autumn", "winter"] as const).map(
+                          (season, seasonIndex) => {
+                            const value = card.visitsBySeason[season];
+                            const percent =
+                              story.summary.visitCount > 0
+                                ? (value / story.summary.visitCount) * 100
+                                : 0;
+                            return (
+                              <li
+                                key={season}
+                                className={getRevealClassName(shouldAnimateCardEntry)}
+                                style={getRevealStyle(
+                                  shouldAnimateCardEntry,
+                                  150 + seasonIndex * 90,
+                                )}
+                              >
+                                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                                  <p className="flex items-center gap-2 text-lg font-bold">
+                                    <span aria-hidden="true" className="text-xl leading-none">
+                                      {SEASON_EMOJIS[season]}
+                                    </span>
+                                    {t(getSeasonLabelKey(season))}
+                                  </p>
+                                  <p className="text-sm tabular-nums text-muted-foreground">
+                                    <strong className="text-xl font-black text-foreground">
+                                      {value}
+                                    </strong>{" "}
+                                    {t("story.visitCountLabel", { count: value })} (
+                                    {Math.round(percent)}%)
+                                  </p>
+                                </div>
                                 <div
-                                  className={cn(
-                                    "h-3 rounded-full transition-[width] duration-700",
-                                    seasonMeta.barClassName,
-                                  )}
-                                  style={{
-                                    transitionDelay: shouldAnimateCardEntry
-                                      ? `${240 + seasonIndex * 90}ms`
-                                      : undefined,
-                                    width: `${hasCardBeenSeen ? widthPercent : 0}%`,
-                                  }}
-                                />
-                              </div>
-                            </div>
-                          );
-                        },
-                      )}
+                                  aria-hidden="true"
+                                  className="mt-2 h-3 rounded-full bg-foreground/10"
+                                >
+                                  <div
+                                    className={cn(
+                                      "h-full origin-left rounded-full motion-safe:transition-transform motion-safe:duration-700",
+                                      !hasCardBeenSeen && "motion-safe:scale-x-0",
+                                      seasonBars[season],
+                                    )}
+                                    style={{
+                                      transitionDelay: shouldAnimateCardEntry
+                                        ? `${240 + seasonIndex * 90}ms`
+                                        : undefined,
+                                      width: `${percent}%`,
+                                    }}
+                                  />
+                                </div>
+                              </li>
+                            );
+                          },
+                        )}
+                      </ul>
                     </div>
                   </>
                 )}
@@ -1079,22 +1146,10 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                     </div>
 
                     <div
-                      className={cn(
-                        "grid gap-3 sm:grid-cols-2 xl:grid-cols-5",
-                        getRevealClassName(shouldAnimateCardEntry),
-                      )}
+                      className={getRevealClassName(shouldAnimateCardEntry)}
                       style={getRevealStyle(shouldAnimateCardEntry, 180)}
                     >
-                      {getSummaryHighlights(story).map((item) => (
-                        <div key={item.labelKey} className={METRIC_TILE_CLASS_NAME}>
-                          <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                            {t(item.labelKey)}
-                          </p>
-                          <p className="mt-2 text-2xl font-black tracking-tight text-foreground">
-                            {item.value ?? t("story.notAvailable")}
-                          </p>
-                        </div>
-                      ))}
+                      <Highlights story={story} />
                     </div>
                   </>
                 )}
