@@ -8,10 +8,12 @@ export const SEASON_EMOJIS = {
   autumn: "🍂",
 } satisfies Record<Season, string>;
 
-export const getVisitSeason = (visitedOn: string): Season => {
-  const month = Number(visitedOn.slice(5, 7));
+export const getMonthSeason = (month: number): Season => {
   if (month >= 3 && month <= 5) return "spring";
   if (month >= 6 && month <= 8) return "summer";
   if (month >= 9 && month <= 11) return "autumn";
   return "winter";
 };
+
+export const getVisitSeason = (visitedOn: string): Season =>
+  getMonthSeason(Number(visitedOn.slice(5, 7)));

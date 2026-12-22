@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
 import { PUBLIC_PANEL_CLASS_NAME } from "@/components/layout/public-page-styles";
 import {
   getMediaRevealClassName,
@@ -44,6 +43,8 @@ import type {
   YearReviewStory as YearReviewStoryData,
   YearReviewStoryImage,
 } from "@/lib/year-review";
+import { getYearReviewSteps, type YearReviewStep } from "@/lib/year-review";
+import { VisitMap } from "./visit-map";
 
 interface YearReviewStoryProps {
   headingLevel?: 1 | 2;
@@ -51,8 +52,6 @@ interface YearReviewStoryProps {
   publishedAt?: string | null;
   story: YearReviewStoryData;
 }
-
-type RenderableYearReviewCard = YearReviewCard | { kind: "empty"; year: number };
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat("fi-FI", {
   month: "long",
@@ -157,7 +156,7 @@ const getPhotoHighlightImageAlt = (
   return photoTitle;
 };
 
-const getCardKey = (card: RenderableYearReviewCard) => {
+const getCardKey = (card: YearReviewStep) => {
   switch (card.kind) {
     case "empty":
       return `empty-${card.year}`;
@@ -175,6 +174,8 @@ const getCardKey = (card: RenderableYearReviewCard) => {
       return `new-parks-${card.parks.map((parkMoment) => parkMoment.park.slug).join("-")}`;
     case "seasonal":
       return "seasonal";
+    case "visit-map":
+      return "visit-map";
     case "summary":
       return "summary";
   }
@@ -207,31 +208,24 @@ const isPortraitStoryImage = (image: YearReviewStoryImage) => {
 interface StoryFeaturedImagePanelProps {
   active: boolean;
   alt: string;
-  children?: ReactNode;
   delayMs: number;
   image: YearReviewStoryImage;
-  landscapeImageClassName: string;
-  portraitImageClassName?: string;
   resolution?: "full" | "thumb";
   sizes: string;
   shouldAnimateEntry: boolean;
-  wrapperClassName?: string;
+  wrapperClassName: string;
 }
 
 const StoryFeaturedImagePanel = ({
   active,
   alt,
-  children,
   delayMs,
   image,
-  landscapeImageClassName,
-  portraitImageClassName,
   resolution = "full",
   sizes,
   shouldAnimateEntry,
   wrapperClassName,
 }: StoryFeaturedImagePanelProps) => {
-  const isPortrait = isPortraitStoryImage(image);
   const dimensions =
     resolution === "thumb" ? getStoryThumbDimensions(image) : getStoryImageDimensions(image);
 
@@ -240,7 +234,6 @@ const StoryFeaturedImagePanel = ({
       className={cn(
         "relative overflow-hidden rounded-3xl border border-border bg-control shadow-[0_24px_56px_rgba(var(--shadow-rgb),0.24)]",
         getMediaRevealClassName(shouldAnimateEntry),
-        isPortrait && "mx-auto w-full max-w-96 bg-control",
         wrapperClassName,
       )}
       style={getRevealStyle(shouldAnimateEntry, delayMs)}
@@ -253,15 +246,11 @@ const StoryFeaturedImagePanel = ({
         sizes={sizes}
         unoptimized={resolution === "thumb"}
         className={cn(
-          "w-full motion-safe:transition-transform motion-safe:duration-1000 motion-safe:ease-out",
-          isPortrait
-            ? (portraitImageClassName ?? "h-112 object-contain p-3")
-            : landscapeImageClassName,
-          !isPortrait && (active ? "motion-safe:scale-100" : "motion-safe:scale-105"),
+          "h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-1000 motion-safe:ease-out",
+          active ? "motion-safe:scale-100" : "motion-safe:scale-105",
         )}
       />
       <div className="absolute inset-0 bg-gradient-to-t from-hero/84 via-hero/16 to-transparent" />
-      {children}
     </div>
   );
 };
@@ -271,8 +260,7 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
   const reviewT = useTranslations("reviewStory");
   const formatAreaLabel = (count: number) => reviewT("areasLabel", { count });
   const layoutT = useTranslations("layout");
-  const cards: RenderableYearReviewCard[] =
-    story.summary.visitCount === 0 ? [{ kind: "empty", year: story.year }] : story.cards;
+  const cards = getYearReviewSteps(story);
   const cardKeys = cards.map((card) => getCardKey(card));
   const firstCardKey = cardKeys[0] ?? null;
   const {
@@ -404,25 +392,31 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
               data-testid={`year-review-story-card-${index}`}
               data-story-entry-state={entryState}
               aria-label={t("story.progress", { current: index + 1, total: cards.length })}
-              className={cn(CARD_CONTAINER_CLASS_NAME, "theme-memory text-foreground")}
+              className={cn(
+                CARD_CONTAINER_CLASS_NAME,
+                "theme-memory text-foreground",
+                card.kind === "visit-map" && "p-0 sm:p-0",
+              )}
             >
-              <div className="pointer-events-none absolute inset-0 overflow-hidden">
-                <div
-                  className={cn(
-                    "absolute -top-12 right-0 h-44 w-44 rounded-full bg-control blur-3xl transition-opacity duration-500",
-                    isActive ? "opacity-100 motion-safe:animate-year-review-float" : "opacity-55",
-                  )}
-                />
-                <div
-                  className={cn(
-                    "absolute bottom-0 left-0 h-52 w-52 rounded-full bg-primary/18 blur-3xl transition-opacity duration-500",
-                    isActive ? "opacity-100 motion-safe:animate-year-review-glow" : "opacity-45",
-                  )}
-                />
-                <div className="absolute inset-x-0 top-0 h-px bg-control" />
-              </div>
+              {card.kind !== "visit-map" && (
+                <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                  <div
+                    className={cn(
+                      "absolute -top-12 right-0 h-44 w-44 rounded-full bg-control blur-3xl transition-opacity duration-500",
+                      isActive ? "opacity-100 motion-safe:animate-year-review-float" : "opacity-55",
+                    )}
+                  />
+                  <div
+                    className={cn(
+                      "absolute bottom-0 left-0 h-52 w-52 rounded-full bg-primary/18 blur-3xl transition-opacity duration-500",
+                      isActive ? "opacity-100 motion-safe:animate-year-review-glow" : "opacity-45",
+                    )}
+                  />
+                  <div className="absolute inset-x-0 top-0 h-px bg-control" />
+                </div>
+              )}
 
-              <div className={CARD_INNER_GRID_CLASS_NAME}>
+              <div className={card.kind === "visit-map" ? "relative" : CARD_INNER_GRID_CLASS_NAME}>
                 {card.kind === "empty" && (
                   <>
                     <div
@@ -570,12 +564,10 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                           }
                           delayMs={300}
                           image={card.featuredImage}
-                          landscapeImageClassName="h-72 object-cover sm:h-80"
-                          portraitImageClassName="h-104 object-contain p-3"
                           sizes="(min-width: 1024px) 28rem, 100vw"
                           resolution="full"
                           shouldAnimateEntry={shouldAnimateCardEntry}
-                          wrapperClassName="lg:max-w-none"
+                          wrapperClassName="mx-auto h-104 w-full max-w-96 lg:max-w-none"
                         />
                       ) : null}
 
@@ -630,7 +622,7 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                           }
                           delayMs={300}
                           image={card.featuredImage}
-                          landscapeImageClassName="h-72 object-cover sm:h-80"
+                          wrapperClassName="h-72 sm:h-80"
                           sizes="(min-width: 1024px) 28rem, 100vw"
                           shouldAnimateEntry={shouldAnimateCardEntry}
                         />
@@ -670,8 +662,11 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                           alt={getPhotoHighlightImageAlt(card, t("story.photoHeading"))}
                           delayMs={260}
                           image={card.featuredImage}
-                          landscapeImageClassName="h-80 object-cover sm:h-96"
-                          portraitImageClassName="h-112 object-contain p-3 sm:h-120"
+                          wrapperClassName={
+                            isPortraitStoryImage(card.featuredImage)
+                              ? "mx-auto h-112 w-full max-w-96 sm:h-120"
+                              : "h-80 sm:h-96"
+                          }
                           sizes="(min-width: 1024px) 32rem, 100vw"
                           shouldAnimateEntry={shouldAnimateCardEntry}
                         />
@@ -850,7 +845,7 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                         "grid gap-3",
                         getRevealClassName(shouldAnimateCardEntry),
                         tripHasPortraitFeaturedImage
-                          ? "lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] lg:items-start"
+                          ? "lg:grid-cols-[minmax(0,1.22fr)_minmax(0,0.78fr)] lg:items-start"
                           : card.featuredImage
                             ? "lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]"
                             : "lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]",
@@ -899,28 +894,17 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                         </div>
                       </div>
 
-                      {tripHasPortraitFeaturedImage && card.featuredImage ? (
+                      {card.featuredImage ? (
                         <StoryFeaturedImagePanel
                           active={isActive}
                           alt={card.featuredImage.alt ?? card.trip.name}
                           delayMs={300}
                           image={card.featuredImage}
-                          landscapeImageClassName="h-80 object-cover"
-                          portraitImageClassName="h-104 object-contain p-3"
-                          sizes="(min-width: 1024px) 28rem, 100vw"
-                          shouldAnimateEntry={shouldAnimateCardEntry}
-                          wrapperClassName="lg:max-w-none"
-                        />
-                      ) : null}
-
-                      {card.featuredImage && !tripHasPortraitFeaturedImage ? (
-                        <StoryFeaturedImagePanel
-                          active={isActive}
-                          alt={card.featuredImage.alt ?? card.trip.name}
-                          delayMs={300}
-                          image={card.featuredImage}
-                          landscapeImageClassName="h-80 object-cover"
-                          portraitImageClassName="h-112 object-contain p-3"
+                          wrapperClassName={
+                            tripHasPortraitFeaturedImage
+                              ? "mx-auto h-104 w-full max-w-96 lg:max-w-none"
+                              : "h-80"
+                          }
                           sizes="(min-width: 1024px) 28rem, 100vw"
                           shouldAnimateEntry={shouldAnimateCardEntry}
                         />
@@ -973,12 +957,10 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                                   }
                                   delayMs={180 + parkIndex * 90}
                                   image={parkMoment.featuredImage}
-                                  landscapeImageClassName="h-72 object-cover"
-                                  portraitImageClassName="h-72 object-contain p-3"
                                   resolution="thumb"
                                   sizes="(min-width: 1280px) 20rem, (min-width: 768px) 24rem, 100vw"
                                   shouldAnimateEntry={shouldAnimateCardEntry}
-                                  wrapperClassName="max-w-none rounded-none border-0 bg-transparent shadow-none"
+                                  wrapperClassName="h-72 rounded-none border-0 bg-transparent shadow-none"
                                 />
                               ) : null}
                             </div>
@@ -1077,6 +1059,7 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                   </>
                 )}
 
+                {card.kind === "visit-map" && <VisitMap map={card.map} year={story.year} />}
                 {card.kind === "summary" && (
                   <>
                     <div

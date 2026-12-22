@@ -110,6 +110,24 @@ for (const [width, colorScheme] of [
           expect(bounds[index].top).toBeGreaterThan(bounds[index - 1].bottom);
         }
       }
+      const photos = story.locator("img:visible");
+      expect(await photos.count()).toBeGreaterThan(2);
+      for (const photo of await photos.all()) {
+        await expect(photo).toHaveCSS("object-fit", "cover");
+        expect(
+          await photo.evaluate((image) => {
+            const frame = image.parentElement;
+            if (!frame) throw new Error("Missing photo frame");
+            const style = getComputedStyle(image);
+            return (
+              image.clientWidth === frame.clientWidth &&
+              image.clientHeight === frame.clientHeight &&
+              style.padding === "0px"
+            );
+          }),
+          "photo fills the frame without padding",
+        ).toBe(true);
+      }
       const cards = story.getByRole("article");
       expect(await cards.count()).toBeGreaterThan(2);
       const rows = await cards.evaluateAll((elements) =>
@@ -154,6 +172,53 @@ for (const [width, colorScheme] of [
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
       const sectionCount = await story.locator("[data-card-index]").count();
+      const map = story.locator("[data-card-index]").nth(sectionCount - 2);
+      await expect(map.getByRole("heading", { name: "Vuosi kartalla" })).toBeVisible();
+      await expect(map.getByRole("status")).toHaveCSS("opacity", "1");
+      await expect(story.locator("[data-card-index]").nth(sectionCount - 3)).toContainText(
+        "Käynnit vuodenajoittain",
+      );
+      const mapButton = story.getByRole("button", {
+        name: `Siirry korttiin ${sectionCount - 1}/${sectionCount}`,
+        exact: true,
+      });
+      await story
+        .locator("[data-card-index]")
+        .nth(sectionCount - 3)
+        .scrollIntoViewIfNeeded();
+      await mapButton.press("Enter");
+      await expect(mapButton).toHaveAttribute("aria-current", "step");
+      await expect(map.getByTestId("visit-map")).toBeInViewport();
+      await map.screenshot({ path: testInfo.outputPath("visit-map.png") });
+      const picker = map.getByRole("combobox");
+      if (await picker.isVisible()) {
+        const longest = await picker
+          .locator("option:not(:disabled)")
+          .evaluateAll(
+            (options) =>
+              options.map((option) => option.textContent).sort((a, b) => b.length - a.length)[0],
+          );
+        expect(longest).toMatch(/^\d{1,2}\.\d{1,2}\. · /);
+        await picker.selectOption({ label: longest });
+        await expect(map.getByRole("status")).toContainText(longest.split(" · ")[1]);
+        const inset = await picker.evaluate((select) => {
+          const arrow = select.nextElementSibling;
+          if (!arrow) throw new Error("Missing picker arrow");
+          return select.getBoundingClientRect().right - arrow.getBoundingClientRect().right;
+        });
+        expect(inset).toBeGreaterThanOrEqual(8);
+        await picker.locator("..").screenshot({ path: testInfo.outputPath("visit-picker.png") });
+      } else {
+        const first = map.getByRole("radio").first();
+        await expect(first).toHaveAccessibleName(/\d{1,2}\.\d{1,2}\.$/);
+        await first.check();
+        await first.press("ArrowDown");
+        await expect(map.getByRole("radio").nth(1)).toBeChecked();
+      }
+      const marker = map.getByTestId("visit-map").locator("circle:has(title)").last();
+      const place = await marker.locator("title").evaluate((title) => title.textContent);
+      await marker.click();
+      await expect(map.getByRole("status")).toContainText(place);
       const lastMilestoneIndex = Number(await milestones.last().getAttribute("data-card-index"));
       await story
         .getByRole("button", {
@@ -205,3 +270,30 @@ for (const [width, colorScheme] of [
     }
   });
 }
+
+test("year review reveals the northernmost destination only after the map plays", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/auth/dev-login");
+  await page.goto("/hallinta/vuosikatsaus?year=2026");
+  const story = page.locator('[data-testid="year-review-story"]:visible');
+  const map = story.locator("[data-card-index]").filter({ has: page.getByTestId("visit-map") });
+  const highlight = map.getByRole("status");
+  await expect(map).toHaveAttribute("data-story-entry-state", "upcoming");
+  await expect(highlight).toContainText("Pohjoisin kohde");
+  expect(await highlight.evaluate((element) => getComputedStyle(element).opacity)).toBe("0");
+  const showMap = async () =>
+    map.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  await showMap();
+  await expect(map).toHaveAttribute("data-story-entry-state", "entry");
+  await expect(highlight).toHaveCSS("opacity", "0");
+  await expect(highlight).toHaveCSS("opacity", "1", { timeout: 6000 });
+  await story
+    .locator("[data-card-index]")
+    .first()
+    .evaluate((element) => element.scrollIntoView({ behavior: "instant" }));
+  await expect(map).toHaveAttribute("data-story-entry-state", "seen");
+  await showMap();
+  await expect(highlight).toHaveCSS("opacity", "1");
+});

@@ -6049,6 +6049,20 @@ export interface paths {
                             /** @enum {string} */
                             status: "draft" | "published";
                             story: {
+                                visitMap: {
+                                    destinations: {
+                                        name: string;
+                                        point: {
+                                            lat: number;
+                                            lon: number;
+                                        } | null;
+                                    }[];
+                                    events: {
+                                        destination: number;
+                                        month: number;
+                                        day: number;
+                                    }[];
+                                };
                                 cards: ({
                                     /** @enum {string} */
                                     kind: "intro";
@@ -6441,6 +6455,20 @@ export interface paths {
                             /** Format: uuid */
                             shareId: string;
                             story: {
+                                visitMap: {
+                                    destinations: {
+                                        name: string;
+                                        point: {
+                                            lat: number;
+                                            lon: number;
+                                        } | null;
+                                    }[];
+                                    events: {
+                                        destination: number;
+                                        month: number;
+                                        day: number;
+                                    }[];
+                                };
                                 cards: ({
                                     /** @enum {string} */
                                     kind: "intro";

@@ -37,6 +37,10 @@ const yearReviewShare = {
   shareId,
   story: {
     year: 2024,
+    visitMap: {
+      destinations: [{ name: "Pallas-Yllästunturi", point: { lat: 68.0, lon: 24.1 } }],
+      events: [{ destination: 0, month: 6, day: 15 }],
+    },
     summary: {
       activeMonthCount: 1,
       distinctParkCount: 1,
