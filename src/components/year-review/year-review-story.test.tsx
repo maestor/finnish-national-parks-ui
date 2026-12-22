@@ -42,10 +42,6 @@ vi.mock("next-intl", () => ({
       return `Kortti ${values?.current}/${values?.total}`;
     }
 
-    if (key === "story.strongestSeasonValue") {
-      return `Vahvin vuodenaika: ${values?.season ?? ""}`;
-    }
-
     if (key === "story.publishedOn") {
       return `Julkaistu ${values?.date ?? ""}`;
     }
@@ -311,6 +307,8 @@ const explorationStory = {
     card.kind === "profile"
       ? {
           ...card,
+          busiestMonth: 8,
+          busiestWeekday: 6,
           mostVisitedPark: {
             name: "Sipoonkorven kansallispuisto",
             slug: "sipoonkorpi",
@@ -756,9 +754,17 @@ describe("YearReviewStory", () => {
     expect(screen.getByText("Pallas-Yllästunturi")).toBeInTheDocument();
     expect(screen.getByText("Huippupolku")).toBeInTheDocument();
     expect(screen.getByText("story.seasonalTitle")).toBeInTheDocument();
-    expect(screen.getByText("Vahvin vuodenaika: seasons.summer")).toBeInTheDocument();
-    expect(screen.getByText("seasons.spring").parentElement).toHaveTextContent("🌱");
-    expect(screen.getByText("seasons.summer").parentElement).toHaveTextContent("☀️");
+    expect(screen.getByText("story.strongestSeasonLabel").nextElementSibling).toHaveTextContent(
+      "seasons.summer",
+    );
+    const rows = within(screen.getByRole("list", { name: "story.seasonalCaption" })).getAllByRole(
+      "listitem",
+    );
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toHaveTextContent(/🌱.*seasons.spring.*2 story.visitCountLabel:2 \(29%\)/);
+    expect(rows[1]).toHaveTextContent(/☀️.*seasons.summer.*3 story.visitCountLabel:3 \(43%\)/);
+    expect(rows[2]).toHaveTextContent(/🍂.*seasons.autumn.*1 story.visitCountLabel:1 \(14%\)/);
+    expect(rows[3]).toHaveTextContent(/❄️.*seasons.winter.*1 story.visitCountLabel:1 \(14%\)/);
     expect(screen.getByText("story.footer")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "story.browseApp" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "siteTitle" })).toHaveAttribute("href", "/");
@@ -815,7 +821,7 @@ describe("YearReviewStory", () => {
       "https://images.example/repovesi-full.jpg",
     );
     expect(screen.getAllByText("story.notAvailable").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Loppukesän kierros").length).toBe(2);
+    expect(screen.getByText("Loppukesän kierros")).toBeVisible();
     expect(screen.getByText("story.tripHighlightCaption")).toBeInTheDocument();
     expect(screen.getByText("story.newParksTitle")).toBeInTheDocument();
     expect(screen.getByText("Lauhanvuori")).toBeInTheDocument();
@@ -873,13 +879,15 @@ describe("YearReviewStory", () => {
     );
   });
 
-  it("uses the shared compact date range and lets the trip tile span the full detail row", () => {
+  it("links the trip heading and shows the compact date range", () => {
     render(<YearReviewStory story={tripDateRangeStory} mode="preview" />);
 
     expect(screen.getByText("5.-6.8.2025")).toBeInTheDocument();
     expect(screen.queryByText("5. elokuuta 2025 - 6. elokuuta 2025")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Loppukesän kierros" }).closest("div")).toHaveClass(
-      "sm:col-span-2",
+    const heading = screen.getByRole("heading", { name: "Loppukesän kierros" });
+    expect(within(heading).getByRole("link")).toHaveAttribute(
+      "href",
+      expect.stringContaining("loppukesan-kierros"),
     );
   });
 
@@ -897,6 +905,14 @@ describe("YearReviewStory", () => {
     expect(screen.getAllByText("story.notAvailable").length).toBeGreaterThan(0);
   });
 
+  it("shows new and familiar places alongside the distinct total in the profile", () => {
+    render(<YearReviewStory story={{ ...fallbackStory, summary: story.summary }} mode="public" />);
+    const places = within(screen.getByRole("figure", { name: "stats.parks" }));
+    expect(places.getByText("stats.newParks").nextElementSibling).toHaveTextContent("2");
+    expect(places.getByText("stats.revisitedParks").nextElementSibling).toHaveTextContent("2");
+    expect(places.getByText("4")).toBeVisible();
+  });
+
   it("highlights a returned place only when repeat visits are genuinely meaningful", () => {
     render(<YearReviewStory story={repeatSpotlightStory} mode="preview" />);
 
@@ -908,6 +924,10 @@ describe("YearReviewStory", () => {
   it("falls back to the place type when repeats stay below the spotlight threshold", () => {
     render(<YearReviewStory story={explorationStory} mode="preview" />);
 
+    expect(screen.getByText("story.busiestMonth").nextElementSibling).toHaveTextContent("elokuu");
+    expect(screen.getByText("story.busiestWeekday").nextElementSibling).toHaveTextContent(
+      "lauantai",
+    );
     expect(screen.getByText("story.topType")).toBeInTheDocument();
     expect(screen.getByText("Kansallispuisto")).toBeInTheDocument();
     expect(screen.queryByText("story.returnedPlace")).not.toBeInTheDocument();
