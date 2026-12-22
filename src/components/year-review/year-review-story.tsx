@@ -1,28 +1,34 @@
 "use client";
 
 import {
-  ArrowUpRight,
   CalendarDays,
   Camera,
   Compass,
-  Flag,
   Footprints,
-  type LucideIcon,
   Magnet,
   MapPinned,
   Route,
   Sparkles,
   Sunrise,
   Sunset,
-  TentTree,
   Trees,
   Trophy,
 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { PUBLIC_PANEL_CLASS_NAME } from "@/components/layout/public-page-styles";
+import { Lakeshore } from "@/components/story/lakeshore";
+import { PhotoVisit, TripDetails } from "@/components/story/review-story-details";
 import {
-  getMediaRevealClassName,
+  CARD_CONTAINER_CLASS_NAME,
+  CARD_INNER_GRID_CLASS_NAME,
+  FeatureStat,
+  GalleryPhoto,
+  HighlightStat,
+  STORY_EYEBROW_BADGE_CLASS_NAME,
+  StoryFeature,
+} from "@/components/story/review-story-presentation";
+import {
   getRevealClassName,
   getRevealStyle,
   getReviewStoryParkGridClassName,
@@ -32,13 +38,13 @@ import {
   ReviewStoryTrails,
   useReviewStoryEntryAnimation,
 } from "@/components/story/review-story-shared";
+import { SeasonMagnet } from "@/components/story/season-magnet";
 import { useStoryProgressNavigation } from "@/components/story/use-story-progress-navigation";
-import { AppImage } from "@/components/ui/app-image";
 import { Button } from "@/components/ui/button";
 import { PROGRESS_FILL_CLASS_NAME, PROGRESS_TRACK_CLASS_NAME } from "@/components/ui/theme-styles";
 import { VisitAreaNames } from "@/components/visits/visit-target";
 import { cn } from "@/lib/cn";
-import { formatFinnishDateRange, formatFinnishLongDate } from "@/lib/fi-date";
+import { formatFinnishLongDate } from "@/lib/fi-date";
 import { getVisitAreas, getVisitTrails } from "@/lib/public-visits";
 import { appRoutes } from "@/lib/routes";
 import { getVisitSeason, SEASON_EMOJIS } from "@/lib/seasons";
@@ -48,11 +54,8 @@ import type {
   YearReviewProfileCard,
   YearReviewSeason,
   YearReviewStory as YearReviewStoryData,
-  YearReviewStoryImage,
 } from "@/lib/year-review";
 import { getYearReviewSteps, type YearReviewStep } from "@/lib/year-review";
-import { Lakeshore } from "./lakeshore";
-import { SeasonMagnet } from "./season-magnet";
 import { VisitMap } from "./visit-map";
 
 interface YearReviewStoryProps {
@@ -135,103 +138,17 @@ const Highlights = ({ story, intro = false }: { story: YearReviewStoryData; intr
             !intro || (item.labelKey !== "stats.visits" && item.labelKey !== "stats.activeMonths"),
         )
         .map(({ labelKey, value, icon: Icon }) => (
-          <div
+          <HighlightStat
             key={labelKey}
-            className={cn(
-              "row-span-2 grid grid-rows-subgrid gap-1 text-center",
-              !intro && "last:col-span-2 sm:last:col-span-1",
-            )}
-          >
-            <p className="flex flex-col items-center gap-2 text-sm font-medium text-muted-foreground [overflow-wrap:anywhere]">
-              <Icon
-                aria-hidden="true"
-                className="size-10 rounded-full bg-primary/10 p-2 text-primary sm:size-12 sm:p-2.5"
-              />
-              {t(labelKey)}
-            </p>
-            <p
-              className={cn(
-                "font-black tracking-tight",
-                value !== null ? "text-3xl sm:text-4xl" : "text-sm",
-              )}
-            >
-              {value ?? t("story.notAvailable")}
-            </p>
-          </div>
+            label={t(labelKey)}
+            icon={Icon}
+            value={value ?? t("story.notAvailable")}
+            className={intro ? undefined : "last:col-span-2 sm:last:col-span-1"}
+          />
         ))}
     </div>
   );
 };
-
-const FeatureStat = ({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: number;
-}) => (
-  <div className="grid grid-cols-[auto_1fr] items-center gap-x-3">
-    <Icon
-      aria-hidden="true"
-      className="row-span-2 size-12 rounded-full bg-primary/10 p-3 text-primary"
-    />
-    <p className="text-sm font-medium text-muted-foreground">{label}</p>
-    <p className="text-4xl font-black tracking-tight">{value}</p>
-  </div>
-);
-
-const TrailLandscape = ({ scene }: { scene: "first-visit" | "last-visit" | "trip" }) => {
-  const evening = scene === "last-visit";
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 540 110"
-      preserveAspectRatio="xMidYMax slice"
-      className="absolute inset-x-0 bottom-0 h-24 w-full sm:h-28"
-    >
-      <circle cx="374" cy="50" r="31" fill={evening ? "#f49a77" : "#ffd278"} />
-      <path fill={evening ? "#987b99" : "#80b9ac"} d="M0 25Q70 7 162 44T350 50T540 26V110H0Z" />
-      <path fill={evening ? "#53567a" : "#438781"} d="M0 35Q95 76 189 52T371 63T540 44V110H0Z" />
-      <path
-        fill={evening ? "#293954" : "#1d5b55"}
-        d="M0 55Q75 40 170 76Q270 99 366 77T540 51V110H0Z"
-      />
-      <path
-        fill="#ffe1a3"
-        d="M183 110Q201 91 290 87T312 63Q300 58 338 53Q311 58 326 63Q407 86 301 94Q251 98 246 110Z"
-      />
-      <g className={evening ? "text-slate-900" : "text-teal-950"} fill="currentColor">
-        <path d="M0 70L170 110H0ZM540 60L363 110H540Z" />
-        <path
-          d="M66 91L82 64H73L88 40H81L95 10L109 40H102L117 64H108L124 100Z
-               M108 98L121 80H114L126 62H120L134 33L148 62H142L154 80H147L160 108Z
-               M390 103L401 84H395L408 63H402L416 37L430 63H424L437 84H431L442 89Z
-               M423 95L438 61H429L444 38H437L451 6L465 38H458L473 61H464L479 79Z"
-        />
-        {scene === "trip" && (
-          <g transform="translate(270 11)">
-            <path stroke="currentColor" strokeWidth="4" strokeLinecap="round" d="M0 0V52" />
-            <path fill="#fcb553" d="M2 0L42 11L2 22Z" />
-          </g>
-        )}
-      </g>
-    </svg>
-  );
-};
-
-const StoryEmblem = ({ icon: Icon }: { icon: LucideIcon }) => (
-  <div
-    aria-hidden="true"
-    className="relative grid h-full min-h-52 place-items-center overflow-hidden bg-primary/5 text-primary"
-  >
-    <div className="absolute size-72 rounded-full border border-primary/15 shadow-[0_0_0_30px_var(--color-primary)] opacity-10" />
-    <div className="grid size-44 -rotate-6 place-items-center rounded-full border-2 border-dashed border-primary/50 outline-4 outline-offset-4 outline-primary/20">
-      <Icon className="size-24" strokeWidth={1.2} />
-    </div>
-  </div>
-);
 
 const getRepeatSpotlight = (
   mostVisitedPark: YearReviewMostVisitedPark | null,
@@ -281,79 +198,6 @@ const getCardKey = (card: YearReviewStep) => {
     case "summary":
       return "summary";
   }
-};
-
-const CARD_CONTAINER_CLASS_NAME =
-  "group relative isolate overflow-hidden rounded-panel border border-border px-6 py-6 text-foreground shadow-[0_28px_72px_rgba(var(--shadow-rgb),0.18)] backdrop-blur-xl transition-all duration-500 dark:shadow-[0_32px_80px_rgba(var(--shadow-rgb),0.34)] sm:px-8 sm:py-8";
-
-const CARD_INNER_GRID_CLASS_NAME =
-  "relative z-10 flex min-h-112 flex-col justify-between gap-8 sm:min-h-128";
-
-const STORY_EYEBROW_BADGE_CLASS_NAME =
-  "inline-flex items-center gap-2 rounded-full border border-border bg-control px-3 py-1 text-sm font-medium text-muted-foreground shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.18)] backdrop-blur-sm";
-
-const getStoryImageDimensions = (image: YearReviewStoryImage) => ({
-  height: image.fullHeight ?? image.thumbHeight ?? 900,
-  width: image.fullWidth ?? image.thumbWidth ?? 1200,
-});
-
-const getStoryThumbDimensions = (image: YearReviewStoryImage) => ({
-  height: image.thumbHeight ?? image.fullHeight ?? 900,
-  width: image.thumbWidth ?? image.fullWidth ?? 1200,
-});
-
-const isPortraitStoryImage = (image: YearReviewStoryImage) => {
-  const { height, width } = getStoryImageDimensions(image);
-  return height > width;
-};
-
-interface StoryFeaturedImagePanelProps {
-  active: boolean;
-  alt: string;
-  delayMs: number;
-  image: YearReviewStoryImage;
-  resolution?: "full" | "thumb";
-  sizes: string;
-  shouldAnimateEntry: boolean;
-  wrapperClassName: string;
-}
-
-const StoryFeaturedImagePanel = ({
-  active,
-  alt,
-  delayMs,
-  image,
-  resolution = "full",
-  sizes,
-  shouldAnimateEntry,
-  wrapperClassName,
-}: StoryFeaturedImagePanelProps) => {
-  const dimensions =
-    resolution === "thumb" ? getStoryThumbDimensions(image) : getStoryImageDimensions(image);
-
-  return (
-    <div
-      className={cn(
-        "relative overflow-hidden rounded-3xl border border-border bg-control shadow-[0_24px_56px_rgba(var(--shadow-rgb),0.24)]",
-        getMediaRevealClassName(shouldAnimateEntry),
-        wrapperClassName,
-      )}
-      style={getRevealStyle(shouldAnimateEntry, delayMs)}
-    >
-      <AppImage
-        src={resolution === "thumb" ? image.thumbUrl : image.fullUrl}
-        alt={alt}
-        width={dimensions.width}
-        height={dimensions.height}
-        sizes={sizes}
-        unoptimized={resolution === "thumb"}
-        className={cn(
-          "h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-1000 motion-safe:ease-out",
-          active ? "motion-safe:scale-100" : "motion-safe:scale-105",
-        )}
-      />
-    </div>
-  );
 };
 
 const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps) => {
@@ -480,11 +324,6 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
             card.kind === "milestone" ||
             card.kind === "trip-highlight" ||
             card.kind === "photo-highlight";
-          const portrait =
-            isFeature && card.featuredImage !== null && isPortraitStoryImage(card.featuredImage);
-          const photoLeft =
-            card.kind === "photo-highlight" ||
-            (card.kind === "milestone" && card.milestone === "first-visit");
 
           return (
             <section
@@ -599,236 +438,119 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                 )}
 
                 {isFeature === true && (
-                  <div
-                    className={cn(
-                      "grid lg:min-h-128 [overflow-wrap:anywhere]",
-                      photoLeft ? "lg:grid-cols-[46%_54%]" : "lg:grid-cols-[54%_46%]",
-                    )}
-                    data-story-layout={
-                      portrait
-                        ? card.kind !== "trip-highlight"
-                          ? "portrait-split"
-                          : "portrait-media-right"
-                        : undefined
+                  <StoryFeature
+                    scene={
+                      card.kind === "milestone"
+                        ? card.milestone
+                        : card.kind === "photo-highlight"
+                          ? "photo"
+                          : "trip"
+                    }
+                    active={isActive}
+                    shouldAnimateEntry={shouldAnimateCardEntry}
+                    image={card.featuredImage}
+                    alt={
+                      card.kind === "photo-highlight"
+                        ? getPhotoHighlightImageAlt(card, t("story.photoHeading"))
+                        : (card.featuredImage?.alt ??
+                          (card.kind === "milestone"
+                            ? `${card.visit.park.name}, ${formatVisitDate(card.visit.visitedOn)}`
+                            : card.trip.name))
                     }
                   >
-                    <div
-                      className={cn(
-                        "relative min-w-0",
-                        !photoLeft && "lg:order-last",
-                        card.kind === "photo-highlight" &&
-                          "bg-slate-950 px-2 py-6 before:absolute before:inset-x-2 before:top-2 before:h-2 before:bg-[repeating-linear-gradient(to_right,#d0ddd7_0_10px,transparent_10px_20px)] after:absolute after:inset-x-2 after:bottom-2 after:h-2 after:bg-[repeating-linear-gradient(to_right,#d0ddd7_0_10px,transparent_10px_20px)]",
-                      )}
-                    >
-                      {card.featuredImage ? (
-                        <StoryFeaturedImagePanel
-                          active={isActive}
-                          alt={
-                            card.kind === "photo-highlight"
-                              ? getPhotoHighlightImageAlt(card, t("story.photoHeading"))
-                              : (card.featuredImage.alt ??
-                                (card.kind === "milestone"
-                                  ? `${card.visit.park.name}, ${formatVisitDate(card.visit.visitedOn)}`
-                                  : card.trip.name))
+                    {card.kind === "milestone" && (
+                      <>
+                        <ReviewStorySectionHeader
+                          badge={
+                            card.milestone === "first-visit"
+                              ? t("story.firstVisitTitle")
+                              : t("story.lastVisitTitle")
                           }
-                          delayMs={0}
-                          image={card.featuredImage}
-                          sizes="(min-width: 1024px) 32rem, 100vw"
-                          shouldAnimateEntry={shouldAnimateCardEntry}
-                          wrapperClassName={cn(
-                            "rounded-none border-0 shadow-none lg:absolute lg:inset-0 lg:h-auto",
-                            portrait ? "h-80 sm:h-112" : "h-60 sm:h-96",
-                            card.kind === "photo-highlight" && "lg:inset-x-2 lg:inset-y-6",
-                          )}
-                        />
-                      ) : (
-                        <StoryEmblem
                           icon={
-                            card.kind === "milestone"
-                              ? TentTree
-                              : card.kind === "photo-highlight"
-                                ? Camera
-                                : Route
+                            card.milestone === "first-visit" ? (
+                              <Sunrise aria-hidden="true" />
+                            ) : (
+                              <Sunset aria-hidden="true" />
+                            )
+                          }
+                          title={<h3>{card.visit.park.name}</h3>}
+                          caption={
+                            <time dateTime={card.visit.visitedOn}>
+                              {formatVisitDate(card.visit.visitedOn)}
+                            </time>
                           }
                         />
-                      )}
-                    </div>
-                    <div
-                      className={cn(
-                        "relative flex min-w-0 flex-col justify-center gap-6 p-6 sm:p-10",
-                        card.kind !== "photo-highlight" && "pb-28 sm:pb-32",
-                        getRevealClassName(shouldAnimateCardEntry),
-                      )}
-                      style={getRevealStyle(shouldAnimateCardEntry, 160)}
-                    >
-                      {card.kind === "milestone" && (
-                        <>
-                          <ReviewStorySectionHeader
-                            badge={
-                              card.milestone === "first-visit"
-                                ? t("story.firstVisitTitle")
-                                : t("story.lastVisitTitle")
-                            }
-                            icon={
-                              card.milestone === "first-visit" ? (
-                                <Sunrise aria-hidden="true" />
-                              ) : (
-                                <Sunset aria-hidden="true" />
-                              )
-                            }
-                            title={<h3>{card.visit.park.name}</h3>}
-                            caption={
-                              <time dateTime={card.visit.visitedOn}>
-                                {formatVisitDate(card.visit.visitedOn)}
-                              </time>
-                            }
-                          />
-                          <div className="grid gap-4 border-l-2 border-dashed border-primary/30 pl-5">
-                            {milestoneAreaCount > 0 && (
-                              <div>
-                                <p className="text-sm text-muted-foreground">
-                                  {formatAreaLabel(milestoneAreaCount)}
-                                </p>
-                                <VisitAreaNames
-                                  visit={card.visit}
-                                  className="block text-foreground"
-                                  primaryClassName="text-xl font-semibold"
-                                />
-                              </div>
-                            )}
-                            <ReviewStoryTrails
-                              trails={getVisitTrails(card.visit)}
-                              className="[&>p:first-child]:text-sm [&>p:first-child]:normal-case [&>p:first-child]:tracking-normal [&>p:last-child]:mt-0"
-                              variant="tile"
-                            />
-                            {card.visit.trip !== null && (
-                              <div>
-                                <p className="text-sm text-muted-foreground">
-                                  {t("story.tripLabel")}
-                                </p>
-                                <Link
-                                  href={appRoutes.trip(card.visit.trip.slug)}
-                                  className="text-xl font-semibold underline underline-offset-4"
-                                >
-                                  {card.visit.trip.name}
-                                </Link>
-                              </div>
-                            )}
-                            <FeatureStat
-                              icon={Camera}
-                              label={t("stats.images")}
-                              value={card.visit.imageCount}
-                            />
-                          </div>
-                        </>
-                      )}
-                      {card.kind === "photo-highlight" && (
-                        <>
-                          <ReviewStorySectionHeader
-                            badge={t("story.photoTitle")}
-                            icon={<Camera aria-hidden="true" />}
-                            title={
-                              <h3>{t("story.photoCaption", { count: card.totalImageCount })}</h3>
-                            }
-                          />
-                          {card.visit ? (
-                            <div className="space-y-3 border-t border-border pt-5">
-                              <p className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">
-                                {t("story.photoVisitTitle")}
+                        <div className="grid gap-4 border-l-2 border-dashed border-primary/30 pl-5">
+                          {milestoneAreaCount > 0 && (
+                            <div>
+                              <p className="text-sm text-muted-foreground">
+                                {formatAreaLabel(milestoneAreaCount)}
                               </p>
-                              <Link
-                                href={appRoutes.park(card.visit.park.slug)}
-                                className="block text-2xl font-bold tracking-tight hover:underline"
-                              >
-                                {card.visit.park.name}
-                              </Link>
-                              <time
-                                className="block text-sm text-muted-foreground"
-                                dateTime={card.visit.visitedOn}
-                              >
-                                {formatVisitDate(card.visit.visitedOn)}
-                              </time>
-                              <FeatureStat
-                                icon={Camera}
-                                label={t("story.photoVisitCount")}
-                                value={card.visit.imageCount}
-                              />
                               <VisitAreaNames
                                 visit={card.visit}
-                                label={formatAreaLabel}
-                                className="block text-sm text-muted-foreground"
+                                className="block text-foreground"
+                                primaryClassName="text-xl font-semibold"
                               />
-                              <ReviewStoryTrails trails={getVisitTrails(card.visit)} />
-                              {card.visit.trip !== null && (
-                                <p className="text-sm text-muted-foreground">
-                                  <span className="font-semibold">{t("story.tripLabel")}:</span>{" "}
-                                  <Link
-                                    href={appRoutes.trip(card.visit.trip.slug)}
-                                    className="hover:underline"
-                                  >
-                                    {card.visit.trip.name}
-                                  </Link>
-                                </p>
-                              )}
                             </div>
-                          ) : (
-                            <p className="text-sm text-muted-foreground">
-                              {t("story.notAvailable")}
-                            </p>
                           )}
-                        </>
-                      )}
-                      {card.kind === "trip-highlight" && (
-                        <>
-                          <ReviewStorySectionHeader
-                            badge={t("story.tripHighlightTitle")}
-                            icon={<Flag aria-hidden="true" />}
-                            title={
-                              <h3>
-                                <Link
-                                  href={appRoutes.trip(card.trip.slug)}
-                                  className="hover:underline underline-offset-4"
-                                >
-                                  {card.trip.name}{" "}
-                                  <ArrowUpRight
-                                    aria-hidden="true"
-                                    className="inline size-7 text-link"
-                                  />
-                                </Link>
-                              </h3>
-                            }
-                            caption={t("story.tripHighlightCaption")}
+                          <ReviewStoryTrails
+                            trails={getVisitTrails(card.visit)}
+                            className="[&>p:first-child]:text-sm [&>p:first-child]:normal-case [&>p:first-child]:tracking-normal [&>p:last-child]:mt-0"
+                            variant="tile"
                           />
-                          {card.trip.dateRange !== null && (
-                            <p className="flex items-center gap-3 font-semibold">
-                              <CalendarDays aria-hidden="true" className="size-5 text-primary" />
-                              {formatFinnishDateRange(
-                                card.trip.dateRange.start,
-                                card.trip.dateRange.end,
-                              )}
-                            </p>
+                          {card.visit.trip !== null && (
+                            <div>
+                              <p className="text-sm text-muted-foreground">
+                                {t("story.tripLabel")}
+                              </p>
+                              <Link
+                                href={appRoutes.trip(card.visit.trip.slug)}
+                                className="text-xl font-semibold underline underline-offset-4"
+                              >
+                                {card.visit.trip.name}
+                              </Link>
+                            </div>
                           )}
-                          <div className="flex flex-wrap gap-x-8 gap-y-4 border-t border-border pt-5">
-                            <FeatureStat
-                              icon={Footprints}
-                              label={t("stats.visits")}
-                              value={card.trip.visitCount}
-                            />
-                            <FeatureStat
-                              icon={Camera}
-                              label={t("stats.images")}
-                              value={card.trip.imageCount}
-                            />
-                          </div>
-                        </>
-                      )}
-                      {card.kind !== "photo-highlight" && (
-                        <TrailLandscape
-                          scene={card.kind === "milestone" ? card.milestone : "trip"}
+                          <FeatureStat
+                            icon={Camera}
+                            label={t("stats.images")}
+                            value={card.visit.imageCount}
+                          />
+                        </div>
+                      </>
+                    )}
+                    {card.kind === "photo-highlight" && (
+                      <>
+                        <ReviewStorySectionHeader
+                          badge={t("story.photoTitle")}
+                          icon={<Camera aria-hidden="true" />}
+                          title={
+                            <h3>{t("story.photoCaption", { count: card.totalImageCount })}</h3>
+                          }
                         />
-                      )}
-                    </div>
-                  </div>
+                        {card.visit ? (
+                          <PhotoVisit
+                            visit={card.visit}
+                            dateText={formatVisitDate(card.visit.visitedOn)}
+                            title={t("story.photoVisitTitle")}
+                            countLabel={t("story.photoVisitCount")}
+                            tripLabel={t("story.tripLabel")}
+                          />
+                        ) : (
+                          <p className="text-sm text-muted-foreground">{t("story.notAvailable")}</p>
+                        )}
+                      </>
+                    )}
+                    {card.kind === "trip-highlight" && (
+                      <TripDetails
+                        trip={card.trip}
+                        badge={t("story.tripHighlightTitle")}
+                        caption={t("story.tripHighlightCaption")}
+                        visitLabel={t("stats.visits")}
+                        imageLabel={t("stats.images")}
+                      />
+                    )}
+                  </StoryFeature>
                 )}
 
                 {card.kind === "profile" && (
@@ -969,44 +691,25 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                       {card.parks.map((parkMoment, parkIndex) => (
                         <ReviewStoryPlaceCard
                           key={parkMoment.park.slug}
-                          className={cn(
-                            "row-span-4 grid grid-rows-subgrid gap-0 overflow-visible rounded-none border-0 bg-transparent shadow-none",
-                            getMediaRevealClassName(shouldAnimateCardEntry),
-                          )}
-                          contentClassName="row-span-3 grid grid-rows-subgrid items-start gap-2 space-y-0 px-1 pb-4 pt-5"
-                          linkClassName="font-bold tracking-tight decoration-primary/30 hover:decoration-current wrap-anywhere"
-                          style={{
-                            ...getRevealStyle(shouldAnimateCardEntry, 180 + parkIndex * 90),
-                            // Layout containment prevents sharing subgrid rows across cards.
-                            contentVisibility: "visible",
-                          }}
+                          shouldAnimateEntry={shouldAnimateCardEntry}
+                          delayMs={180 + parkIndex * 90}
                           href={appRoutes.park(parkMoment.park.slug)}
                           image={
-                            <div className="relative">
-                              {parkMoment.featuredImage ? (
-                                <StoryFeaturedImagePanel
-                                  active={isActive}
-                                  alt={
-                                    parkMoment.featuredImage.alt ??
-                                    `${parkMoment.park.name}, ${formatVisitDate(parkMoment.visitedOn)}`
-                                  }
-                                  delayMs={180 + parkIndex * 90}
-                                  image={parkMoment.featuredImage}
-                                  resolution="thumb"
-                                  sizes="(min-width: 1280px) 20rem, (min-width: 768px) 24rem, 100vw"
-                                  shouldAnimateEntry={shouldAnimateCardEntry}
-                                  wrapperClassName="h-60 rounded-2xl border-0 shadow-sm"
-                                />
-                              ) : (
-                                <div className="h-60 overflow-hidden rounded-2xl">
-                                  <StoryEmblem icon={Trees} />
-                                </div>
-                              )}
+                            <GalleryPhoto
+                              active={isActive}
+                              shouldAnimateEntry={shouldAnimateCardEntry}
+                              delayMs={180 + parkIndex * 90}
+                              image={parkMoment.featuredImage}
+                              alt={
+                                parkMoment.featuredImage?.alt ??
+                                `${parkMoment.park.name}, ${formatVisitDate(parkMoment.visitedOn)}`
+                              }
+                            >
                               <SeasonMagnet
                                 season={getVisitSeason(parkMoment.visitedOn)}
                                 className="absolute -bottom-3 right-3 size-16 drop-shadow-md"
                               />
-                            </div>
+                            </GalleryPhoto>
                           }
                           name={parkMoment.park.name}
                           dateText={formatVisitDate(parkMoment.visitedOn)}

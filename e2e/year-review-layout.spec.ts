@@ -1,34 +1,75 @@
 import { expect, type Locator, test } from "@playwright/test";
 
-const expectAlignedMetrics = async (story: Locator) => {
+const expectAlignedMetrics = async (story: Locator, expectedCounts: number[]) => {
   const groups = await story.evaluate((root) => {
-    const byParent = new Map<Element, { tileTop: number; valueBottom: number }[]>();
-    for (const tile of root.querySelectorAll("div")) {
-      const [label, value] = tile.children;
-      if (
-        tile.children.length !== 2 ||
-        label.tagName !== "P" ||
-        value.tagName !== "P" ||
-        !/^\d+$/.test(value.textContent ?? "")
-      )
-        continue;
-      const parent = tile.parentElement;
-      if (!parent) throw new Error("Expected the metric grid");
-      const siblings = byParent.get(parent) ?? [];
-      siblings.push({
-        tileTop: tile.getBoundingClientRect().top,
+    const byParent = new Map<Element, { top: number; labelTop: number; valueBottom: number }[]>();
+    for (const metric of root.querySelectorAll("[data-story-metric]")) {
+      const label = metric.querySelector("[data-metric-label]");
+      const value = metric.querySelector("[data-metric-value]");
+      const grid = metric.parentElement;
+      if (!grid || !label?.textContent?.trim() || !value || !/^\d+$/.test(value.textContent ?? ""))
+        throw new Error("Missing review metric");
+      const row = byParent.get(grid) ?? [];
+      row.push({
+        top: metric.getBoundingClientRect().top,
+        labelTop: label.getBoundingClientRect().top,
         valueBottom: value.getBoundingClientRect().bottom,
       });
-      byParent.set(parent, siblings);
+      byParent.set(grid, row);
     }
     return [...byParent.values()];
   });
-  expect(groups.length).toBeGreaterThan(1);
+  expect(groups.map((group) => group.length)).toEqual(expectedCounts);
   for (const group of groups) {
     for (const metric of group) {
-      const row = group.filter((other) => Math.abs(other.tileTop - metric.tileTop) < 2);
-      const values = row.map((other) => other.valueBottom);
-      expect(Math.max(...values) - Math.min(...values), "metric value alignment").toBeLessThan(2);
+      const row = group.filter((other) => Math.abs(other.top - metric.top) < 2);
+      for (const key of ["labelTop", "valueBottom"] as const) {
+        const positions = row.map((other) => other[key]);
+        expect(Math.max(...positions) - Math.min(...positions), key).toBeLessThan(2);
+      }
+    }
+  }
+};
+const expectGalleryAlignment = async (cards: Locator) => {
+  expect(await cards.count()).toBeGreaterThan(2);
+  const rows = await cards.evaluateAll((elements) =>
+    elements.map((card) => {
+      const media = card.firstElementChild;
+      const content = card.lastElementChild;
+      if (!(media && content)) throw new Error("Expected a media slot and card content");
+      const [title, date, details] = content.children;
+      const areaLabel = [...content.querySelectorAll("span")].find((element) =>
+        /^Alue(?:et)?:$/.test(element.textContent ?? ""),
+      );
+      const areas = areaLabel?.parentElement?.parentElement;
+      const trails = [...content.querySelectorAll("p")].find((element) =>
+        /^\s*Reit(?:ti|it):/.test(element.textContent ?? ""),
+      );
+      return {
+        top: card.getBoundingClientRect().top,
+        mediaHeight: media.getBoundingClientRect().height,
+        titleTop: title.getBoundingClientRect().top,
+        dateTop: date.getBoundingClientRect().top,
+        detailsTop: areas || trails ? details?.getBoundingClientRect().top : undefined,
+        labelGap:
+          areas && trails
+            ? trails.getBoundingClientRect().top - areas.getBoundingClientRect().bottom
+            : undefined,
+      };
+    }),
+  );
+  const labelGaps = rows.flatMap(({ labelGap }) => (labelGap === undefined ? [] : [labelGap]));
+  expect(labelGaps.length).toBeGreaterThan(0);
+  for (const gap of labelGaps) {
+    expect(gap, "space between area and trail labels").toBeGreaterThan(0);
+  }
+  for (const item of rows) {
+    const row = rows.filter((other) => Math.abs(other.top - item.top) < 2);
+    for (const key of ["mediaHeight", "titleTop", "dateTop", "detailsTop"] as const) {
+      const values = row.flatMap((card) => (card[key] === undefined ? [] : [card[key]]));
+      if (values.length > 1) {
+        expect(Math.max(...values) - Math.min(...values), key).toBeLessThan(2);
+      }
     }
   }
 };
@@ -69,39 +110,22 @@ for (const [width, colorScheme] of [
       }
       const intro = story.locator('[data-card-index="0"]');
       const tripLabel = intro.getByText("Retkiä yhteensä", { exact: true });
-      const tripTotal = (await tripLabel.locator("..").locator("p").last().textContent()) ?? "";
+      const tripTotal =
+        (await tripLabel.locator("..").locator("[data-metric-value]").textContent()) ?? "";
       expect(tripTotal).toMatch(/^\d+$/);
       await expect(intro.getByText("Paikat yhteensä", { exact: true })).toHaveCount(0);
       const summary = story.locator("[data-card-index]").last();
       const summaryTrip = summary.getByText("Retkiä yhteensä", { exact: true });
       const summaryTiles = summaryTrip.locator("../..");
-      expect(await summaryTiles.locator("div > p:first-child").allTextContents()).toEqual([
+      expect(await summaryTiles.locator("[data-metric-label]").allTextContents()).toEqual([
         "Retkiä yhteensä",
         "Käynnit yhteensä",
         "Uudet paikat",
         "Kuvaa",
         "Aktiivista kuukautta",
       ]);
-      await expect(summaryTrip.locator("..").locator("p").last()).toHaveText(tripTotal);
-      const statPositions = await summaryTiles.evaluate((grid) =>
-        [...grid.children].map((tile) => ({
-          rowTop: tile.getBoundingClientRect().top,
-          valueTop: tile.lastElementChild?.getBoundingClientRect().top,
-        })),
-      );
-      for (const stat of statPositions) {
-        const values = statPositions
-          .filter((other) => Math.abs(other.rowTop - stat.rowTop) < 2)
-          .map((other) => other.valueTop);
-        expect(values.every((value) => value !== undefined)).toBe(true);
-        const positions = values.filter((value) => value !== undefined);
-        expect(
-          Math.max(...positions) - Math.min(...positions),
-          "summary value alignment",
-        ).toBeLessThan(2);
-      }
-
-      await expectAlignedMetrics(story);
+      await expect(summaryTrip.locator("..").locator("[data-metric-value]")).toHaveText(tripTotal);
+      await expectAlignedMetrics(story, [3, 5]);
 
       const milestones = story
         .locator("[data-card-index]")
@@ -262,7 +286,9 @@ for (const [width, colorScheme] of [
       await context.close();
     }
   });
-  test(`date-range review aligns metric values at ${width}px`, async ({ browser }) => {
+  test(`date-range review aligns totals, gallery rows and itinerary stops at ${width}px`, async ({
+    browser,
+  }) => {
     const context = await browser.newContext({
       viewport: { width, height: width === 354 ? 708 : 1000 },
       colorScheme,
@@ -277,7 +303,28 @@ for (const [width, colorScheme] of [
       const story = page.locator('[data-testid="date-range-review-story"]:visible');
       await expect(story).toBeVisible();
       expect(await story.getByText(/^Alue(?:et)?:$/).count()).toBeGreaterThan(0);
-      await expectAlignedMetrics(story);
+      await expectAlignedMetrics(story, [4]);
+      const gallery = story
+        .locator('[data-testid^="date-range-review-park-grid-"][data-layout="dense"]')
+        .first();
+      await expectGalleryAlignment(story.getByRole("article"));
+      const columnCount = async (items: Locator) =>
+        items.evaluateAll(
+          (nodes) =>
+            new Set(nodes.map((item) => Math.round(item.getBoundingClientRect().left))).size,
+        );
+      expect(await columnCount(gallery.getByRole("article"))).toBe(
+        width === 1440 ? 4 : width === 1024 ? 3 : 1,
+      );
+      const itinerary = story
+        .getByRole("list", { name: "Retken kaikki käynnit" })
+        .filter({ has: page.getByRole("link", { name: "Liminganlahti" }) });
+      const stops = itinerary.getByRole("listitem");
+      await expect(stops).toHaveCount(10);
+      expect(await columnCount(stops)).toBe(width === 1440 ? 2 : 1);
+      await expect(stops.last().getByRole("link")).toBeVisible();
+      await expect(gallery.getByRole("article").first()).toHaveCSS("opacity", "1");
+
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
     } finally {
       await context.close();
@@ -310,4 +357,60 @@ test("year review reveals the northernmost destination only after the map plays"
   await expect(map).toHaveAttribute("data-story-entry-state", "seen");
   await showMap();
   await expect(highlight).toHaveCSS("opacity", "1");
+});
+
+test("keyboard next reaches the photo even before the period navigation sticks", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 354, height: 708 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/auth/dev-login");
+  await page.goto(
+    "/hallinta/ajanjaksokatsaus?name=Asettelu&startDate=2026-07-01&endDate=2026-10-31",
+  );
+  const story = page.locator('[data-testid="date-range-review-story"]:visible');
+  const next = story.getByRole("button", { name: "Seuraava" });
+  await next.scrollIntoViewIfNeeded();
+  await next.press("Enter");
+  const photo = story.locator('[data-card-index="1"]');
+  await expect(photo).toHaveAttribute("data-story-entry-state", "entry");
+  await expect
+    .poll(() =>
+      photo.evaluate((section) => {
+        const controls = section
+          .closest('[data-testid="date-range-review-story"]')
+          ?.querySelector("nav")?.parentElement;
+        if (!controls) throw new Error("Missing story controls");
+        return section.getBoundingClientRect().top - controls.getBoundingClientRect().bottom;
+      }),
+    )
+    .toBeCloseTo(20, 0);
+  const step = story.getByRole("button", { name: /^Siirry korttiin 2\// });
+  await expect(step).toBeFocused();
+  await expect(step).toHaveAttribute("aria-current", "step");
+});
+
+test("a single revisit uses a responsive photo alongside its details on desktop", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/auth/dev-login");
+  await page.goto(
+    "/hallinta/ajanjaksokatsaus?name=Asettelu&startDate=2026-10-01&endDate=2026-10-31",
+  );
+  const slide = page
+    .locator("[data-card-index]:visible")
+    .filter({ has: page.getByRole("heading", { name: "Paluu tuttuihin paikkoihin" }) });
+  const place = slide.getByRole("article");
+  await expect(place).toHaveCount(1);
+  const photo = place.getByRole("img");
+  await photo.scrollIntoViewIfNeeded();
+  await expect(photo).toHaveAttribute("srcset", /\d+w/);
+  const frame = await photo.boundingBox();
+  const title = await place.getByRole("link").boundingBox();
+  if (!frame || !title) throw new Error("Missing revisit photo or link");
+  expect(frame.x + frame.width).toBeLessThan(title.x);
+  expect(title.y).toBeGreaterThan(frame.y);
+  expect(title.y).toBeLessThan(frame.y + frame.height);
 });

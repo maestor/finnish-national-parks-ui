@@ -123,8 +123,10 @@ The signed-out control-panel smoke checks the canonical `/kirjaudu` redirect and
 
 `e2e/breadcrumbs.spec.ts` checks legacy archive redirects, direct trip entry, the complete mobile accessibility path, visually reduced ancestors and their keyboard-focus reveal, parent navigation, front-page/map omission, and placement as the first content in public archive/planner heroes. It requires a published trip for the detail flow. Component and route tests cover the Finnish route matrix, loaded entity names, admin list/new/edit/preview trails, and one non-link current item; inspect separator baselines, wrapped titles, and both themes in the browser.
 
-`e2e/year-review-layout.spec.ts` checks review tile alignment with wrapped
-labels across viewport sizes and themes. It requires the [local admin login](DEVELOPMENT.md#local-ai-agent-login)
+`e2e/year-review-layout.spec.ts` checks icon totals and gallery rows in both reviews,
+the responsive photo for a single October revisit, the ten-stop period itinerary
+at one and two columns, and keyboard navigation
+from the cover before the controls become sticky. It requires the [local admin login](DEVELOPMENT.md#local-ai-agent-login)
 and populated 2026 year and date-range previews. See the spec for its exact
 fixture requirements.
 

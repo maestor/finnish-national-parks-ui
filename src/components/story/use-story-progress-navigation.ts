@@ -418,9 +418,12 @@ export const useStoryProgressNavigation = ({
     }
 
     const navigationRect = navigation.getBoundingClientRect();
+    // The controls stick to the top as the header hides on the way down.
+    const atStoryStart = navigationRect.top === storyRef.current?.getBoundingClientRect().top;
+    const navigationTop = atStoryStart ? 0 : navigationRect.top;
     const sectionTop = nextSection.getBoundingClientRect().top + window.scrollY;
     const scrollTarget = Math.min(
-      Math.max(sectionTop - (navigationRect.top + navigationRect.height + CARD_SCROLL_GAP_PX), 0),
+      Math.max(sectionTop - (navigationTop + navigationRect.height + CARD_SCROLL_GAP_PX), 0),
       getMaxScrollTop(),
     );
 
