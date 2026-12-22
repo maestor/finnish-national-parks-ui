@@ -1,36 +1,43 @@
 "use client";
 
 import {
-  CalendarRange,
+  CalendarDays,
   Camera,
   Footprints,
+  Magnet,
+  MapPin,
   MapPinned,
   Mountain,
+  RotateCcw,
   Route,
   Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
-import {
-  PUBLIC_EMPTY_STATE_PANEL_CLASS_NAME,
-  PUBLIC_PANEL_CLASS_NAME,
-} from "@/components/layout/public-page-styles";
+import { PUBLIC_PANEL_CLASS_NAME } from "@/components/layout/public-page-styles";
 import { ParkTypeBadge } from "@/components/park/park-type-badge";
+import { Lakeshore } from "@/components/story/lakeshore";
+import { PhotoVisit, TripDetails } from "@/components/story/review-story-details";
 import {
-  getMediaRevealClassName,
+  CARD_CONTAINER_CLASS_NAME,
+  CARD_INNER_GRID_CLASS_NAME,
+  GalleryPhoto,
+  HighlightStat,
+  STORY_EYEBROW_BADGE_CLASS_NAME,
+  StoryFeature,
+} from "@/components/story/review-story-presentation";
+import {
   getRevealClassName,
   getRevealStyle,
   getReviewStoryParkGridClassName,
-  REVIEW_STORY_METRIC_TILE_CLASS_NAME,
   ReviewStoryFooter,
   ReviewStoryPlaceCard,
   ReviewStorySectionHeader,
   ReviewStoryTrails,
   useReviewStoryEntryAnimation,
 } from "@/components/story/review-story-shared";
+import { SeasonMagnet } from "@/components/story/season-magnet";
 import { useStoryProgressNavigation } from "@/components/story/use-story-progress-navigation";
-import { AppImage } from "@/components/ui/app-image";
 import { Button } from "@/components/ui/button";
 import { PROGRESS_FILL_CLASS_NAME, PROGRESS_TRACK_CLASS_NAME } from "@/components/ui/theme-styles";
 import { VisitAreaNames } from "@/components/visits/visit-target";
@@ -44,6 +51,7 @@ import type {
 import { formatFinnishDate, formatFinnishDateRange, formatFinnishLongDate } from "@/lib/fi-date";
 import { getVisitTrails } from "@/lib/public-visits";
 import { appRoutes } from "@/lib/routes";
+import { getVisitSeason } from "@/lib/seasons";
 
 interface DateRangeReviewStoryProps {
   headingLevel?: 1 | 2;
@@ -52,21 +60,6 @@ interface DateRangeReviewStoryProps {
   publishedAt?: string | null;
   story: DateRangeReviewStoryData;
 }
-
-const getImageDimensions = (image: { fullHeight: number | null; fullWidth: number | null }) => ({
-  height: image.fullHeight ?? 1200,
-  width: image.fullWidth ?? 1800,
-});
-
-const getThumbnailDimensions = (image: {
-  fullHeight: number | null;
-  fullWidth: number | null;
-  thumbHeight: number | null;
-  thumbWidth: number | null;
-}) => ({
-  height: image.thumbHeight ?? image.fullHeight ?? 1200,
-  width: image.thumbWidth ?? image.fullWidth ?? 1800,
-});
 
 const getCardKey = (card: DateRangeReviewCard) => {
   switch (card.kind) {
@@ -93,10 +86,10 @@ const getSummaryItems = (
   summary: DateRangeReviewStoryData["summary"],
   t: (key: string, values?: Record<string, string | number>) => string,
 ) => [
-  { label: t("stats.newNationalParks"), value: summary.newNationalParkCount },
-  { label: t("stats.revisitedParks"), value: summary.revisitedParkCount },
-  { label: t("stats.parks"), value: summary.distinctParkCount },
-  { label: t("stats.images"), value: summary.imageCount },
+  { icon: Mountain, label: t("stats.newNationalParks"), value: summary.newNationalParkCount },
+  { icon: RotateCcw, label: t("stats.revisitedParks"), value: summary.revisitedParkCount },
+  { icon: MapPinned, label: t("stats.parks"), value: summary.distinctParkCount },
+  { icon: Camera, label: t("stats.images"), value: summary.imageCount },
 ];
 
 const getTripSummaryBadge = (
@@ -120,73 +113,17 @@ const getTripSummaryBadge = (
 const DENSE_PARK_GRID_THRESHOLD = 7;
 const DENSE_TRIP_VISIT_LIST_THRESHOLD = 8;
 
-const getDateRangeReviewParkGridClassName = (count: number) => {
-  if (count >= DENSE_PARK_GRID_THRESHOLD) {
-    return "grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
-  }
-
-  return getReviewStoryParkGridClassName(count);
-};
-
-const MetricTile = ({ label, value }: { label: string; value: number }) => (
-  <div
-    className={cn(
-      REVIEW_STORY_METRIC_TILE_CLASS_NAME,
-      "rounded-[1.45rem] p-4 shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.12)]",
-    )}
-  >
-    <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{label}</p>
-    <p className="mt-2 text-3xl font-black tracking-tight text-foreground">{value}</p>
-  </div>
-);
-
-const ReviewImage = ({
-  alt,
-  image,
-  imageClassName,
-  resolution,
-  sizes,
-}: {
-  alt: string;
-  image: {
-    alt: string | null;
-    fullHeight: number | null;
-    fullUrl: string;
-    fullWidth: number | null;
-    thumbHeight: number | null;
-    thumbUrl: string;
-    thumbWidth: number | null;
-  };
-  imageClassName?: string;
-  resolution: "full" | "thumb";
-  sizes: string;
-}) => {
-  const dimensions =
-    resolution === "thumb" ? getThumbnailDimensions(image) : getImageDimensions(image);
-
-  return (
-    <div className="overflow-hidden rounded-[1.75rem] border border-border bg-control shadow-[0_24px_60px_rgba(var(--shadow-rgb),0.28)]">
-      <AppImage
-        alt={image.alt ?? alt}
-        className={cn("h-72 w-full object-cover", imageClassName)}
-        height={dimensions.height}
-        sizes={sizes}
-        src={resolution === "thumb" ? image.thumbUrl : image.fullUrl}
-        unoptimized={resolution === "thumb"}
-        width={dimensions.width}
-      />
-    </div>
-  );
-};
+const getRevisitImageSizes = (count: number) =>
+  count <= 2
+    ? "(min-width: 1024px) 29rem, (min-width: 768px) 46vw, 100vw"
+    : "(min-width: 1280px) 20rem, (min-width: 768px) 46vw, 100vw";
 
 const ReviewVisitList = ({
   compact = false,
-  denseColumns = false,
   title,
   visits,
 }: {
   compact?: boolean;
-  denseColumns?: boolean;
   title: string;
   visits?: DateRangeReviewStoryVisit[];
 }) => {
@@ -204,46 +141,48 @@ const ReviewVisitList = ({
       </p>
       <ul
         aria-label={title}
-        className={cn("space-y-2.5", denseColumns && "grid gap-2.5 space-y-0 xl:grid-cols-2")}
+        className={cn("grid gap-x-8 wrap-anywhere", compact && "xl:grid-cols-2")}
       >
         {normalizedVisits.map((visit) => (
           <li
             key={`${visit.park.slug}-${visit.visitedOn}`}
             className={cn(
-              "rounded-3xl border border-border bg-control shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.12)]",
-              compact ? "px-3 py-2.5" : "px-3.5 py-3",
+              "relative min-w-0 pl-9 before:absolute before:left-3 before:top-3 before:bottom-0 before:border-l before:border-primary/30 last:before:hidden",
+              compact ? "pb-4 xl:nth-last-2:before:hidden" : "pb-5",
             )}
           >
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className={cn(compact ? "space-y-1" : "space-y-1.5")}>
-                <Link
-                  href={appRoutes.park(visit.park.slug)}
+            <MapPin
+              aria-hidden="true"
+              className="absolute left-0 top-0 size-6 rounded-full bg-control p-1 text-primary"
+            />
+            <div className="space-y-1">
+              <Link
+                href={appRoutes.park(visit.park.slug)}
+                className={cn(
+                  "font-semibold tracking-tight hover:underline",
+                  compact ? "text-sm leading-5" : "text-base",
+                )}
+              >
+                {visit.park.name}
+              </Link>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <ParkTypeBadge
                   className={cn(
-                    "font-semibold tracking-tight hover:underline",
-                    compact ? "text-sm leading-5" : "text-base",
+                    "border-border bg-control text-foreground shadow-none",
+                    compact ? "px-1.5 py-0.5 text-[0.6875rem]" : "px-2 py-0.5 text-xs",
                   )}
-                >
-                  {visit.park.name}
-                </Link>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <ParkTypeBadge
-                    className={cn(
-                      "border-border bg-control text-foreground shadow-none",
-                      compact ? "px-1.5 py-0.5 text-[0.6875rem]" : "px-2 py-0.5 text-xs",
-                    )}
-                    label={visit.park.typeLabel}
-                  />
-                  <span className={cn("text-muted-foreground", compact ? "text-xs" : "text-sm")}>
-                    {formatFinnishDate(visit.visitedOn)}
-                  </span>
-                </div>
-                <VisitAreaNames
-                  visit={visit}
-                  label={(count) => reviewT("areasLabel", { count })}
-                  className="block text-sm text-muted-foreground"
+                  label={visit.park.typeLabel}
                 />
-                <ReviewStoryTrails trails={getVisitTrails(visit)} />
+                <span className={cn("text-muted-foreground", compact ? "text-xs" : "text-sm")}>
+                  {formatFinnishDate(visit.visitedOn)}
+                </span>
               </div>
+              <VisitAreaNames
+                visit={visit}
+                label={(count) => reviewT("areasLabel", { count })}
+                className="block text-sm text-muted-foreground"
+              />
+              <ReviewStoryTrails trails={getVisitTrails(visit)} />
             </div>
           </li>
         ))}
@@ -251,42 +190,6 @@ const ReviewVisitList = ({
     </div>
   );
 };
-
-const StoryCard = ({
-  active,
-  children,
-  entryState,
-}: {
-  active: boolean;
-  children: ReactNode;
-  entryState: "entry" | "seen" | "upcoming";
-}) => (
-  <section
-    data-story-entry-state={entryState}
-    className={cn(
-      PUBLIC_PANEL_CLASS_NAME,
-      "theme-memory text-foreground",
-      "group relative isolate overflow-hidden",
-    )}
-  >
-    <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      <div
-        className={cn(
-          "absolute -top-12 right-0 h-44 w-44 rounded-full bg-control blur-3xl transition-opacity duration-500",
-          active ? "opacity-100 motion-safe:animate-year-review-float" : "opacity-55",
-        )}
-      />
-      <div
-        className={cn(
-          "absolute bottom-0 left-0 h-52 w-52 rounded-full bg-primary/18 blur-3xl transition-opacity duration-500",
-          active ? "opacity-100 motion-safe:animate-year-review-glow" : "opacity-45",
-        )}
-      />
-      <div className="absolute inset-x-0 top-0 h-px bg-control" />
-    </div>
-    <div className="relative z-10 space-y-6">{children}</div>
-  </section>
-);
 
 const getScrollBehavior = () => {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
@@ -329,13 +232,22 @@ export const DateRangeReviewStory = ({
   if (story.summary.visitCount === 0) {
     return (
       <div data-testid="date-range-review-story" className="space-y-5">
-        <section className={PUBLIC_EMPTY_STATE_PANEL_CLASS_NAME}>
-          <div className="mx-auto max-w-2xl space-y-4">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border theme-memory px-3 py-1 text-sm font-medium text-link shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.55)]  dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.08)]">
+        <section className={cn(CARD_CONTAINER_CLASS_NAME, "theme-memory")}>
+          <Lakeshore />
+          <div
+            className={cn(
+              CARD_INNER_GRID_CLASS_NAME,
+              "justify-center pb-40 sm:pb-52 wrap-anywhere",
+            )}
+          >
+            <div className={`${STORY_EYEBROW_BADGE_CLASS_NAME} self-start`}>
+              <Sparkles aria-hidden="true" className="size-4" />
               {t("eyebrow")}
             </div>
-            <HeadingTag className="text-3xl font-bold tracking-tight">{overview.name}</HeadingTag>
-            <p className="text-sm leading-6 text-muted-foreground">{t("story.emptyDescription")}</p>
+            <HeadingTag className="text-4xl font-black tracking-tight sm:text-6xl">
+              {overview.name}
+            </HeadingTag>
+            <p className="text-muted-foreground">{t("story.emptyDescription")}</p>
           </div>
         </section>
       </div>
@@ -430,552 +342,301 @@ export const DateRangeReviewStory = ({
           const entryState = getCardEntryState(cardKey);
           const shouldAnimateCardEntry = entryState === "entry";
 
-          if (card.kind === "intro") {
-            return (
-              <StoryCard
-                key={cardKeys[index]}
-                active={index === activeIndex}
-                entryState={entryState}
+          const isActive = index === activeIndex;
+          const finalList = card.kind === "other-visits" && index === cards.length - 1;
+          const isFeature = card.kind === "trip-summary" || card.kind === "photo-highlight";
+          const denseGallery =
+            (card.kind === "new-parks" || card.kind === "revisited-parks") &&
+            card.parks.length >= DENSE_PARK_GRID_THRESHOLD;
+          const singleRevisit = card.kind === "revisited-parks" && card.parks.length === 1;
+          const denseTrip =
+            card.kind === "trip-summary" &&
+            (card.trip.visits?.length ?? 0) >= DENSE_TRIP_VISIT_LIST_THRESHOLD;
+          return (
+            <section
+              key={cardKey}
+              ref={(element) => {
+                sectionRefs.current[index] = element;
+              }}
+              data-card-index={index}
+              data-testid={`date-range-review-story-card-${index}`}
+              data-story-entry-state={entryState}
+              className={cn(
+                CARD_CONTAINER_CLASS_NAME,
+                "theme-memory wrap-anywhere",
+                isFeature && "p-0 sm:p-0",
+              )}
+            >
+              <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                <div
+                  className={cn(
+                    "absolute -top-12 right-0 h-44 w-44 rounded-full bg-control blur-3xl transition-opacity duration-500",
+                    isActive ? "opacity-100 motion-safe:animate-year-review-float" : "opacity-55",
+                  )}
+                />
+                <div
+                  className={cn(
+                    "absolute bottom-0 left-0 h-52 w-52 rounded-full bg-primary/18 blur-3xl transition-opacity duration-500",
+                    isActive ? "opacity-100 motion-safe:animate-year-review-glow" : "opacity-45",
+                  )}
+                />
+                <div className="absolute inset-x-0 top-0 h-px bg-control" />
+              </div>
+
+              {(card.kind === "intro" || finalList) && <Lakeshore evening={finalList} />}
+              <div
+                className={cn(
+                  "relative",
+                  !isFeature && "space-y-6",
+                  (card.kind === "intro" || finalList) && "pb-40 sm:pb-52",
+                )}
               >
-                <section
-                  ref={(element) => {
-                    sectionRefs.current[index] = element;
-                  }}
-                  data-card-index={index}
-                  data-story-entry-state={entryState}
-                  data-testid={`date-range-review-story-card-${index}`}
-                >
-                  <div
-                    className={cn("space-y-4", getRevealClassName(shouldAnimateCardEntry))}
-                    style={getRevealStyle(shouldAnimateCardEntry, 0)}
-                  >
-                    <div className="space-y-3">
-                      <div className="inline-flex items-center gap-2 rounded-full border border-border bg-control px-3 py-1 text-sm font-medium text-muted-foreground shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.18)] backdrop-blur-sm">
-                        <Sparkles className="h-4 w-4" aria-hidden="true" />
-                        <span>{t("eyebrow")}</span>
+                {card.kind === "intro" && (
+                  <>
+                    <div className={cn("space-y-4", getRevealClassName(shouldAnimateCardEntry))}>
+                      <div className={STORY_EYEBROW_BADGE_CLASS_NAME}>
+                        <Sparkles aria-hidden="true" className="size-4" />
+                        {t("eyebrow")}
                       </div>
-                      <HeadingTag className="text-4xl font-black tracking-tight sm:text-5xl">
+                      <HeadingTag className="text-4xl font-black tracking-tight sm:text-6xl">
                         {card.name}
                       </HeadingTag>
-                      <p className="text-sm leading-6 text-muted-foreground sm:text-base">
-                        {t("story.introCaption")}
+                      <p className="flex items-center gap-2 font-semibold text-muted-foreground">
+                        <CalendarDays aria-hidden="true" className="size-5 text-primary" />
+                        {formatFinnishDateRange(card.dateRange.startDate, card.dateRange.endDate)}
                       </p>
-                      <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-                        <span className="inline-flex items-center gap-2">
-                          <CalendarRange className="h-4 w-4" aria-hidden="true" />
-                          {formatFinnishDateRange(card.dateRange.startDate, card.dateRange.endDate)}
-                        </span>
-                      </div>
                     </div>
-                  </div>
-
-                  <div
-                    className={cn(
-                      "mt-6 grid gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-end",
-                      getRevealClassName(shouldAnimateCardEntry),
-                    )}
-                    style={getRevealStyle(shouldAnimateCardEntry, 160)}
-                  >
-                    <div className="rounded-[1.8rem] border border-border bg-control p-5 shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.12)]">
-                      <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                        {t("story.primaryStatLabel")}
-                      </p>
-                      <div className="mt-4 flex items-end gap-3">
-                        <p className="text-7xl font-black tracking-[-0.04em] text-foreground sm:text-8xl">
-                          {card.primaryStat.value}
-                        </p>
-                        <p className="pb-2 text-sm font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-                          {t("story.visitCountLabel", { count: card.primaryStat.value })}
-                        </p>
-                      </div>
-                      <div className="mt-5 border-t border-border pt-4">
-                        <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                          {t("stats.trips")}
-                        </p>
-                        <div className="mt-2 flex items-end gap-3">
-                          <p className="text-4xl font-black tracking-tight text-foreground sm:text-5xl">
-                            {card.tripCount}
-                          </p>
-                          <p className="pb-1 text-sm font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-                            {t("story.tripCountLabel", { count: card.tripCount })}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      {getSummaryItems(story.summary, t).map((item) => (
-                        <MetricTile key={item.label} label={item.label} value={item.value} />
-                      ))}
-                    </div>
-                  </div>
-                </section>
-              </StoryCard>
-            );
-          }
-
-          if (card.kind === "photo-highlight") {
-            return (
-              <StoryCard
-                key={cardKeys[index]}
-                active={index === activeIndex}
-                entryState={entryState}
-              >
-                <section
-                  ref={(element) => {
-                    sectionRefs.current[index] = element;
-                  }}
-                  data-card-index={index}
-                  data-story-entry-state={entryState}
-                  data-testid={`date-range-review-story-card-${index}`}
-                >
-                  <div
-                    className={getRevealClassName(shouldAnimateCardEntry)}
-                    style={getRevealStyle(shouldAnimateCardEntry, 0)}
-                  >
-                    <ReviewStorySectionHeader
-                      badge={t("story.photoTitle")}
-                      icon={<Camera className="h-5 w-5" aria-hidden="true" />}
-                      title={
-                        <h3 className="text-3xl font-black tracking-tight sm:text-4xl">
-                          {t("story.photoHeading")}
-                        </h3>
-                      }
-                      caption={t("story.photoCaption", { count: card.totalImageCount })}
-                    />
-                  </div>
-
-                  <div
-                    className={cn(
-                      "mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-start",
-                      getRevealClassName(shouldAnimateCardEntry),
-                    )}
-                    style={getRevealStyle(shouldAnimateCardEntry, 180)}
-                  >
-                    {card.featuredImage !== null && (
-                      <div
-                        className={getMediaRevealClassName(shouldAnimateCardEntry)}
-                        style={getRevealStyle(shouldAnimateCardEntry, 260)}
-                      >
-                        <ReviewImage
-                          alt={
-                            card.visit
-                              ? `${card.visit.park.name}, ${formatFinnishDate(card.visit.visitedOn)}`
-                              : overview.name
-                          }
-                          image={card.featuredImage}
-                          resolution="full"
-                          sizes="(min-width: 1024px) 32rem, 100vw"
-                        />
-                      </div>
-                    )}
-
-                    <div className="space-y-3">
-                      {card.visit ? (
-                        <>
-                          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                            {t("story.photoVisitTitle")}
-                          </p>
-                          <div className="space-y-2">
-                            <Link
-                              href={appRoutes.park(card.visit.park.slug)}
-                              className="text-2xl font-bold tracking-tight hover:underline"
-                            >
-                              {card.visit.park.name}
-                            </Link>
-                            <p className="text-sm text-muted-foreground">
-                              {formatFinnishDate(card.visit.visitedOn)}
+                    <div
+                      className={cn(
+                        "grid gap-8 lg:grid-cols-[2fr_3fr] lg:items-center",
+                        getRevealClassName(shouldAnimateCardEntry),
+                      )}
+                      style={getRevealStyle(shouldAnimateCardEntry, 160)}
+                    >
+                      <div className="flex flex-wrap gap-x-10 gap-y-3">
+                        {[
+                          { count: card.primaryStat.value, label: "story.visitCountLabel" },
+                          { count: card.tripCount, label: "story.tripCountLabel" },
+                        ].map(({ count, label }) => (
+                          <div key={label}>
+                            <p className="text-6xl font-black tracking-tight sm:text-7xl">
+                              {count}
+                            </p>
+                            <p className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">
+                              {t(label, { count })}
                             </p>
                           </div>
-                          <div className="grid gap-3 sm:grid-cols-2">
-                            <MetricTile
-                              label={t("story.photoVisitCount")}
-                              value={card.visit.imageCount}
-                            />
-                            <MetricTile
-                              label={t("story.photoTotalCount")}
-                              value={card.totalImageCount}
-                            />
-                          </div>
-                          <VisitAreaNames
-                            visit={card.visit}
-                            label={formatAreaLabel}
-                            className="block text-sm text-muted-foreground"
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4">
+                        {getSummaryItems(story.summary, t).map((item) => (
+                          <HighlightStat key={item.label} {...item} />
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+                {isFeature === true && (
+                  <div
+                    data-testid={
+                      card.kind === "trip-summary"
+                        ? `date-range-review-trip-layout-${index}`
+                        : undefined
+                    }
+                    data-layout={
+                      card.kind === "trip-summary" ? (denseTrip ? "dense" : "default") : undefined
+                    }
+                  >
+                    <StoryFeature
+                      scene={card.kind === "trip-summary" ? "trip" : "photo"}
+                      active={isActive}
+                      shouldAnimateEntry={shouldAnimateCardEntry}
+                      image={card.featuredImage}
+                      alt={
+                        card.featuredImage?.alt ??
+                        (card.kind === "trip-summary"
+                          ? card.trip.name
+                          : card.visit
+                            ? `${card.visit.park.name}, ${formatFinnishDate(card.visit.visitedOn)}`
+                            : overview.name)
+                      }
+                    >
+                      {card.kind === "photo-highlight" && (
+                        <>
+                          <ReviewStorySectionHeader
+                            badge={t("story.photoTitle")}
+                            icon={<Camera aria-hidden="true" />}
+                            title={
+                              <h3>{t("story.photoCaption", { count: card.totalImageCount })}</h3>
+                            }
                           />
-                          <ReviewStoryTrails trails={getVisitTrails(card.visit)} />
-                          {card.visit.trip !== null && (
+                          {card.visit ? (
+                            <PhotoVisit
+                              visit={card.visit}
+                              dateText={formatFinnishDate(card.visit.visitedOn)}
+                              title={t("story.photoVisitTitle")}
+                              countLabel={t("story.photoVisitCount")}
+                              tripLabel={t("story.tripLabel")}
+                            />
+                          ) : (
                             <p className="text-sm text-muted-foreground">
-                              <span className="font-semibold">{t("story.tripLabel")}:</span>{" "}
-                              <Link
-                                href={appRoutes.trip(card.visit.trip.slug)}
-                                className="hover:underline"
-                              >
-                                {card.visit.trip.name}
-                              </Link>
+                              {t("story.photoFallback")}
                             </p>
                           )}
                         </>
-                      ) : (
-                        <p className="text-sm leading-6 text-muted-foreground">
-                          {t("story.photoFallback")}
-                        </p>
                       )}
-                    </div>
+                      {card.kind === "trip-summary" && (
+                        <TripDetails
+                          trip={card.trip}
+                          badge={getTripSummaryBadge(cards, index, t)}
+                          visitLabel={t("story.tripSummaryVisits")}
+                          imageLabel={t("story.tripSummaryImages")}
+                        />
+                      )}
+                    </StoryFeature>
+                    {card.kind === "trip-summary" && !!card.trip.visits?.length && (
+                      <div
+                        className={cn("p-6 sm:p-8", getRevealClassName(shouldAnimateCardEntry))}
+                        style={getRevealStyle(shouldAnimateCardEntry, 260)}
+                      >
+                        <ReviewVisitList
+                          compact={denseTrip}
+                          title={t("story.tripSummaryVisitListTitle")}
+                          visits={card.trip.visits}
+                        />
+                      </div>
+                    )}
                   </div>
-                </section>
-              </StoryCard>
-            );
-          }
-
-          if (card.kind === "new-parks") {
-            const usesDenseParkGrid = card.parks.length >= DENSE_PARK_GRID_THRESHOLD;
-
-            return (
-              <StoryCard
-                key={cardKeys[index]}
-                active={index === activeIndex}
-                entryState={entryState}
-              >
-                <section
-                  ref={(element) => {
-                    sectionRefs.current[index] = element;
-                  }}
-                  data-card-index={index}
-                  data-story-entry-state={entryState}
-                  data-testid={`date-range-review-story-card-${index}`}
-                >
-                  <div
-                    className={getRevealClassName(shouldAnimateCardEntry)}
-                    style={getRevealStyle(shouldAnimateCardEntry, 0)}
-                  >
-                    <ReviewStorySectionHeader
-                      badge={t("story.newParksTitle")}
-                      icon={<Mountain className="h-5 w-5" aria-hidden="true" />}
-                      title={
-                        <h3 className="text-3xl font-black tracking-tight sm:text-4xl">
-                          {t("story.newParksHeading", { count: card.parks.length })}
-                        </h3>
-                      }
-                      caption={t("story.newParksCaption")}
-                    />
-                  </div>
-
-                  <div
-                    data-layout={usesDenseParkGrid ? "dense" : "default"}
-                    data-testid={`date-range-review-park-grid-${index}`}
-                    className={cn("mt-6", getDateRangeReviewParkGridClassName(card.parks.length))}
-                  >
-                    {card.parks.map((park, parkIndex) => (
-                      <ReviewStoryPlaceCard
-                        key={`${park.park.slug}-${park.visitedOn}`}
-                        href={appRoutes.park(park.park.slug)}
-                        image={
-                          park.featuredImage !== null ? (
-                            <ReviewImage
-                              alt={`${park.park.name}, ${formatFinnishLongDate(park.visitedOn)}`}
-                              image={park.featuredImage}
-                              imageClassName={usesDenseParkGrid ? "h-40 sm:h-44" : undefined}
-                              resolution="thumb"
-                              sizes="(min-width: 1280px) 20rem, (min-width: 768px) 24rem, 100vw"
-                            />
-                          ) : undefined
+                )}
+                {(card.kind === "new-parks" || card.kind === "revisited-parks") && (
+                  <>
+                    <div className={getRevealClassName(shouldAnimateCardEntry)}>
+                      <ReviewStorySectionHeader
+                        badge={
+                          card.kind === "new-parks"
+                            ? t("story.newParksTitle")
+                            : t("story.revisitedParksBadge")
                         }
-                        name={park.park.name}
-                        dateText={formatFinnishLongDate(park.visitedOn)}
-                        extraContent={
-                          <>
-                            <VisitAreaNames
-                              visit={park}
-                              label={formatAreaLabel}
-                              className="block text-sm text-muted-foreground"
-                            />
-                            <ReviewStoryTrails trails={getVisitTrails(park)} />
-                          </>
+                        icon={
+                          card.kind === "new-parks" ? (
+                            <Magnet aria-hidden="true" />
+                          ) : (
+                            <RotateCcw aria-hidden="true" />
+                          )
                         }
-                        className={cn(
-                          "border-border bg-control shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.12)]",
-                          getMediaRevealClassName(shouldAnimateCardEntry),
-                        )}
-                        style={getRevealStyle(shouldAnimateCardEntry, 180 + parkIndex * 90)}
-                        contentClassName={usesDenseParkGrid ? "space-y-2 p-3.5" : "space-y-2 p-4"}
-                        linkClassName={
-                          usesDenseParkGrid
-                            ? "text-lg font-bold leading-snug tracking-tight"
-                            : "text-xl font-bold tracking-tight"
+                        title={
+                          <h3>
+                            {card.kind === "new-parks"
+                              ? t("story.newParksHeading", { count: card.parks.length })
+                              : t("story.revisitedParksTitle")}
+                          </h3>
+                        }
+                        caption={
+                          card.kind === "new-parks"
+                            ? t("story.newParksCaption")
+                            : t("story.revisitedParksCaption")
                         }
                       />
-                    ))}
-                  </div>
-                </section>
-              </StoryCard>
-            );
-          }
-
-          if (card.kind === "revisited-parks") {
-            const usesDenseParkGrid = card.parks.length >= DENSE_PARK_GRID_THRESHOLD;
-
-            return (
-              <StoryCard
-                key={cardKeys[index]}
-                active={index === activeIndex}
-                entryState={entryState}
-              >
-                <section
-                  ref={(element) => {
-                    sectionRefs.current[index] = element;
-                  }}
-                  data-card-index={index}
-                  data-story-entry-state={entryState}
-                  data-testid={`date-range-review-story-card-${index}`}
-                >
-                  <div
-                    className={getRevealClassName(shouldAnimateCardEntry)}
-                    style={getRevealStyle(shouldAnimateCardEntry, 0)}
-                  >
-                    <ReviewStorySectionHeader
-                      badge={t("story.revisitedParksBadge")}
-                      icon={<MapPinned className="h-5 w-5" aria-hidden="true" />}
-                      title={
-                        <h3 className="text-3xl font-black tracking-tight sm:text-4xl">
-                          {t("story.revisitedParksTitle")}
-                        </h3>
+                    </div>
+                    <div
+                      data-testid={`date-range-review-park-grid-${index}`}
+                      data-layout={denseGallery ? "dense" : "default"}
+                      className={
+                        denseGallery
+                          ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                          : getReviewStoryParkGridClassName(card.parks.length)
                       }
-                      caption={t("story.revisitedParksCaption")}
-                    />
-                  </div>
-
-                  <div
-                    data-layout={usesDenseParkGrid ? "dense" : "default"}
-                    data-testid={`date-range-review-park-grid-${index}`}
-                    className={cn("mt-6", getDateRangeReviewParkGridClassName(card.parks.length))}
-                  >
-                    {card.parks.map((park, parkIndex) => (
-                      <ReviewStoryPlaceCard
-                        key={`${park.park.slug}-${park.visitedOn}`}
-                        href={appRoutes.park(park.park.slug)}
-                        image={
-                          park.featuredImage !== null ? (
-                            <ReviewImage
-                              alt={`${park.park.name}, ${formatFinnishLongDate(park.visitedOn)}`}
-                              image={park.featuredImage}
-                              imageClassName={usesDenseParkGrid ? "h-40 sm:h-44" : undefined}
-                              resolution="thumb"
-                              sizes="(min-width: 1280px) 20rem, (min-width: 768px) 24rem, 100vw"
-                            />
-                          ) : undefined
-                        }
-                        name={park.park.name}
-                        dateText={formatFinnishLongDate(park.visitedOn)}
-                        extraContent={
-                          <>
-                            <VisitAreaNames
-                              visit={park}
-                              label={formatAreaLabel}
-                              className="block text-sm text-muted-foreground"
-                            />
-                            <ReviewStoryTrails trails={getVisitTrails(park)} />
-                            <p className="text-sm text-muted-foreground">
-                              {t("story.revisitedParkPreviousVisit", {
-                                date: formatFinnishLongDate(park.previousVisitDate),
-                              })}
-                            </p>
-                            <p className="text-sm text-muted-foreground">
-                              {t("story.revisitedParkTotalVisits", {
-                                count: park.revisitCount + 1,
-                              })}
-                            </p>
-                          </>
-                        }
-                        className={cn(
-                          "border-border bg-control shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.12)]",
-                          getMediaRevealClassName(shouldAnimateCardEntry),
-                        )}
-                        style={getRevealStyle(shouldAnimateCardEntry, 180 + parkIndex * 90)}
-                        contentClassName={usesDenseParkGrid ? "space-y-2 p-3.5" : "space-y-2 p-4"}
-                        linkClassName={
-                          usesDenseParkGrid
-                            ? "text-lg font-bold leading-snug tracking-tight"
-                            : "text-xl font-bold tracking-tight"
-                        }
+                    >
+                      {card.parks.map((park, parkIndex) => {
+                        const delayMs = 180 + parkIndex * 90;
+                        const date = formatFinnishLongDate(park.visitedOn);
+                        const returning = "previousVisitDate" in park;
+                        return (
+                          <ReviewStoryPlaceCard
+                            key={`${park.park.slug}-${park.visitedOn}`}
+                            href={appRoutes.park(park.park.slug)}
+                            sideBySide={singleRevisit}
+                            name={park.park.name}
+                            dateText={date}
+                            delayMs={delayMs}
+                            shouldAnimateEntry={shouldAnimateCardEntry}
+                            image={
+                              <GalleryPhoto
+                                active={isActive}
+                                shouldAnimateEntry={shouldAnimateCardEntry}
+                                delayMs={delayMs}
+                                compact={denseGallery}
+                                sideBySide={singleRevisit}
+                                fullImageSizes={
+                                  returning && !denseGallery
+                                    ? getRevisitImageSizes(card.parks.length)
+                                    : undefined
+                                }
+                                image={park.featuredImage}
+                                alt={park.featuredImage?.alt ?? `${park.park.name}, ${date}`}
+                              >
+                                {!returning && (
+                                  <SeasonMagnet
+                                    season={getVisitSeason(park.visitedOn)}
+                                    className="absolute -bottom-3 right-3 size-16 drop-shadow-md"
+                                  />
+                                )}
+                              </GalleryPhoto>
+                            }
+                            extraContent={
+                              <div className="grid gap-1 empty:hidden">
+                                <VisitAreaNames
+                                  visit={park}
+                                  label={formatAreaLabel}
+                                  className="block text-sm text-muted-foreground"
+                                />
+                                <ReviewStoryTrails trails={getVisitTrails(park)} />
+                                {returning === true && (
+                                  <p className="mt-1 border-t border-border pt-2 text-sm leading-6 text-muted-foreground">
+                                    <span>
+                                      {t("story.revisitedParkPreviousVisit", {
+                                        date: formatFinnishLongDate(park.previousVisitDate),
+                                      })}
+                                    </span>{" "}
+                                    ·{" "}
+                                    <span>
+                                      {t("story.revisitedParkTotalVisits", {
+                                        count: park.revisitCount + 1,
+                                      })}
+                                    </span>
+                                  </p>
+                                )}
+                              </div>
+                            }
+                          />
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+                {card.kind === "other-visits" && (
+                  <>
+                    <div className={getRevealClassName(shouldAnimateCardEntry)}>
+                      <ReviewStorySectionHeader
+                        badge={t("story.otherVisitsTitle")}
+                        icon={<Footprints aria-hidden="true" />}
+                        title={<h3>{t("story.otherVisitsHeading")}</h3>}
+                        caption={t("story.otherVisitsCaption")}
                       />
-                    ))}
-                  </div>
-                </section>
-              </StoryCard>
-            );
-          }
-
-          if (card.kind === "trip-summary") {
-            const tripVisits = card.trip.visits ?? [];
-            const usesDenseTripLayout = tripVisits.length >= DENSE_TRIP_VISIT_LIST_THRESHOLD;
-
-            return (
-              <StoryCard
-                key={cardKeys[index]}
-                active={index === activeIndex}
-                entryState={entryState}
-              >
-                <section
-                  ref={(element) => {
-                    sectionRefs.current[index] = element;
-                  }}
-                  data-card-index={index}
-                  data-testid={`date-range-review-story-card-${index}`}
-                >
-                  <div
-                    className={getRevealClassName(shouldAnimateCardEntry)}
-                    style={getRevealStyle(shouldAnimateCardEntry, 0)}
-                  >
-                    <ReviewStorySectionHeader
-                      badge={getTripSummaryBadge(cards, index, t)}
-                      icon={<Route className="h-5 w-5" aria-hidden="true" />}
-                      title={
-                        <h3 className="text-3xl font-black tracking-tight sm:text-4xl">
-                          <Link href={appRoutes.trip(card.trip.slug)} className="hover:underline">
-                            {card.trip.name}
-                          </Link>
-                        </h3>
-                      }
-                      caption={
-                        card.trip.dateRange !== null
-                          ? formatFinnishDateRange(
-                              card.trip.dateRange.start,
-                              card.trip.dateRange.end,
-                            )
-                          : undefined
-                      }
-                    />
-                  </div>
-
-                  {!usesDenseTripLayout && (
+                    </div>
                     <div
-                      data-layout="default"
-                      data-testid={`date-range-review-trip-layout-${index}`}
-                      className={cn(
-                        "mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-start",
-                        getRevealClassName(shouldAnimateCardEntry),
-                      )}
+                      className={getRevealClassName(shouldAnimateCardEntry)}
                       style={getRevealStyle(shouldAnimateCardEntry, 180)}
                     >
-                      {card.featuredImage !== null && (
-                        <div
-                          className={getMediaRevealClassName(shouldAnimateCardEntry)}
-                          style={getRevealStyle(shouldAnimateCardEntry, 260)}
-                        >
-                          <ReviewImage
-                            alt={card.trip.name}
-                            image={card.featuredImage}
-                            resolution="full"
-                            sizes="(min-width: 1024px) 32rem, 100vw"
-                          />
-                        </div>
-                      )}
-
-                      <div className="space-y-3">
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <MetricTile
-                            label={t("story.tripSummaryVisits")}
-                            value={card.trip.visitCount}
-                          />
-                          <MetricTile
-                            label={t("story.tripSummaryImages")}
-                            value={card.trip.imageCount}
-                          />
-                        </div>
-                        {tripVisits.length > 0 && (
-                          <ReviewVisitList
-                            title={t("story.tripSummaryVisitListTitle")}
-                            visits={tripVisits}
-                          />
-                        )}
-                      </div>
+                      <ReviewVisitList
+                        title={t("story.otherVisitsListTitle")}
+                        visits={card.visits}
+                      />
                     </div>
-                  )}
-
-                  {usesDenseTripLayout && (
-                    <div
-                      data-layout="dense"
-                      data-testid={`date-range-review-trip-layout-${index}`}
-                      className={cn("mt-6 space-y-5", getRevealClassName(shouldAnimateCardEntry))}
-                      style={getRevealStyle(shouldAnimateCardEntry, 180)}
-                    >
-                      {card.featuredImage !== null && (
-                        <div
-                          className={getMediaRevealClassName(shouldAnimateCardEntry)}
-                          style={getRevealStyle(shouldAnimateCardEntry, 260)}
-                        >
-                          <ReviewImage
-                            alt={card.trip.name}
-                            image={card.featuredImage}
-                            imageClassName="h-60 sm:h-72"
-                            resolution="full"
-                            sizes="(min-width: 1024px) 48rem, 100vw"
-                          />
-                        </div>
-                      )}
-
-                      <div className="grid gap-5 xl:grid-cols-[minmax(0,0.34fr)_minmax(0,0.66fr)] xl:items-start">
-                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-                          <MetricTile
-                            label={t("story.tripSummaryVisits")}
-                            value={card.trip.visitCount}
-                          />
-                          <MetricTile
-                            label={t("story.tripSummaryImages")}
-                            value={card.trip.imageCount}
-                          />
-                        </div>
-
-                        {tripVisits.length > 0 && (
-                          <ReviewVisitList
-                            compact
-                            denseColumns
-                            title={t("story.tripSummaryVisitListTitle")}
-                            visits={tripVisits}
-                          />
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </section>
-              </StoryCard>
-            );
-          }
-
-          return (
-            <StoryCard key={cardKeys[index]} active={index === activeIndex} entryState={entryState}>
-              <section
-                ref={(element) => {
-                  sectionRefs.current[index] = element;
-                }}
-                data-card-index={index}
-                data-story-entry-state={entryState}
-                data-testid={`date-range-review-story-card-${index}`}
-              >
-                <div
-                  className={getRevealClassName(shouldAnimateCardEntry)}
-                  style={getRevealStyle(shouldAnimateCardEntry, 0)}
-                >
-                  <ReviewStorySectionHeader
-                    badge={t("story.otherVisitsTitle")}
-                    icon={<Footprints className="h-5 w-5" aria-hidden="true" />}
-                    title={
-                      <h3 className="text-3xl font-black tracking-tight sm:text-4xl">
-                        {t("story.otherVisitsHeading")}
-                      </h3>
-                    }
-                    caption={t("story.otherVisitsCaption")}
-                  />
-                </div>
-
-                <div
-                  className={cn("mt-6", getRevealClassName(shouldAnimateCardEntry))}
-                  style={getRevealStyle(shouldAnimateCardEntry, 180)}
-                >
-                  <ReviewVisitList title={t("story.otherVisitsListTitle")} visits={card.visits} />
-                </div>
-              </section>
-            </StoryCard>
+                  </>
+                )}
+              </div>
+            </section>
           );
         })}
       </div>

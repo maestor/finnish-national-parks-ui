@@ -66,9 +66,6 @@ export const useReviewStoryEntryAnimation = (
   return getCardEntryState;
 };
 
-export const REVIEW_STORY_METRIC_TILE_CLASS_NAME =
-  "flex flex-col justify-between rounded-2xl border border-border bg-control px-4 py-3 shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.18)] backdrop-blur-sm";
-
 export const REVIEW_STORY_COPY_CLASS_NAME =
   "max-w-3xl text-sm leading-6 text-muted-foreground sm:text-base";
 
@@ -77,9 +74,6 @@ export const REVIEW_STORY_MICRO_BADGE_CLASS_NAME =
 
 export const REVIEW_STORY_ICON_SURFACE_CLASS_NAME =
   "inline-flex h-11 w-11 items-center justify-center rounded-[1.1rem] border border-border bg-control text-foreground shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.18)] backdrop-blur-sm";
-
-export const REVIEW_STORY_PANEL_LINK_CLASS_NAME =
-  "inline-flex text-xl font-semibold text-foreground underline decoration-input underline-offset-4 transition-colors hover:text-foreground";
 
 export const getReviewStoryParkGridClassName = (count: number) => {
   if (count >= 3) {
@@ -128,39 +122,48 @@ export const ReviewStorySectionHeader = ({
 );
 
 interface ReviewStoryPlaceCardProps {
-  className?: string;
-  contentClassName?: string;
+  sideBySide?: boolean;
   dateText: ReactNode;
-  extraContent?: ReactNode;
+  extraContent: ReactNode;
   href: string;
-  image?: ReactNode;
-  linkClassName?: string;
+  image: ReactNode;
   name: string;
-  style?: CSSProperties;
+  delayMs: number;
+  shouldAnimateEntry: boolean;
 }
-
 export const ReviewStoryPlaceCard = ({
-  className,
-  contentClassName,
+  sideBySide = false,
   dateText,
   extraContent,
   href,
   image,
-  linkClassName,
   name,
-  style,
+  delayMs,
+  shouldAnimateEntry,
 }: ReviewStoryPlaceCardProps) => (
   <article
     className={cn(
-      "overflow-hidden rounded-card border border-border bg-control shadow-[0_24px_56px_rgba(var(--shadow-rgb),0.2)]",
-      "public-story-place-card",
-      className,
+      sideBySide
+        ? "grid items-center gap-5 md:grid-cols-2 md:gap-8"
+        : "row-span-4 grid grid-rows-subgrid gap-0",
+      getMediaRevealClassName(shouldAnimateEntry),
     )}
-    style={style}
+    style={getRevealStyle(shouldAnimateEntry, delayMs)}
   >
     {image}
-    <div className={cn("space-y-3 p-5", contentClassName)}>
-      <Link href={href} className={cn(REVIEW_STORY_PANEL_LINK_CLASS_NAME, linkClassName)}>
+    <div
+      className={cn(
+        "grid items-start gap-2 px-1 pb-4",
+        sideBySide ? "md:gap-3 md:pb-0" : "row-span-3 grid-rows-subgrid pt-5",
+      )}
+    >
+      <Link
+        href={href}
+        className={cn(
+          "inline-flex text-xl font-bold tracking-tight text-foreground underline decoration-primary/30 underline-offset-4 transition-colors hover:decoration-current wrap-anywhere",
+          sideBySide && "md:text-2xl xl:text-3xl",
+        )}
+      >
         {name}
       </Link>
       <p className="text-sm text-muted-foreground">{dateText}</p>

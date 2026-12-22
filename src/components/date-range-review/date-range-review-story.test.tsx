@@ -49,7 +49,12 @@ vi.mock("next-intl", () => ({
       return `Käyntejä yhteensä ${values?.count ?? ""}`;
     }
 
-    if (key === "story.visitCountLabel" || key === "story.tripCountLabel") {
+    if (
+      key === "story.photoCaption" ||
+      key === "story.newParksHeading" ||
+      key === "story.visitCountLabel" ||
+      key === "story.tripCountLabel"
+    ) {
       return `${key}:${values?.count ?? ""}`;
     }
 
@@ -334,6 +339,68 @@ const setScrollState = ({
 };
 
 describe("DateRangeReviewStory", () => {
+  it("keeps the same period facts and links in preview and public mode", () => {
+    const { rerender } = render(
+      <DateRangeReviewStory mode="preview" overview={overview} story={story} />,
+    );
+    const facts = () =>
+      screen.getAllByTestId(/^date-range-review-story-card-/).map((card) => ({
+        text: card.textContent,
+        links: within(card)
+          .queryAllByRole("link")
+          .map((link) => link.getAttribute("href")),
+      }));
+    const preview = facts();
+    expect(screen.getByText("story.footerHint")).toBeVisible();
+    rerender(
+      <DateRangeReviewStory mode="public" headingLevel={1} overview={overview} story={story} />,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: overview.name })).toBeVisible();
+    expect(facts()).toEqual(preview);
+    expect(screen.queryByText("story.footerHint")).toBeNull();
+  });
+
+  it("keeps a portrait photo and the period name when the visit is absent", () => {
+    const dates = { startDate: "2025-12-29", endDate: "2026-01-03" };
+    const period = { ...overview, ...dates, name: "Vuodenvaihde Saaristomerellä" };
+    render(
+      <DateRangeReviewStory
+        mode="preview"
+        overview={period}
+        story={{
+          summary: { ...story.summary, imageCount: 1 },
+          cards: [
+            {
+              kind: "intro",
+              dateRange: dates,
+              name: period.name,
+              tripCount: 3,
+              primaryStat: { key: "visitCount", value: 6 },
+            },
+            {
+              kind: "photo-highlight",
+              visit: null,
+              totalImageCount: 1,
+              featuredImage: {
+                alt: null,
+                fullHeight: null,
+                fullWidth: null,
+                thumbWidth: 300,
+                thumbHeight: 450,
+                fullUrl: "https://images.example/winter.jpg",
+                thumbUrl: "https://images.example/winter-thumb.jpg",
+              },
+            },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByText("29.12.2025 - 3.1.2026")).toBeVisible();
+    expect(screen.getByRole("img", { name: period.name })).toHaveAttribute("data-height", "450");
+    expect(screen.getByRole("heading", { name: "story.photoCaption:1" })).toBeVisible();
+    expect(screen.getByText("story.photoFallback")).toBeVisible();
+  });
+
   it("shows additional and linked locations on visit and park cards", () => {
     const trails = [{ id: 91, name: "Metsäpolku", slug: "metsapolku" }];
     const trailStory = {
@@ -424,6 +491,25 @@ describe("DateRangeReviewStory", () => {
     const firstTripCard = screen.getByTestId("date-range-review-story-card-4");
     const otherVisitsCard = screen.getByTestId("date-range-review-story-card-7");
 
+    const cover = within(screen.getByTestId("date-range-review-story-card-0"));
+    expect(cover.getByRole("heading", { name: overview.name })).toBeVisible();
+    for (const [label, value] of Object.entries({
+      newNationalParks: 2,
+      revisitedParks: 1,
+      parks: 4,
+      images: 8,
+    })) {
+      expect(cover.getByText(`stats.${label}`).nextElementSibling).toHaveTextContent(String(value));
+    }
+    expect(screen.getByRole("heading", { name: "story.photoCaption:8" })).toBeVisible();
+    expect(screen.getByText("story.photoFallback")).toBeVisible();
+    for (const number of [1, 2, 3]) {
+      expect(
+        within(screen.getByTestId(`date-range-review-story-card-${number + 3}`)).getByText(
+          `${number}. story.tripLabel`,
+        ),
+      ).toBeVisible();
+    }
     expect(screen.getByText("Kesaloma 2026 1/8")).toBeInTheDocument();
     expect(screen.getAllByText("Kesaloma 2026")).toHaveLength(1);
     expect(screen.getByRole("button", { name: "story.previous" })).toBeInTheDocument();
@@ -587,6 +673,8 @@ describe("DateRangeReviewStory", () => {
       />,
     );
 
+    expect(screen.getByRole("heading", { name: overview.name })).toBeVisible();
+    expect(screen.queryByRole("navigation")).toBeNull();
     expect(screen.getByText("story.emptyDescription")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "story.next" })).not.toBeInTheDocument();
   });
@@ -617,6 +705,9 @@ describe("DateRangeReviewStory", () => {
     );
 
     expect(screen.getByRole("link", { name: "Saaristoretki" })).toBeInTheDocument();
+    const summary = within(screen.getByTestId("date-range-review-story-card-4"));
+    expect(summary.getByText("story.tripSummaryVisits").nextElementSibling).toHaveTextContent("2");
+    expect(summary.queryByRole("list")).toBeNull();
     expect(screen.queryByRole("link", { name: "Örön linnakesaari" })).not.toBeInTheDocument();
   });
 
@@ -758,6 +849,10 @@ describe("DateRangeReviewStory", () => {
       />,
     );
 
+    expect(screen.getByText("story.tripLabel")).toBeVisible();
+    expect(screen.getByText("Käyntejä yhteensä 3")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "story.newParksHeading:1" })).toBeVisible();
+    expect(screen.getByText("story.photoVisitCount").nextElementSibling).toHaveTextContent("4");
     expect(screen.getByRole("img", { name: "Kesamuisto" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Nuuksion kansallispuisto" })).toBeInTheDocument();
     expect(screen.getByText(/Haukanholma/)).toBeInTheDocument();
@@ -787,13 +882,10 @@ describe("DateRangeReviewStory", () => {
     expect(newParkImage).toHaveAttribute("data-unoptimized", "true");
 
     const revisitedParkImage = screen.getByRole("img", { name: "Paluukuva" });
-    expect(revisitedParkImage).toHaveAttribute(
-      "data-src",
-      "https://images.example/revisit-thumb.jpg",
-    );
-    expect(revisitedParkImage).toHaveAttribute("data-width", "360");
-    expect(revisitedParkImage).toHaveAttribute("data-height", "240");
-    expect(revisitedParkImage).toHaveAttribute("data-unoptimized", "true");
+    expect(revisitedParkImage).toHaveAttribute("data-src", "https://images.example/revisit.jpg");
+    expect(revisitedParkImage).toHaveAttribute("data-width", "1400");
+    expect(revisitedParkImage).toHaveAttribute("data-height", "900");
+    expect(revisitedParkImage).not.toHaveAttribute("data-unoptimized");
 
     const tripImage = screen.getByRole("img", { name: "Retkikuva" });
     expect(tripImage).toHaveAttribute("data-src", "https://images.example/trip.jpg");
@@ -801,7 +893,7 @@ describe("DateRangeReviewStory", () => {
     expect(tripImage).not.toHaveAttribute("data-unoptimized");
   });
 
-  it("switches the new parks card to a denser grid when many national parks were added", () => {
+  it.each([6, 7])("lays out %i new places", (count) => {
     render(
       <DateRangeReviewStory
         mode="public"
@@ -811,7 +903,7 @@ describe("DateRangeReviewStory", () => {
             story.cards[0],
             {
               kind: "new-parks",
-              parks: Array.from({ length: 7 }, (_, index) => ({
+              parks: Array.from({ length: count }, (_, index) => ({
                 featuredImage: {
                   alt: `Puisto ${index + 1}`,
                   fullHeight: 900,
@@ -841,13 +933,14 @@ describe("DateRangeReviewStory", () => {
       />,
     );
 
+    expect(screen.getByRole("heading", { name: `story.newParksHeading:${count}` })).toBeVisible();
     const denseGrid = screen.getByTestId("date-range-review-park-grid-1");
 
-    expect(denseGrid).toHaveAttribute("data-layout", "dense");
-    expect(screen.getByRole("link", { name: "Puisto 7" })).toBeInTheDocument();
+    expect(denseGrid).toHaveAttribute("data-layout", count === 7 ? "dense" : "default");
+    expect(screen.getByRole("link", { name: `Puisto ${count}` })).toBeInTheDocument();
   });
 
-  it("switches long trip summaries to the denser stacked layout", () => {
+  it.each([7, 8])("keeps all %i stops in the trip itinerary", (count) => {
     render(
       <DateRangeReviewStory
         mode="public"
@@ -875,7 +968,7 @@ describe("DateRangeReviewStory", () => {
                 imageCount: 12,
                 name: "Kesäloman roadtrip 2026",
                 slug: "kesaloman-roadtrip-2026",
-                visits: Array.from({ length: 10 }, (_, index) => ({
+                visits: Array.from({ length: count }, (_, index) => ({
                   park: {
                     name: `Retkikohde ${index + 1}`,
                     slug: `retkikohde-${index + 1}`,
@@ -900,9 +993,10 @@ describe("DateRangeReviewStory", () => {
       />,
     );
 
+    expect(screen.getAllByRole("listitem")).toHaveLength(count);
     const tripLayout = screen.getByTestId("date-range-review-trip-layout-1");
 
-    expect(tripLayout).toHaveAttribute("data-layout", "dense");
-    expect(screen.getByRole("link", { name: "Retkikohde 10" })).toBeInTheDocument();
+    expect(tripLayout).toHaveAttribute("data-layout", count === 8 ? "dense" : "default");
+    expect(screen.getByRole("link", { name: `Retkikohde ${count}` })).toBeInTheDocument();
   });
 });
