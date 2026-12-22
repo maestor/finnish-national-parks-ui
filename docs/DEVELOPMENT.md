@@ -429,6 +429,8 @@ The frontend proxy forwards the backend's normal session cookie and redirects to
 
 ## API Client
 
+Year review preview and share pages derive the penultimate map step from the `story.visitMap` snapshot. The SVG uses a schematic Finland outline and public destination markers. The chronological list, compact picker and map markers share a visit selection. A marker selects the first visit to that destination. The slide needs no tile or visits requests. Both controls display day and month in Finnish short date format.
+
 Use `apiFetch<T>(path, options?)` from `src/lib/api.ts`:
 
 ```typescript

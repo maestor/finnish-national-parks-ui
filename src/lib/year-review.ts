@@ -8,6 +8,7 @@ type YearReviewShareResponse =
   paths["/api/year-review/shares/{shareId}"]["get"]["responses"][200]["content"]["application/json"];
 
 export type YearReviewStory = YearReviewPreviewResponse["story"];
+export type YearReviewVisitMap = YearReviewStory["visitMap"];
 export type YearReviewCard = YearReviewStory["cards"][number];
 export type YearReviewSummary = YearReviewStory["summary"];
 export type YearReviewVisitsBySeason = YearReviewSummary["visitsBySeason"];
@@ -102,3 +103,29 @@ export const buildYearReviewShareDescription = ({
     newParkCount,
     imageCount,
   });
+
+export type YearReviewStep =
+  | YearReviewCard
+  | { kind: "empty"; year: number }
+  | { kind: "visit-map"; map: YearReviewVisitMap };
+
+export const getYearReviewSteps = ({
+  cards,
+  summary,
+  visitMap,
+  year,
+}: YearReviewStory): YearReviewStep[] => {
+  if (!summary.visitCount) return [{ kind: "empty", year }];
+  if (
+    visitMap.events.length !== summary.visitCount ||
+    visitMap.destinations.length !== summary.distinctParkCount ||
+    visitMap.events.some(
+      ({ destination, month }) =>
+        !visitMap.destinations[destination] || !Number.isInteger(month) || month < 1 || month > 12,
+    )
+  )
+    return cards;
+  const end = cards.findIndex((card) => card.kind === "summary");
+  if (cards[end - 1]?.kind !== "seasonal") return cards;
+  return [...cards.slice(0, end), { kind: "visit-map", map: visitMap }, ...cards.slice(end)];
+};

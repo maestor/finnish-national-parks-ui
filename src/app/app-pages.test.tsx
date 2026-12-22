@@ -582,6 +582,10 @@ const timelineVisit = {
 const yearReviewShareId = "93d27350-b7a4-48ba-a93f-16f38d44aa03";
 
 const yearReviewStory = {
+  visitMap: {
+    destinations: [{ name: "Pallas-Yllästunturi", point: { lat: 68.0, lon: 24.1 } }],
+    events: [{ destination: 0, month: 6, day: 15 }],
+  },
   year: 2024,
   summary: {
     activeMonthCount: 1,

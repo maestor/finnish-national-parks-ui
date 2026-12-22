@@ -21,6 +21,23 @@ vi.mock("./api", async () => {
 });
 
 const story = {
+  visitMap: {
+    destinations: [
+      { name: "Nuuksio", point: { lat: 60.3, lon: 24.5 } },
+      { name: "Koli", point: { lat: 63.1, lon: 29.8 } },
+      { name: "Seitseminen", point: { lat: 61.93, lon: 23.4 } },
+      { name: "Repovesi", point: { lat: 61.2, lon: 26.9 } },
+    ],
+    events: [
+      { destination: 0, month: 1, day: 1 },
+      { destination: 1, month: 3, day: 4 },
+      { destination: 0, month: 5, day: 4 },
+      { destination: 2, month: 6, day: 29 },
+      { destination: 0, month: 7, day: 3 },
+      { destination: 3, month: 8, day: 12 },
+      { destination: 1, month: 9, day: 22 },
+    ],
+  },
   year: 2024,
   summary: {
     activeMonthCount: 5,

@@ -44,6 +44,8 @@ import type {
   YearReviewStory as YearReviewStoryData,
   YearReviewStoryImage,
 } from "@/lib/year-review";
+import { getYearReviewSteps, type YearReviewStep } from "@/lib/year-review";
+import { VisitMap } from "./visit-map";
 
 interface YearReviewStoryProps {
   headingLevel?: 1 | 2;
@@ -51,8 +53,6 @@ interface YearReviewStoryProps {
   publishedAt?: string | null;
   story: YearReviewStoryData;
 }
-
-type RenderableYearReviewCard = YearReviewCard | { kind: "empty"; year: number };
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat("fi-FI", {
   month: "long",
@@ -157,7 +157,7 @@ const getPhotoHighlightImageAlt = (
   return photoTitle;
 };
 
-const getCardKey = (card: RenderableYearReviewCard) => {
+const getCardKey = (card: YearReviewStep) => {
   switch (card.kind) {
     case "empty":
       return `empty-${card.year}`;
@@ -175,6 +175,8 @@ const getCardKey = (card: RenderableYearReviewCard) => {
       return `new-parks-${card.parks.map((parkMoment) => parkMoment.park.slug).join("-")}`;
     case "seasonal":
       return "seasonal";
+    case "visit-map":
+      return "visit-map";
     case "summary":
       return "summary";
   }
@@ -271,8 +273,7 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
   const reviewT = useTranslations("reviewStory");
   const formatAreaLabel = (count: number) => reviewT("areasLabel", { count });
   const layoutT = useTranslations("layout");
-  const cards: RenderableYearReviewCard[] =
-    story.summary.visitCount === 0 ? [{ kind: "empty", year: story.year }] : story.cards;
+  const cards = getYearReviewSteps(story);
   const cardKeys = cards.map((card) => getCardKey(card));
   const firstCardKey = cardKeys[0] ?? null;
   const {
@@ -404,25 +405,31 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
               data-testid={`year-review-story-card-${index}`}
               data-story-entry-state={entryState}
               aria-label={t("story.progress", { current: index + 1, total: cards.length })}
-              className={cn(CARD_CONTAINER_CLASS_NAME, "theme-memory text-foreground")}
+              className={cn(
+                CARD_CONTAINER_CLASS_NAME,
+                "theme-memory text-foreground",
+                card.kind === "visit-map" && "p-0 sm:p-0",
+              )}
             >
-              <div className="pointer-events-none absolute inset-0 overflow-hidden">
-                <div
-                  className={cn(
-                    "absolute -top-12 right-0 h-44 w-44 rounded-full bg-control blur-3xl transition-opacity duration-500",
-                    isActive ? "opacity-100 motion-safe:animate-year-review-float" : "opacity-55",
-                  )}
-                />
-                <div
-                  className={cn(
-                    "absolute bottom-0 left-0 h-52 w-52 rounded-full bg-primary/18 blur-3xl transition-opacity duration-500",
-                    isActive ? "opacity-100 motion-safe:animate-year-review-glow" : "opacity-45",
-                  )}
-                />
-                <div className="absolute inset-x-0 top-0 h-px bg-control" />
-              </div>
+              {card.kind !== "visit-map" && (
+                <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                  <div
+                    className={cn(
+                      "absolute -top-12 right-0 h-44 w-44 rounded-full bg-control blur-3xl transition-opacity duration-500",
+                      isActive ? "opacity-100 motion-safe:animate-year-review-float" : "opacity-55",
+                    )}
+                  />
+                  <div
+                    className={cn(
+                      "absolute bottom-0 left-0 h-52 w-52 rounded-full bg-primary/18 blur-3xl transition-opacity duration-500",
+                      isActive ? "opacity-100 motion-safe:animate-year-review-glow" : "opacity-45",
+                    )}
+                  />
+                  <div className="absolute inset-x-0 top-0 h-px bg-control" />
+                </div>
+              )}
 
-              <div className={CARD_INNER_GRID_CLASS_NAME}>
+              <div className={card.kind === "visit-map" ? "relative" : CARD_INNER_GRID_CLASS_NAME}>
                 {card.kind === "empty" && (
                   <>
                     <div
@@ -1077,6 +1084,7 @@ const YearReviewStory = ({ headingLevel = 2, mode, story }: YearReviewStoryProps
                   </>
                 )}
 
+                {card.kind === "visit-map" && <VisitMap map={card.map} year={story.year} />}
                 {card.kind === "summary" && (
                   <>
                     <div

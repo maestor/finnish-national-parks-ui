@@ -59,6 +59,23 @@ vi.mock("next-intl", () => ({
 }));
 
 const story = {
+  visitMap: {
+    destinations: [
+      { name: "Nuuksio", point: { lat: 60.3, lon: 24.5 } },
+      { name: "Koli", point: { lat: 63.1, lon: 29.8 } },
+      { name: "Seitseminen", point: { lat: 61.93, lon: 23.4 } },
+      { name: "Repovesi", point: { lat: 61.2, lon: 26.9 } },
+    ],
+    events: [
+      { destination: 0, month: 1, day: 1 },
+      { destination: 1, month: 3, day: 4 },
+      { destination: 0, month: 5, day: 4 },
+      { destination: 2, month: 6, day: 29 },
+      { destination: 0, month: 7, day: 3 },
+      { destination: 3, month: 8, day: 12 },
+      { destination: 1, month: 9, day: 22 },
+    ],
+  },
   year: 2024,
   summary: {
     activeMonthCount: 5,
@@ -121,6 +138,13 @@ const story = {
 };
 
 const fallbackStory = {
+  visitMap: {
+    destinations: [{ name: "Repovesi", point: { lat: 61.2, lon: 26.9 } }],
+    events: [
+      { destination: 0, month: 6, day: 29 },
+      { destination: 0, month: 8, day: 21 },
+    ],
+  },
   year: 2025,
   summary: {
     activeMonthCount: 2,
@@ -494,7 +518,7 @@ describe("YearReviewStory", () => {
     const intro = within(screen.getByTestId("year-review-story-card-0"));
     expect(intro.getByText("stats.trips").nextElementSibling).toHaveTextContent(String(tripCount));
     expect(intro.queryByText("stats.parks")).not.toBeInTheDocument();
-    const summary = within(screen.getByTestId("year-review-story-card-3"));
+    const summary = within(screen.getByTestId("year-review-story-card-4"));
     const tiles = summary.getByText("stats.trips").parentElement?.parentElement;
     if (!tiles) throw new Error("Expected the summary tiles");
     expect([...tiles.children].map((tile) => tile.firstElementChild?.textContent)).toEqual([
@@ -516,7 +540,7 @@ describe("YearReviewStory", () => {
     expect(intro.getByText("stats.trips").nextElementSibling).toHaveTextContent(
       "story.notAvailable",
     );
-    const summary = within(screen.getByTestId("year-review-story-card-3"));
+    const summary = within(screen.getByTestId("year-review-story-card-4"));
     expect(summary.getByText("stats.trips").nextElementSibling).toHaveTextContent(
       "story.notAvailable",
     );
@@ -591,6 +615,132 @@ describe("YearReviewStory", () => {
     }
   });
 
+  it("places the complete visit map between seasons and summary, including repeat visits", async () => {
+    const visitMap = {
+      destinations: [
+        { name: "Nuuksio", point: { lat: 60.3, lon: 24.5 } },
+        { name: "Koli", point: { lat: 63.1, lon: 29.8 } },
+      ],
+      events: [
+        { destination: 0, month: 1, day: 2 },
+        { destination: 1, month: 3, day: 4 },
+        { destination: 0, month: 7, day: 29 },
+        { destination: 0, month: 12, day: 19 },
+      ],
+    };
+    render(
+      <YearReviewStory
+        mode="public"
+        story={{
+          ...story,
+          visitMap,
+          summary: { ...story.summary, visitCount: 4, distinctParkCount: 2 },
+        }}
+      />,
+    );
+    const sections = screen.getAllByRole("region");
+    expect(sections.at(-3)).toHaveTextContent("story.seasonalTitle");
+    expect(sections.at(-2)).toHaveTextContent("story.mapTitle");
+    expect(sections.at(-2)).toHaveTextContent("Nuuksio");
+    expect(screen.getByRole("status")).toHaveTextContent("story.mapNorth");
+    expect(screen.getByRole("status")).toHaveTextContent("Koli");
+    const strip = screen.getByRole("list", { name: "story.mapTimelineTitle" });
+    expect(
+      within(strip)
+        .getAllByRole("listitem")
+        .map((item) => item.querySelector("strong")?.textContent),
+    ).toEqual(["1", "0", "1", "0", "0", "0", "1", "0", "0", "0", "0", "1"]);
+    expect(sections.at(-2)).toHaveTextContent("Koli");
+    expect(sections.at(-1)).toHaveTextContent("story.summaryTitle");
+    const user = userEvent.setup();
+    const koli = screen.getByRole("radio", { name: /Koli.*4\.3\./ });
+    await user.click(koli);
+    expect(koli).toBeChecked();
+    expect(screen.getByRole("status")).toHaveTextContent("Koli");
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("radio", { name: /Nuuksio.*29\.7\./ })).toBeChecked();
+    expect(screen.getByRole("status")).toHaveTextContent("Nuuksio");
+    expect(screen.getByRole("status")).toHaveTextContent("story.visitCountLabel:3");
+    const picker = screen.getByRole("combobox", { name: "story.mapPicker" });
+    expect(within(picker).getByRole("option", { name: "29.7. · Nuuksio" })).toBeInTheDocument();
+    await user.selectOptions(picker, "3");
+    expect(screen.getByRole("status")).toHaveTextContent("19.12.");
+    const marker = within(screen.getByTestId("visit-map")).getByText("Koli");
+    await user.click(marker);
+    expect(koli).toBeChecked();
+    expect(picker).toHaveValue("1");
+    expect(screen.getByRole("status")).toHaveTextContent("Koli");
+  });
+
+  it("keeps unmapped visits on the timeline and combines busy months", () => {
+    const visitMap = {
+      destinations: [{ name: "Saari", point: null }],
+      events: Array.from({ length: 10 }, () => ({ month: 7, day: 4, destination: 0 })),
+    };
+    render(
+      <YearReviewStory
+        mode="preview"
+        story={{
+          ...story,
+          visitMap,
+          summary: { ...story.summary, visitCount: 10, distinctParkCount: 1 },
+        }}
+      />,
+    );
+    expect(screen.getByText("story.mapTimelineTitle")).toBeVisible();
+    expect(screen.getByText("story.mapMissing")).toBeVisible();
+    expect(screen.getByText("10", { selector: "strong" })).toBeVisible();
+    expect(screen.getByText(/Saari, 10 story.visitCountLabel:10/)).toBeInTheDocument();
+  });
+
+  it("highlights the northernmost destination for a dense year with no repeats", () => {
+    const destinations = ["A", "B", "C", "D", "E"].map((name, i) => ({
+      name,
+      point: { lat: 60.2 + i * 0.01, lon: 24.9 },
+    }));
+    const visitMap = {
+      destinations,
+      events: destinations.map((_, destination) => ({ month: 6, day: 4, destination })),
+    };
+    render(
+      <YearReviewStory
+        mode="preview"
+        story={{
+          ...story,
+          visitMap,
+          summary: { ...story.summary, visitCount: 5, distinctParkCount: 5 },
+        }}
+      />,
+    );
+    expect(screen.getByText("story.mapNorth")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("E");
+    expect(screen.getByTestId("visit-map").querySelector("clipPath")).toBeInTheDocument();
+  });
+
+  it("shows a single destination and skips maps with incomplete snapshot data", () => {
+    const visitMap = {
+      destinations: [{ name: "Seitseminen", point: { lat: 61.93, lon: 23.4 } }],
+      events: [{ month: 1, day: 4, destination: 0 }],
+    };
+    const single = {
+      ...story,
+      visitMap,
+      summary: { ...story.summary, visitCount: 1, distinctParkCount: 1 },
+    };
+    const { rerender } = render(<YearReviewStory mode="preview" story={single} />);
+    expect(screen.getByText("story.mapNorth")).toBeVisible();
+    rerender(
+      <YearReviewStory
+        mode="preview"
+        story={{
+          ...single,
+          visitMap: { ...visitMap, events: [{ month: 2, day: 4, destination: 1 }] },
+        }}
+      />,
+    );
+    expect(screen.queryByText("story.mapTitle")).not.toBeInTheDocument();
+  });
+
   it("renders the story cards with milestone and seasonal details", () => {
     render(
       <YearReviewStory
@@ -621,6 +771,7 @@ describe("YearReviewStory", () => {
       <YearReviewStory
         story={{
           year: 2026,
+          visitMap: { destinations: [], events: [] },
           summary: {
             activeMonthCount: 0,
             distinctParkCount: 0,
@@ -865,10 +1016,10 @@ describe("YearReviewStory", () => {
     const storyElement = screen.getByTestId("year-review-story");
     const navigationPanel = screen.getByLabelText("story.progressNavigator").closest("div");
     const secondCard = screen.getByTestId("year-review-story-card-1");
-    const seasonalCard = screen.getByTestId("year-review-story-card-6");
-    const summaryCard = screen.getByTestId("year-review-story-card-7");
+    const mapCard = screen.getByTestId("year-review-story-card-7");
+    const summaryCard = screen.getByTestId("year-review-story-card-8");
 
-    if (!(navigationPanel && secondCard && seasonalCard && summaryCard)) {
+    if (!(navigationPanel && secondCard && mapCard && summaryCard)) {
       throw new Error("Expected the navigation panel and story cards to exist.");
     }
 
@@ -910,7 +1061,7 @@ describe("YearReviewStory", () => {
     dispatchScroll();
     setScrollState({ scrollY: 400 });
 
-    triggerIntersection(seasonalCard);
+    triggerIntersection(mapCard);
 
     await user.click(screen.getByRole("button", { name: "story.next" }));
 
@@ -930,7 +1081,7 @@ describe("YearReviewStory", () => {
     const storyElement = screen.getByTestId("year-review-story");
     const previousButton = screen.getByRole("button", { name: "story.previous" });
     const nextButton = screen.getByRole("button", { name: "story.next" });
-    const summaryCard = screen.getByTestId("year-review-story-card-7");
+    const summaryCard = screen.getByTestId("year-review-story-card-8");
 
     mockStoryPosition(storyElement);
 
@@ -1085,7 +1236,7 @@ describe("YearReviewStory", () => {
 
     await user.click(targetButton);
 
-    expect(screen.getByText("Kortti 7/8")).toBeInTheDocument();
+    expect(screen.getByText("Kortti 7/9")).toBeInTheDocument();
     await waitFor(() => {
       expect(targetSection).toHaveAttribute("data-story-entry-state", "entry");
     });
@@ -1106,19 +1257,19 @@ describe("YearReviewStory", () => {
     mockStoryPosition(storyElement);
 
     triggerIntersection(secondCard);
-    expect(screen.getByText("Kortti 2/8")).toBeInTheDocument();
+    expect(screen.getByText("Kortti 2/9")).toBeInTheDocument();
 
     setScrollState({ scrollY: 0 });
     dispatchScroll();
 
-    expect(screen.getByText("Kortti 1/8")).toBeInTheDocument();
+    expect(screen.getByText("Kortti 1/9")).toBeInTheDocument();
     expect(previousButton).toBeDisabled();
     expect(nextButton).toBeEnabled();
 
     setScrollState({ scrollY: 2300 });
     dispatchScroll();
 
-    expect(screen.getByText("Kortti 8/8")).toBeInTheDocument();
+    expect(screen.getByText("Kortti 9/9")).toBeInTheDocument();
     expect(previousButton).toBeEnabled();
     expect(nextButton).toBeDisabled();
   });
@@ -1182,14 +1333,14 @@ describe("YearReviewStory", () => {
     const nextButton = screen.getByRole("button", { name: "story.next" });
 
     await user.click(nextButton);
-    expect(screen.getByText("Kortti 2/8")).toBeInTheDocument();
+    expect(screen.getByText("Kortti 2/9")).toBeInTheDocument();
     expect(scrollTo).toHaveBeenLastCalledWith({
       behavior: "auto",
       top: 432,
     });
 
     await user.click(nextButton);
-    expect(screen.getByText("Kortti 3/8")).toBeInTheDocument();
+    expect(screen.getByText("Kortti 3/9")).toBeInTheDocument();
     expect(scrollTo).toHaveBeenLastCalledWith({
       behavior: "auto",
       top: 972,
@@ -1212,7 +1363,7 @@ describe("YearReviewStory", () => {
 
     const storyElement = screen.getByTestId("year-review-story");
     const navigationPanel = screen.getByLabelText("story.progressNavigator").closest("div");
-    const previousTargetCard = screen.getByTestId("year-review-story-card-6");
+    const previousTargetCard = screen.getByTestId("year-review-story-card-7");
     const previousButton = screen.getByRole("button", { name: "story.previous" });
     const nextButton = screen.getByRole("button", { name: "story.next" });
 
@@ -1223,7 +1374,7 @@ describe("YearReviewStory", () => {
     mockStoryPosition(storyElement);
     dispatchScroll();
 
-    expect(screen.getByText("Kortti 8/8")).toBeInTheDocument();
+    expect(screen.getByText("Kortti 9/9")).toBeInTheDocument();
     expect(previousButton).toBeEnabled();
     expect(nextButton).toBeDisabled();
 
@@ -1252,12 +1403,12 @@ describe("YearReviewStory", () => {
 
     await user.click(previousButton);
 
-    expect(screen.getByText("Kortti 7/8")).toBeInTheDocument();
+    expect(screen.getByText("Kortti 8/9")).toBeInTheDocument();
     expect(nextButton).toBeEnabled();
 
     dispatchScroll();
 
-    expect(screen.getByText("Kortti 7/8")).toBeInTheDocument();
+    expect(screen.getByText("Kortti 8/9")).toBeInTheDocument();
     expect(nextButton).toBeEnabled();
     expect(scrollTo).toHaveBeenCalledWith({
       behavior: "auto",
