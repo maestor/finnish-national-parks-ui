@@ -412,6 +412,42 @@ summary::-webkit-details-marker {
   border-bottom-right-radius: 0;
 }
 
+@media (width < 48rem), (height < 34rem) {
+  .maplibregl-popup.trip-planner-map-popup {
+    inset: auto 0 2.25rem;
+    width: calc(100% - 1rem);
+    max-height: calc(100% - 6.75rem);
+    margin-inline: auto;
+    flex-direction: column;
+    /* biome-ignore lint/complexity/noImportantStyles: MapLibre writes the marker position as an inline transform. */
+    transform: none !important;
+  }
+
+  .trip-planner-map-popup .maplibregl-popup-tip {
+    display: none;
+  }
+
+  .maplibregl-popup.trip-planner-map-popup .maplibregl-popup-content {
+    display: flex;
+    min-height: 0;
+    border-radius: 1.5rem;
+  }
+
+  .trip-planner-map-popup-card {
+    display: flex;
+    min-height: 0;
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .trip-planner-map-popup-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+}
+
 @media (width < 48rem) {
   .maplibregl-popup.public-park-map-popup {
     inset: auto 0 calc(env(safe-area-inset-bottom, 0px) + 4.5rem);

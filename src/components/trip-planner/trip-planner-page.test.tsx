@@ -8,24 +8,27 @@ import type {
   TripPlannerSuggestionsResponse,
 } from "@/lib/trip-planner";
 import { TripPlannerPage } from "./trip-planner-page";
+import { TripPlannerReturnLink } from "./trip-planner-return-link";
+import {
+  clearTripPlannerSession,
+  readTripPlannerId,
+  readTripPlannerSession,
+} from "./trip-planner-session";
 
 vi.mock("./trip-planner-map", () => ({
   TripPlannerMap: ({
     destination,
     mode,
     parks,
-    visibleDistanceKm,
   }: {
     destination?: { displayName: string; label: string } | null;
     mode: "nearby" | "route";
     parks: Array<{ slug: string }>;
-    visibleDistanceKm?: number;
   }) => (
     <div
       data-testid="trip-planner-map"
       data-destination={destination?.displayName ?? ""}
       data-mode={mode}
-      data-visible-distance-km={visibleDistanceKm ?? ""}
     >
       map:{parks.map((park) => park.slug).join(",")}
     </div>
@@ -362,11 +365,19 @@ describe("TripPlannerPage", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     setTripPlannerResultsViewport(false);
+    window.history.replaceState(null, "", "/reissusuunnittelu");
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: vi.fn(),
+    });
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   });
 
   afterEach(() => {
     vi.useRealTimers();
     cleanup();
+    vi.restoreAllMocks();
+    clearTripPlannerSession();
   });
 
   it("renders backend suggestions after a debounce and applies a clicked suggestion", async () => {
@@ -539,10 +550,6 @@ describe("TripPlannerPage", () => {
     expect(screen.queryByText("tripPlanner.destinationResolvedLabel")).not.toBeInTheDocument();
     expect(screen.getByTestId("trip-planner-map")).toHaveAttribute("data-mode", "nearby");
     expect(screen.getByTestId("trip-planner-map")).toHaveAttribute("data-destination", "");
-    expect(screen.getByTestId("trip-planner-map")).toHaveAttribute(
-      "data-visible-distance-km",
-      "18",
-    );
     expect(
       screen.getByRole("combobox", { name: "tripPlanner.filters.visitStatusLabel" }),
     ).toHaveValue("not-visited");
@@ -559,15 +566,11 @@ describe("TripPlannerPage", () => {
       target: { value: "25" },
     });
 
-    expect(screen.getByTestId("trip-planner-map")).toHaveAttribute(
-      "data-visible-distance-km",
-      "25",
-    );
     expect(screen.getByTestId("trip-planner-map")).toHaveTextContent(
       "map:nuuksio,hossan-polku,lisapaikka-2,lisapaikka-3,lisapaikka-5,lisapaikka-6,lisapaikka-8,lisapaikka-9,lisapaikka-11,lisapaikka-12,lisapaikka-14,lisapaikka-15,lisapaikka-17,lisapaikka-18",
     );
 
-    await user.click(screen.getByRole("tab", { name: "tripPlanner.viewTabs.list" }));
+    await user.click(screen.getByRole("button", { name: "tripPlanner.viewTabs.list" }));
 
     expect(screen.getAllByText("tripPlanner.distanceFromOrigin").length).toBeGreaterThan(0);
   });
@@ -640,7 +643,7 @@ describe("TripPlannerPage", () => {
     expect(await screen.findByTestId("trip-planner-map")).toBeInTheDocument();
   });
 
-  it("replaces existing results with a loading placeholder while a new route search is in progress", async () => {
+  it("keeps the previous result visible while a new route search is in progress", async () => {
     const secondSearch = createDeferred<SearchResponse>();
     const firstResponse = createSearchResponse();
 
@@ -693,21 +696,26 @@ describe("TripPlannerPage", () => {
     await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
 
     expect(screen.getByText("tripPlanner.loading")).toBeInTheDocument();
-    expect(screen.queryByTestId("trip-planner-map")).not.toBeInTheDocument();
+    expect(screen.getByTestId("trip-planner-map")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "tripPlanner.submit" })).toBeDisabled();
 
     expect(screen.getByRole("button", { name: "tripPlanner.collapseSearch" })).toBeVisible();
 
-    secondSearch.resolve({
-      ...firstResponse,
-      destination: {
-        coordinate: { lat: 62.24, lon: 25.75 },
-        displayName: "Jyväskylä",
-        label: "Jyväskylä",
-      },
-    });
+    await act(async () =>
+      secondSearch.resolve({
+        ...firstResponse,
+        destination: {
+          coordinate: { lat: 62.24, lon: 25.75 },
+          displayName: "Jyväskylä",
+          label: "Jyväskylä",
+        },
+      }),
+    );
 
-    expect(await screen.findByTestId("trip-planner-map")).toBeInTheDocument();
+    expect(await screen.findByTestId("trip-planner-map")).toHaveAttribute(
+      "data-destination",
+      "Jyväskylä",
+    );
   });
 
   it("ignores stale suggestion results after the query changes", async () => {
@@ -1117,8 +1125,8 @@ describe("TripPlannerPage", () => {
     }) as HTMLInputElement;
     expect(distanceSlider.max).toBe("60");
     expect(distanceSlider.value).toBe("25");
-    expect(screen.getByRole("tab", { name: "tripPlanner.viewTabs.map" })).toHaveAttribute(
-      "aria-selected",
+    expect(screen.getByRole("button", { name: "tripPlanner.viewTabs.map" })).toHaveAttribute(
+      "aria-pressed",
       "true",
     );
     expect(
@@ -1126,13 +1134,13 @@ describe("TripPlannerPage", () => {
     ).toHaveValue("not-visited");
     expect(screen.getByTestId("trip-planner-map")).toHaveTextContent("map:nuuksio,hossan-polku");
 
-    await user.click(screen.getByRole("tab", { name: "tripPlanner.viewTabs.list" }));
+    await user.click(screen.getByRole("button", { name: "tripPlanner.viewTabs.list" }));
 
     expect(screen.getByText("tripPlanner.sections.notVisited")).toBeInTheDocument();
     expect(screen.queryByText("tripPlanner.sections.visited")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Nuuksion kansallispuisto" })).toHaveAttribute(
       "href",
-      "/paikka/nuuksio",
+      expect.stringMatching(/^\/paikka\/nuuksio#matkaopas=/),
     );
     expect(screen.getByRole("link", { name: "Hossan polku" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Seurasaari" })).not.toBeInTheDocument();
@@ -1183,7 +1191,7 @@ describe("TripPlannerPage", () => {
     await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
 
     expect(await screen.findByText("tripPlanner.noResults")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "tripPlanner.expandSearch" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "tripPlanner.expandSearch" })).toHaveLength(2);
     expect(screen.getByText("tripPlanner.originResolvedLabel")).toBeInTheDocument();
     expect(screen.getByText("tripPlanner.destinationResolvedLabel")).toBeInTheDocument();
   });
@@ -1240,15 +1248,10 @@ describe("TripPlannerPage", () => {
       screen.getByText("tripPlanner.destinationResolvedLabel").parentElement,
     ).toHaveTextContent("Tampere");
 
-    const desktopRouteSummary = screen
-      .getByText("tripPlanner.routeSummaryTitle")
-      .closest("div")?.parentElement;
+    const desktopRouteSummary = screen.getByText("tripPlanner.routeSummaryTitle").parentElement;
 
     expect(desktopRouteSummary).toHaveTextContent("180 km");
-    expect(desktopRouteSummary).toHaveTextContent("•");
     expect(desktopRouteSummary).toHaveTextContent("2 h 30 min");
-    expect(desktopRouteSummary).not.toHaveTextContent("tripPlanner.routeDistance");
-    expect(desktopRouteSummary).not.toHaveTextContent("tripPlanner.routeDuration");
     expect(screen.getByTitle("tripPlanner.routeDistance")).toHaveTextContent("180 km");
     expect(screen.getByTitle("tripPlanner.routeDuration")).toHaveTextContent("2 h 30 min");
 
@@ -1262,8 +1265,9 @@ describe("TripPlannerPage", () => {
       screen.getByRole("combobox", { name: "tripPlanner.destinationLabel" }).closest("section"),
     ).toHaveClass("z-20");
     expect(screen.getByRole("button", { name: "tripPlanner.collapseSearch" })).toBeInTheDocument();
-    expect(screen.queryByText("tripPlanner.originResolvedLabel")).not.toBeInTheDocument();
-    expect(screen.queryByText("tripPlanner.destinationResolvedLabel")).not.toBeInTheDocument();
+    expect(screen.getByText("tripPlanner.previousSearch")).toBeInTheDocument();
+    expect(screen.getByText("tripPlanner.originResolvedLabel")).toBeInTheDocument();
+    expect(screen.getByText("tripPlanner.destinationResolvedLabel")).toBeInTheDocument();
     expect(screen.getByText("tripPlanner.resultsTitle").closest("section")).toHaveClass("z-0");
   });
 
@@ -1283,8 +1287,8 @@ describe("TripPlannerPage", () => {
 
     await screen.findByTestId("trip-planner-map");
 
-    expect(screen.getByRole("tab", { name: "tripPlanner.viewTabs.map" })).toHaveAttribute(
-      "aria-selected",
+    expect(screen.getByRole("button", { name: "tripPlanner.viewTabs.map" })).toHaveAttribute(
+      "aria-pressed",
       "true",
     );
     expect(screen.getByTestId("trip-planner-map")).toHaveTextContent("map:nuuksio,hossan-polku");
@@ -1294,10 +1298,10 @@ describe("TripPlannerPage", () => {
       "visited",
     );
 
-    await user.click(screen.getByRole("tab", { name: "tripPlanner.viewTabs.list" }));
+    await user.click(screen.getByRole("button", { name: "tripPlanner.viewTabs.list" }));
 
-    expect(screen.getByRole("tab", { name: "tripPlanner.viewTabs.list" })).toHaveAttribute(
-      "aria-selected",
+    expect(screen.getByRole("button", { name: "tripPlanner.viewTabs.list" })).toHaveAttribute(
+      "aria-pressed",
       "true",
     );
     expect(
@@ -1305,67 +1309,42 @@ describe("TripPlannerPage", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Seurasaari" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: "tripPlanner.viewTabs.map" }));
+    await user.click(screen.getByRole("button", { name: "tripPlanner.viewTabs.map" }));
 
-    expect(screen.getByRole("tab", { name: "tripPlanner.viewTabs.map" })).toHaveAttribute(
-      "aria-selected",
+    expect(screen.getByRole("button", { name: "tripPlanner.viewTabs.map" })).toHaveAttribute(
+      "aria-pressed",
       "true",
     );
     expect(screen.getByTestId("trip-planner-map")).toHaveTextContent("map:seurasaari");
   });
 
-  it("hides filters when the result set has 20 places or fewer", async () => {
-    mockTripPlannerApi({ searchResponses: [createSearchResponse()] });
+  it.each([1, 20, 21])(
+    "starts with unvisited places for %i visited results and reveals them in one action",
+    async (count) => {
+      const response = createNearbyResponse();
+      const visited = response.parks.find((park) => park.visitedSummary.visited);
+      if (!visited) throw new Error("Missing visited fixture");
+      response.parks = Array.from({ length: count }, (_, index) => ({
+        ...visited,
+        slug: `visited-${index}`,
+      }));
+      mockTripPlannerApi({ nearbyResponses: [response] });
+      const user = userEvent.setup();
+      render(<TripPlannerPage />);
 
-    const user = userEvent.setup();
+      await user.type(
+        screen.getByRole("combobox", { name: "tripPlanner.originLabel" }),
+        "Helsinki",
+      );
+      await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
 
-    render(<TripPlannerPage />);
-
-    await user.type(screen.getByRole("combobox", { name: "tripPlanner.originLabel" }), "Helsinki");
-    await user.type(
-      screen.getByRole("combobox", { name: "tripPlanner.destinationLabel" }),
-      "Tampere",
-    );
-    await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
-
-    await screen.findByTestId("trip-planner-map");
-
-    expect(
-      screen.queryByRole("combobox", { name: "tripPlanner.filters.parkTypeLabel" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("combobox", { name: "tripPlanner.filters.visitStatusLabel" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("slider", { name: "tripPlanner.filters.distanceLabel" }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("shows all nearby parks when filters are hidden for a small result set", async () => {
-    mockTripPlannerApi({ nearbyResponses: [createNearbyResponse()] });
-
-    const user = userEvent.setup();
-
-    render(<TripPlannerPage />);
-
-    await user.type(screen.getByRole("combobox", { name: "tripPlanner.originLabel" }), "Helsinki");
-    await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
-
-    await screen.findByTestId("trip-planner-map");
-
-    expect(
-      screen.queryByRole("combobox", { name: "tripPlanner.filters.parkTypeLabel" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("combobox", { name: "tripPlanner.filters.visitStatusLabel" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("slider", { name: "tripPlanner.filters.distanceFromOriginLabel" }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByTestId("trip-planner-map")).toHaveTextContent(
-      "map:nuuksio,hossan-polku,seurasaari",
-    );
-  });
+      expect(await screen.findByTestId("trip-planner-map")).toHaveTextContent(/^map:$/);
+      expect(screen.getByText("tripPlanner.empty.allVisited")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "tripPlanner.empty.showVisited" }));
+      expect(screen.getByTestId("trip-planner-map")).toHaveTextContent(`visited-${count - 1}`);
+      expect(getNearbyRequestBodies()).toHaveLength(1);
+    },
+  );
 
   it("toggles stacked mobile filters from the results title button", async () => {
     setTripPlannerResultsViewport(true);
@@ -1385,17 +1364,14 @@ describe("TripPlannerPage", () => {
     await screen.findByTestId("trip-planner-map");
 
     const closedToggle = await screen.findByRole("button", {
-      name: "tripPlanner.filters.showMobile",
+      name: "tripPlanner.filters.title",
     });
 
     expect(closedToggle).toHaveAttribute("aria-expanded", "false");
     const mobileRouteSummary = screen.getByText("tripPlanner.routeSummaryTitle").parentElement;
 
     expect(mobileRouteSummary).toHaveTextContent("180 km");
-    expect(mobileRouteSummary).toHaveTextContent("•");
     expect(mobileRouteSummary).toHaveTextContent("2 h 30 min");
-    expect(mobileRouteSummary).not.toHaveTextContent("tripPlanner.routeDistance");
-    expect(mobileRouteSummary).not.toHaveTextContent("tripPlanner.routeDuration");
     expect(
       screen.queryByRole("combobox", { name: "tripPlanner.filters.parkTypeLabel" }),
     ).not.toBeInTheDocument();
@@ -1408,9 +1384,19 @@ describe("TripPlannerPage", () => {
 
     await user.click(closedToggle);
 
-    const openToggle = screen.getByRole("button", { name: "tripPlanner.filters.hideMobile" });
+    const openToggle = screen.getByRole("button", { name: "tripPlanner.filters.title" });
 
     expect(openToggle).toHaveAttribute("aria-expanded", "true");
+    const filters = screen.getByRole("group", { name: "tripPlanner.filters.title" });
+    expect(filters).toContainElement(
+      screen.getByRole("combobox", { name: "tripPlanner.filters.visitStatusLabel" }),
+    );
+    expect(filters).toContainElement(
+      screen.getByRole("combobox", { name: "tripPlanner.filters.parkTypeLabel" }),
+    );
+    expect(filters).toContainElement(
+      screen.getByRole("slider", { name: "tripPlanner.filters.distanceLabel" }),
+    );
 
     await user.selectOptions(
       screen.getByRole("combobox", { name: "tripPlanner.filters.visitStatusLabel" }),
@@ -1423,7 +1409,7 @@ describe("TripPlannerPage", () => {
     expect(screen.getByTestId("trip-planner-map")).toHaveTextContent(
       "map:lisapaikka-1,lisapaikka-13",
     );
-    expect(screen.getByRole("button", { name: "tripPlanner.filters.hideMobile" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "tripPlanner.filters.title" })).toHaveAttribute(
       "aria-expanded",
       "true",
     );
@@ -1433,6 +1419,44 @@ describe("TripPlannerPage", () => {
     expect(
       screen.queryByRole("combobox", { name: "tripPlanner.filters.parkTypeLabel" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows clear only after a secondary filter changes and restores the search's default distance", async () => {
+    mockTripPlannerApi({ nearbyResponses: [{ ...createNearbyResponse(), defaultDistanceKm: 10 }] });
+    const user = userEvent.setup();
+    render(<TripPlannerPage />);
+    await user.type(screen.getByRole("combobox", { name: "tripPlanner.originLabel" }), "Helsinki");
+    await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
+
+    const distance = screen.getByRole("slider", {
+      name: "tripPlanner.filters.distanceFromOriginLabel",
+    });
+    const clear = { name: "tripPlanner.filters.clear" };
+    expect(distance).toHaveValue("10");
+    expect(screen.queryByRole("button", clear)).not.toBeInTheDocument();
+    fireEvent.change(distance, { target: { value: "40" } });
+    await user.click(screen.getByRole("button", clear));
+    expect(distance).toHaveValue("10");
+    expect(screen.queryByRole("button", clear)).not.toBeInTheDocument();
+  });
+
+  it("offers the distance control when the default radius leaves the map empty", async () => {
+    setTripPlannerResultsViewport(true);
+    mockTripPlannerApi({ nearbyResponses: [{ ...createNearbyResponse(), defaultDistanceKm: 1 }] });
+    const user = userEvent.setup();
+    render(<TripPlannerPage />);
+    await user.type(screen.getByRole("combobox", { name: "tripPlanner.originLabel" }), "Helsinki");
+    await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
+
+    expect(
+      screen.queryByRole("button", { name: "tripPlanner.filters.clear" }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "tripPlanner.filters.adjustDistance" }));
+    const distance = screen.getByRole("slider", {
+      name: "tripPlanner.filters.distanceFromOriginLabel",
+    });
+    expect(distance).toHaveFocus();
+    expect(distance).toHaveValue("1");
   });
 
   it("shows a filtered empty state when local filters hide all returned parks", async () => {
@@ -1460,37 +1484,11 @@ describe("TripPlannerPage", () => {
     });
 
     expect(screen.getByTestId("trip-planner-map")).toHaveTextContent("map:");
-    expect(screen.getByText("tripPlanner.filteredEmpty")).toBeInTheDocument();
+    expect(screen.getByText("tripPlanner.empty.filteredOut")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "tripPlanner.filters.reset" }));
+    await user.click(screen.getByRole("button", { name: "tripPlanner.filters.clear" }));
 
     expect(screen.getByTestId("trip-planner-map")).toHaveTextContent("map:nuuksio,hossan-polku");
-  });
-
-  it("falls back to showing all returned park types if the filter value is unexpected", async () => {
-    mockTripPlannerApi({ searchResponses: [createLargeSearchResponse()] });
-
-    const user = userEvent.setup();
-
-    render(<TripPlannerPage />);
-
-    await user.type(screen.getByRole("combobox", { name: "tripPlanner.originLabel" }), "Helsinki");
-    await user.type(
-      screen.getByRole("combobox", { name: "tripPlanner.destinationLabel" }),
-      "Tampere",
-    );
-    await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
-
-    await screen.findByTestId("trip-planner-map");
-    await user.click(screen.getByRole("tab", { name: "tripPlanner.viewTabs.list" }));
-
-    fireEvent.change(screen.getByRole("combobox", { name: "tripPlanner.filters.parkTypeLabel" }), {
-      target: { value: "unexpected-filter-value" },
-    });
-
-    expect(screen.getByRole("link", { name: "Nuuksion kansallispuisto" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Hossan polku" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Seurasaari" })).not.toBeInTheDocument();
   });
 
   it("resets local filters when a new trip search succeeds", async () => {
@@ -1573,7 +1571,7 @@ describe("TripPlannerPage", () => {
     );
     await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("API error 503: provider down");
+    expect(await screen.findByRole("alert")).toHaveTextContent("tripPlanner.errors.generic");
   });
 
   it("shows a Finnish retry message when the provider budget is exhausted", async () => {
@@ -1595,31 +1593,301 @@ describe("TripPlannerPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("tripPlanner.errors.rateLimited");
   });
 
-  it("clears previous results on failure and dismisses the error when locating the origin", async () => {
-    mockTripPlannerApi({
-      searchResponses: [createSearchResponse(), new ApiError(429, "Provider budget exhausted")],
-    });
-    const getCurrentPosition = mockCurrentLocation(() => {});
+  it("offers unvisited places from an empty visited list and clears secondary filters independently", async () => {
+    const response = createNearbyResponse();
+    response.parks = response.parks.filter((place) => !place.visitedSummary.visited);
+    mockTripPlannerApi({ nearbyResponses: [response] });
     const user = userEvent.setup();
-
     render(<TripPlannerPage />);
+    await user.type(screen.getByRole("combobox", { name: "tripPlanner.originLabel" }), "Helsinki");
+    await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
+    await user.click(await screen.findByRole("button", { name: "tripPlanner.viewTabs.list" }));
 
+    const type = screen.getByRole("combobox", { name: "tripPlanner.filters.parkTypeLabel" });
+    await user.selectOptions(type, "trails-and-routes");
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "tripPlanner.filters.visitStatusLabel" }),
+      "visited",
+    );
+    expect(screen.getByText("tripPlanner.empty.noneVisited")).toBeVisible();
+    expect(screen.getByText("tripPlanner.empty.matchingFilters")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "tripPlanner.empty.showNotVisited" }));
+    expect(screen.getByRole("link", { name: "Hossan polku" })).toBeVisible();
+    expect(type).toHaveValue("trails-and-routes");
+
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "tripPlanner.filters.visitStatusLabel" }),
+      "all",
+    );
+    await user.click(screen.getByRole("button", { name: "tripPlanner.filters.clear" }));
+    expect(type).toHaveValue("all");
+    expect(
+      screen.getByRole("combobox", { name: "tripPlanner.filters.visitStatusLabel" }),
+    ).toHaveValue("all");
+    expect(
+      screen.getByRole("slider", { name: "tripPlanner.filters.distanceFromOriginLabel" }),
+    ).toHaveValue("25");
+    expect(getNearbyRequestBodies()).toHaveLength(1);
+  });
+
+  it("clears the destination for a nearby search and keeps the selected list view", async () => {
+    mockTripPlannerApi();
+    const user = userEvent.setup();
+    render(<TripPlannerPage />);
     await user.type(screen.getByRole("combobox", { name: "tripPlanner.originLabel" }), "Helsinki");
     await user.type(
       screen.getByRole("combobox", { name: "tripPlanner.destinationLabel" }),
       "Tampere",
     );
     await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
-    expect(await screen.findByTestId("trip-planner-map")).toBeInTheDocument();
-
+    await user.click(await screen.findByRole("button", { name: "tripPlanner.viewTabs.list" }));
     await user.click(screen.getByRole("button", { name: "tripPlanner.expandSearch" }));
-    await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("tripPlanner.errors.rateLimited");
-    expect(screen.queryByTestId("trip-planner-map")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "tripPlanner.clearDestination" }));
+    const destination = screen.getByRole("combobox", { name: "tripPlanner.destinationLabel" });
+    expect(destination).toHaveValue("");
+    expect(destination).toHaveFocus();
+    expect(destination).toHaveAccessibleDescription("tripPlanner.destinationHint");
 
+    await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
+    expect(
+      await screen.findByRole("heading", { name: "tripPlanner.resultsTitleNearby" }),
+    ).toHaveFocus();
+    expect(screen.getByRole("button", { name: "tripPlanner.viewTabs.list" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(getNearbyRequestBodies()).toEqual([{ originQuery: "Helsinki", maxDistanceKm: 25 }]);
+  });
+
+  it("recovers the original filtered list after a timeout and preserves the draft", async () => {
+    mockTripPlannerApi({
+      searchResponses: [createSearchResponse(), new ApiError(504, "Search timed out")],
+    });
+    const user = userEvent.setup();
+    render(<TripPlannerPage />);
+    await user.type(screen.getByRole("combobox", { name: "tripPlanner.originLabel" }), "Helsinki");
+    await user.type(
+      screen.getByRole("combobox", { name: "tripPlanner.destinationLabel" }),
+      "Tampere",
+    );
+    await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
+    await user.click(await screen.findByRole("button", { name: "tripPlanner.viewTabs.list" }));
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "tripPlanner.filters.visitStatusLabel" }),
+      "visited",
+    );
+    await user.click(screen.getByRole("button", { name: "tripPlanner.expandSearch" }));
+    const destination = screen.getByRole("combobox", { name: "tripPlanner.destinationLabel" });
+    await user.clear(destination);
+    await user.type(destination, "Turku");
+    await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("tripPlanner.errors.searchTimeout");
+    expect(screen.getByText("tripPlanner.previousSearch")).toBeInTheDocument();
+    expect(screen.getByText("Tampere")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Seurasaari" })).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "tripPlanner.recoverResults" }));
+    expect(screen.getByRole("button", { name: "tripPlanner.viewTabs.list" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      screen.getByRole("combobox", { name: "tripPlanner.filters.visitStatusLabel" }),
+    ).toHaveValue("visited");
+    expect(screen.getByRole("link", { name: "Seurasaari" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "tripPlanner.expandSearch" }));
+    expect(screen.getByRole("combobox", { name: "tripPlanner.destinationLabel" })).toHaveValue(
+      "Turku",
+    );
+    expect(getSearchRequestBodies()).toHaveLength(2);
+  });
+
+  it("restores the filtered list and the originating focus without a new search", async () => {
+    mockTripPlannerApi();
+    const user = userEvent.setup();
+    const planner = render(<TripPlannerPage />);
+    await user.type(screen.getByRole("combobox", { name: "tripPlanner.originLabel" }), "Helsinki");
+    await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
+    await user.click(await screen.findByRole("button", { name: "tripPlanner.viewTabs.list" }));
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "tripPlanner.filters.visitStatusLabel" }),
+      "all",
+    );
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "tripPlanner.filters.parkTypeLabel" }),
+      "trails-and-routes",
+    );
+    const link = screen.getByRole("link", { name: "Hossan polku" });
+    const detailHref = link.getAttribute("href");
+    if (!detailHref) throw new Error("Missing detail href");
+    await user.click(link);
+    const plannerHref = window.location.pathname + window.location.hash;
+    planner.unmount();
+
+    window.history.replaceState(null, "", detailHref);
+    const detail = render(<TripPlannerReturnLink slug="hossan-polku" />);
+    expect(screen.getByRole("link", { name: "tripPlanner.returnToPlanner" })).toHaveAttribute(
+      "href",
+      plannerHref,
+    );
+    detail.unmount();
+
+    window.history.replaceState(null, "", plannerHref);
+    render(<TripPlannerPage />);
+    const restoredLink = screen.getByRole("link", { name: "Hossan polku" });
+    await waitFor(() => expect(restoredLink).toHaveFocus());
+    expect(
+      screen.getByRole("combobox", { name: "tripPlanner.filters.visitStatusLabel" }),
+    ).toHaveValue("all");
+    expect(screen.getByRole("combobox", { name: "tripPlanner.filters.parkTypeLabel" })).toHaveValue(
+      "trails-and-routes",
+    );
+    expect(getNearbyRequestBodies()).toHaveLength(1);
+  });
+
+  it.each(["expired", "corrupt", "wrong version", "invalid result"] as const)(
+    "offers a fresh search for %s saved state",
+    async (failure) => {
+      mockTripPlannerApi();
+      const user = userEvent.setup();
+      const planner = render(<TripPlannerPage />);
+      await user.type(
+        screen.getByRole("combobox", { name: "tripPlanner.originLabel" }),
+        "Helsinki",
+      );
+      await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
+      await screen.findByTestId("trip-planner-map");
+      planner.unmount();
+
+      const raw = sessionStorage.getItem("matkaopas-search");
+      if (!raw) throw new Error("Missing stored search");
+      const entry = JSON.parse(raw);
+      if (failure === "expired") entry.expiresAt = Date.now() - 1;
+      if (failure === "wrong version") entry.version = -1;
+      if (failure === "invalid result") entry.snapshot.result.origin.coordinate.lat = "invalid";
+      sessionStorage.setItem(
+        "matkaopas-search",
+        failure === "corrupt" ? "{" : JSON.stringify(entry),
+      );
+
+      render(<TripPlannerPage />);
+      expect(screen.getByText("tripPlanner.restoreFailed")).toBeVisible();
+      expect(screen.getByRole("combobox", { name: "tripPlanner.originLabel" })).toHaveValue("");
+      expect(sessionStorage.getItem("matkaopas-search")).toBeNull();
+      expect(getNearbyRequestBodies()).toHaveLength(1);
+    },
+  );
+
+  it("keeps a restorable search during same-document navigation when storage is blocked", async () => {
+    const blocked = () => {
+      throw new DOMException("Storage blocked", "SecurityError");
+    };
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(blocked);
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(blocked);
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(blocked);
+    mockTripPlannerApi();
+    const user = userEvent.setup();
+    const planner = render(<TripPlannerPage />);
+    await user.type(screen.getByRole("combobox", { name: "tripPlanner.originLabel" }), "Helsinki");
+    await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
+    await user.click(await screen.findByRole("button", { name: "tripPlanner.viewTabs.list" }));
+    planner.unmount();
+
+    render(<TripPlannerPage />);
+    expect(screen.getByRole("link", { name: "Nuuksion kansallispuisto" })).toBeVisible();
+    expect(getNearbyRequestBodies()).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "tripPlanner.expandSearch" }));
+    await user.click(screen.getByRole("button", { name: "tripPlanner.resetSearch" }));
+    expect(readTripPlannerId()).toBeNull();
+    expect(screen.getByRole("combobox", { name: "tripPlanner.originLabel" })).toHaveValue("");
+  });
+
+  it("returns focus to the results heading when the saved row is unavailable", async () => {
+    mockTripPlannerApi();
+    const user = userEvent.setup();
+    const planner = render(<TripPlannerPage />);
+    await user.type(screen.getByRole("combobox", { name: "tripPlanner.originLabel" }), "Helsinki");
+    await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
+    await user.click(await screen.findByRole("button", { name: "tripPlanner.viewTabs.list" }));
+    await user.click(screen.getByRole("link", { name: "Nuuksion kansallispuisto" }));
+    planner.unmount();
+
+    const raw = sessionStorage.getItem("matkaopas-search");
+    if (!raw) throw new Error("Missing stored search");
+    const entry = JSON.parse(raw);
+    entry.snapshot.result.parks = [];
+    sessionStorage.setItem("matkaopas-search", JSON.stringify(entry));
+
+    render(<TripPlannerPage />);
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "tripPlanner.resultsTitleNearby" })).toHaveFocus(),
+    );
+    expect(getNearbyRequestBodies()).toHaveLength(1);
+  });
+
+  it("ignores an origin lookup that resolves after a manual edit and submission", async () => {
+    const lookup = createDeferred<SuggestionResponse>();
+    mockTripPlannerApi({
+      suggestionHandler: (query) =>
+        query.includes(",") ? lookup.promise : Promise.resolve(createSuggestionResponse(query)),
+    });
+    let positionCallback: PositionCallback | undefined;
+    mockCurrentLocation((onSuccess) => {
+      positionCallback = onSuccess;
+    });
+    const user = userEvent.setup();
+    render(<TripPlannerPage />);
     await user.click(screen.getByRole("button", { name: "tripPlanner.originLocate" }));
-    expect(getCurrentPosition).toHaveBeenCalledOnce();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    if (!positionCallback) throw new Error("Missing geolocation callback");
+    const position: GeolocationPosition = {
+      coords: {
+        latitude: 60.17,
+        longitude: 24.94,
+        accuracy: 10,
+        altitude: null,
+        altitudeAccuracy: null,
+        heading: null,
+        speed: null,
+        toJSON: () => ({}),
+      },
+      timestamp: Date.now(),
+      toJSON: () => ({}),
+    };
+    act(() => {
+      void positionCallback?.(position);
+    });
+    const input = screen.getByRole("combobox", { name: "tripPlanner.originLabel" });
+    await user.type(input, "Espoo");
+    await act(async () => lookup.resolve({ suggestions: [currentLocationSuggestion] }));
+    expect(input).toHaveValue("Espoo");
+    await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
+    expect(getNearbyRequestBodies()).toEqual([{ originQuery: "Espoo", maxDistanceKm: 25 }]);
+  });
+
+  it("ignores a search response superseded by an edit and preserves the newer result", async () => {
+    const older = createDeferred<NearbyResponse>();
+    const newer = createNearbyResponse();
+    vi.mocked(apiFetch).mockImplementation(async (path, options) => {
+      const body = JSON.parse(String(options?.body));
+      if (path === "/api/trip-planner/suggestions")
+        return createSuggestionResponse(body.query) as never;
+      return (body.originQuery === "Helsinki" ? await older.promise : newer) as never;
+    });
+    const user = userEvent.setup();
+    render(<TripPlannerPage />);
+    const input = screen.getByRole("combobox", { name: "tripPlanner.originLabel" });
+    await user.type(input, "Helsinki");
+    await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
+    await user.clear(input);
+    await user.type(input, "Espoo");
+    await user.click(screen.getByRole("button", { name: "tripPlanner.submit" }));
+    await screen.findByTestId("trip-planner-map");
+    const id = readTripPlannerId();
+    if (!id) throw new Error("Missing search ID");
+    await act(async () => older.resolve({ ...newer, parks: [] }));
+    expect(readTripPlannerId()).toBe(id);
+    expect(readTripPlannerSession(id)?.snapshot.result.parks).toHaveLength(newer.parks.length);
+    expect(getNearbyRequestBodies()).toHaveLength(2);
   });
 
   it("shows a Finnish message when a request body is too large", async () => {

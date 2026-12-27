@@ -32,7 +32,13 @@ export type TripPlannerRouteResult = TripPlannerSearchResponse["route"];
 export type TripPlannerResolvedLocation = TripPlannerSearchResponse["origin"];
 export type TripPlannerSearchAreaResult = TripPlannerNearbyResponse["searchArea"];
 export type TripPlannerSuggestion = TripPlannerSuggestionsResponse["suggestions"][number];
-export type TripPlannerUiParkResult = Omit<TripPlannerSearchParkResult, "distanceFromRouteKm"> & {
+export type TripPlannerUiParkResult = Pick<
+  TripPlannerSearchParkResult,
+  "address" | "boundingBox" | "displayTypeName" | "markerPoint" | "name" | "slug"
+> & {
+  category: Pick<TripPlannerSearchParkResult["category"], "slug">;
+  type: Pick<TripPlannerSearchParkResult["type"], "name" | "slug">;
+  visitedSummary: Pick<TripPlannerSearchParkResult["visitedSummary"], "visited" | "visitCount">;
   distanceKm: number;
 };
 export type TripPlannerUiResult =
@@ -93,23 +99,21 @@ export const searchTripPlannerNearby = async (
 
 const toUiParkResult = (
   park: TripPlannerSearchParkResult | TripPlannerNearbyParkResult,
-): TripPlannerUiParkResult => {
-  if ("distanceFromRouteKm" in park) {
-    const { distanceFromRouteKm, ...rest } = park;
-
-    return {
-      ...rest,
-      distanceKm: distanceFromRouteKm,
-    };
-  }
-
-  const { distanceFromOriginKm, ...rest } = park;
-
-  return {
-    ...rest,
-    distanceKm: distanceFromOriginKm,
-  };
-};
+): TripPlannerUiParkResult => ({
+  address: park.address,
+  boundingBox: park.boundingBox,
+  category: { slug: park.category.slug },
+  displayTypeName: park.displayTypeName,
+  distanceKm: "distanceFromRouteKm" in park ? park.distanceFromRouteKm : park.distanceFromOriginKm,
+  markerPoint: park.markerPoint,
+  name: park.name,
+  slug: park.slug,
+  type: { name: park.type.name, slug: park.type.slug },
+  visitedSummary: {
+    visited: park.visitedSummary.visited,
+    visitCount: park.visitedSummary.visitCount,
+  },
+});
 
 export const normalizeTripPlannerSearchResponse = (
   response: TripPlannerSearchResponse,

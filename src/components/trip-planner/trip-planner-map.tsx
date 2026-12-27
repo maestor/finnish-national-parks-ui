@@ -1,16 +1,18 @@
 "use client";
 
+import { Map as MapIcon } from "lucide-react";
 import * as maplibregl from "maplibre-gl";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { getParkTypeDisplayName } from "@/lib/parks";
-import { appRoutes } from "@/lib/routes";
 import type {
   TripPlannerResolvedLocation,
   TripPlannerRouteResult,
   TripPlannerSearchAreaResult,
   TripPlannerUiParkResult,
 } from "@/lib/trip-planner";
+import { MAP_FLOATING_CONTROL_BUTTON_CLASS_NAME } from "../map/map-floating-control-styles";
 import { getMapOptions } from "../map/map-options";
 import {
   bindMapPointLayerEvents,
@@ -19,6 +21,7 @@ import {
   syncMapPointLayer,
 } from "../map/map-point-layer";
 import { ThreeDotPulse } from "../ui/three-dot-pulse";
+import { type TripPlannerCamera, tripPlannerPlaceHref } from "./trip-planner-session";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 interface TripPlannerMapProps {
@@ -29,7 +32,12 @@ interface TripPlannerMapProps {
   parks: TripPlannerUiParkResult[];
   route: TripPlannerRouteResult | null;
   searchArea: TripPlannerSearchAreaResult | null;
-  visibleDistanceKm?: number;
+  initialCamera?: TripPlannerCamera | null;
+  initialSelectedSlug?: string | null;
+  onCameraChange?: (camera: TripPlannerCamera) => void;
+  onSelectionChange?: (slug: string | null) => void;
+  searchId?: string;
+  onOpenPlace?: (event: MouseEvent, slug: string, view: "map", link: HTMLAnchorElement) => void;
 }
 
 interface PopupLabels {
@@ -42,11 +50,11 @@ const DISTANCE_FORMATTER = new Intl.NumberFormat("fi-FI", {
   minimumFractionDigits: 1,
 });
 const HOVER_CLOSE_DELAY = 250;
-const MAP_PADDING = 44;
+// The fit and zoom controls occupy the top corners, and attribution sits at the bottom.
+const MAP_FIT_PADDING = { top: 72, right: 20, bottom: 36, left: 20 };
 const ROUTE_LINE_LAYER_ID = "trip-planner-route-line";
 const ROUTE_SOURCE_ID = "trip-planner-route";
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
-const EARTH_RADIUS_KM = 6371;
 const POPUP_DETAIL_ROW_CLASS_NAME =
   "rounded-xl border border-border theme-panel px-3 py-2 shadow-[0_10px_20px_rgba(var(--shadow-rgb),0.1),inset_0_1px_0_rgba(var(--highlight-rgb),0.55)] dark:shadow-[0_14px_24px_rgba(var(--shadow-rgb),0.22),inset_0_1px_0_rgba(var(--highlight-rgb),0.06)]";
 
@@ -75,57 +83,6 @@ const getVisibleBounds = (
     [combinedBounds.minLon, combinedBounds.minLat],
     [combinedBounds.maxLon, combinedBounds.maxLat],
   ];
-};
-
-const getBoundingBoxForDistanceKm = (
-  center: TripPlannerResolvedLocation["coordinate"],
-  distanceKm: number,
-): TripPlannerSearchAreaResult["boundingBox"] => {
-  const latitudeOffsetDegrees = (distanceKm / EARTH_RADIUS_KM) * (180 / Math.PI);
-  const longitudeOffsetDegrees =
-    latitudeOffsetDegrees / Math.max(Math.cos((center.lat * Math.PI) / 180), 0.000001);
-
-  return {
-    minLat: center.lat - latitudeOffsetDegrees,
-    minLon: center.lon - longitudeOffsetDegrees,
-    maxLat: center.lat + latitudeOffsetDegrees,
-    maxLon: center.lon + longitudeOffsetDegrees,
-  };
-};
-
-const getBaseBoundingBox = ({
-  origin,
-  route,
-  searchArea,
-  visibleDistanceKm,
-}: {
-  origin: TripPlannerResolvedLocation;
-  route: TripPlannerRouteResult | null;
-  searchArea: TripPlannerSearchAreaResult | null;
-  visibleDistanceKm?: number;
-}) => {
-  if (route) {
-    return route.boundingBox;
-  }
-
-  if (!searchArea) {
-    return {
-      minLat: origin.coordinate.lat,
-      minLon: origin.coordinate.lon,
-      maxLat: origin.coordinate.lat,
-      maxLon: origin.coordinate.lon,
-    };
-  }
-
-  if (
-    visibleDistanceKm === undefined ||
-    visibleDistanceKm >= searchArea.maxDistanceKm ||
-    visibleDistanceKm <= 0
-  ) {
-    return searchArea.boundingBox;
-  }
-
-  return getBoundingBoxForDistanceKm(searchArea.center, visibleDistanceKm);
 };
 
 const createSvgPin = (fill: string, className = "pointer-events-none h-7 w-7 drop-shadow-md") => {
@@ -175,30 +132,45 @@ const createEndpointMarkerElement = (label: string, toneClassName: string) => {
   return marker;
 };
 
-const createPopupNode = (park: TripPlannerUiParkResult, labels: PopupLabels) => {
+const createPopupNode = (
+  park: TripPlannerUiParkResult,
+  labels: PopupLabels,
+  searchId: TripPlannerMapProps["searchId"],
+  onOpenPlace: TripPlannerMapProps["onOpenPlace"],
+) => {
+  const bindPlaceLink = (link: HTMLAnchorElement) => {
+    link.href = tripPlannerPlaceHref(park.slug, searchId);
+    link.addEventListener("click", (event) => {
+      event.stopPropagation();
+      onOpenPlace?.(event, park.slug, "map", link);
+    });
+  };
   const container = document.createElement("div");
-  container.className = "max-w-[280px] p-3 text-foreground";
+  container.className = "trip-planner-map-popup-card max-w-[280px] p-3 text-foreground";
+
+  const body = document.createElement("div");
+  body.className = "trip-planner-map-popup-body";
 
   const header = document.createElement("header");
   header.className = "flex items-start gap-3";
 
   const pinIcon = document.createElement("span");
+  pinIcon.className = "shrink-0";
   pinIcon.appendChild(
     createSvgPin(park.visitedSummary.visited ? "#16a34a" : "#64748b", "mt-0.5 h-4 w-4 shrink-0"),
   );
 
   const title = document.createElement("h3");
-  title.className = "text-sm leading-tight font-semibold";
+  title.className = "min-w-0 wrap-anywhere text-sm leading-tight font-semibold";
 
   const titleLink = document.createElement("a");
-  titleLink.href = appRoutes.park(park.slug);
+  bindPlaceLink(titleLink);
   titleLink.className =
-    "text-foreground underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "inline-flex min-h-11 items-center text-foreground underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   titleLink.textContent = park.name;
-  titleLink.addEventListener("click", (event) => event.stopPropagation());
   title.appendChild(titleLink);
   header.append(pinIcon, title);
-  container.appendChild(header);
+  body.appendChild(header);
 
   const details = document.createElement("div");
   details.className = "mt-3 space-y-2 text-xs text-muted-foreground";
@@ -222,16 +194,16 @@ const createPopupNode = (park: TripPlannerUiParkResult, labels: PopupLabels) => 
   distanceRow.textContent = `${labels.distance} ${DISTANCE_FORMATTER.format(park.distanceKm)} km`;
   details.appendChild(distanceRow);
 
-  container.appendChild(details);
+  body.appendChild(details);
+  container.appendChild(body);
 
   const actionLink = document.createElement("a");
-  actionLink.href = appRoutes.park(park.slug);
+  bindPlaceLink(actionLink);
   actionLink.className =
-    "inline-flex items-center self-center rounded-full border border-border bg-control px-3 py-1.5 text-xs font-medium text-link shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.55)] transition-colors hover:bg-accent";
+    "inline-flex min-h-11 items-center self-center rounded-full border border-border bg-control px-3 py-1.5 text-xs font-medium text-link shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.55)] transition-colors hover:bg-accent";
   actionLink.textContent = labels.openParkPage;
-  actionLink.addEventListener("click", (event) => event.stopPropagation());
   const actionRow = document.createElement("div");
-  actionRow.className = "mt-3 flex justify-center";
+  actionRow.className = "mt-3 flex shrink-0 justify-center";
   actionRow.appendChild(actionLink);
   container.appendChild(actionRow);
 
@@ -246,10 +218,23 @@ export const TripPlannerMap = ({
   parks,
   route,
   searchArea,
-  visibleDistanceKm,
+  initialCamera = null,
+  initialSelectedSlug = null,
+  onCameraChange,
+  onSelectionChange,
+  searchId,
+  onOpenPlace,
 }: TripPlannerMapProps) => {
   const t = useTranslations("tripPlanner");
   const mapT = useTranslations("map");
+  const openParkPageLabel = mapT("openParkPage");
+  const mapLocale = useRef({
+    "NavigationControl.ZoomIn": t("map.zoomIn"),
+    "NavigationControl.ZoomOut": t("map.zoomOut"),
+    "CooperativeGesturesHandler.WindowsHelpText": t("map.scrollHelp"),
+    "CooperativeGesturesHandler.MacHelpText": t("map.scrollHelpMac"),
+    "CooperativeGesturesHandler.MobileHelpText": t("map.touchHelp"),
+  });
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markerRefs = useRef<maplibregl.Marker[]>([]);
@@ -259,13 +244,16 @@ export const TripPlannerMap = ({
   const activeSlugRef = useRef<string | null>(null);
   const hoveredSlugRef = useRef<string | null>(null);
   const destroyedRef = useRef(false);
-  const [activeSlug, setActiveSlug] = useState<string | null>(null);
+  const initialCameraRef = useRef(initialCamera);
+  const hasSetCameraRef = useRef(false);
+  const [activeSlug, setActiveSlug] = useState(initialSelectedSlug);
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
   const [isMapLoaded, setIsMapLoaded] = useState(false);
 
   useEffect(() => {
     activeSlugRef.current = activeSlug;
-  }, [activeSlug]);
+    onSelectionChange?.(activeSlug);
+  }, [activeSlug, onSelectionChange]);
 
   useEffect(() => {
     hoveredSlugRef.current = hoveredSlug;
@@ -318,8 +306,10 @@ export const TripPlannerMap = ({
       const popup =
         popupRef.current ??
         new maplibregl.Popup({
+          className: "trip-planner-map-popup",
           closeButton: false,
           closeOnClick: false,
+          focusAfterOpen: false,
           maxWidth: "280px",
           offset: {
             bottom: [0, -30],
@@ -338,17 +328,22 @@ export const TripPlannerMap = ({
       popup.setLngLat([park.markerPoint.lon, park.markerPoint.lat]);
       if (popupSlugRef.current !== slugToShow) {
         popup.setDOMContent(
-          createPopupNode(park, {
-            distance: distanceLabel,
-            openParkPage: mapT("openParkPage"),
-          }),
+          createPopupNode(
+            park,
+            {
+              distance: distanceLabel,
+              openParkPage: openParkPageLabel,
+            },
+            searchId,
+            onOpenPlace,
+          ),
         );
         popupSlugRef.current = slugToShow;
       }
       popup.addTo(map);
       setMapPopupInteractivity(popup, currentActiveSlug !== null);
     },
-    [distanceLabel, mapT, parks],
+    [distanceLabel, openParkPageLabel, parks, searchId, onOpenPlace],
   );
 
   useEffect(() => {
@@ -358,14 +353,23 @@ export const TripPlannerMap = ({
     }
 
     destroyedRef.current = false;
+    hasSetCameraRef.current = false;
 
     const map = new maplibregl.Map({
       ...getMapOptions(container),
       minZoom: 4,
       maxZoom: 15,
+      cooperativeGestures: true,
+      locale: mapLocale.current,
     });
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    if (onCameraChange) {
+      map.on("moveend", () => {
+        const { lng, lat } = map.getCenter().wrap();
+        onCameraChange({ center: { lon: lng, lat }, zoom: map.getZoom() });
+      });
+    }
     map.on("load", () => {
       prepareMapPointIcon(map);
       setIsMapLoaded(true);
@@ -390,7 +394,7 @@ export const TripPlannerMap = ({
       mapRef.current = null;
       setIsMapLoaded(false);
     };
-  }, [cancelClose]);
+  }, [cancelClose, onCameraChange]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -522,32 +526,48 @@ export const TripPlannerMap = ({
     }
 
     markerRefs.current = nextMarkers;
-    map.fitBounds(
-      getVisibleBounds(getBaseBoundingBox({ origin, route, searchArea, visibleDistanceKm }), parks),
-      {
-        padding: MAP_PADDING,
-        duration: 0,
-      },
-    );
     syncPopupVisibility(activeSlugRef.current, hoveredSlugRef.current);
 
     return cleanupPointEvents;
-  }, [
-    cancelClose,
-    destination,
-    isMapLoaded,
-    origin,
-    parks,
-    route,
-    searchArea,
-    scheduleClose,
-    syncPopupVisibility,
-    visibleDistanceKm,
-  ]);
+  }, [cancelClose, destination, isMapLoaded, origin, parks, scheduleClose, syncPopupVisibility]);
 
   useEffect(() => {
-    syncPopupVisibility(activeSlug, hoveredSlug);
-  }, [activeSlug, hoveredSlug, syncPopupVisibility]);
+    const map = mapRef.current;
+    if (!map || !isMapLoaded || hasSetCameraRef.current) return;
+    hasSetCameraRef.current = true;
+
+    const storedCamera = initialCameraRef.current;
+    if (storedCamera) {
+      map.jumpTo({
+        center: [storedCamera.center.lon, storedCamera.center.lat],
+        zoom: storedCamera.zoom,
+      });
+      return;
+    }
+
+    const base = parks[0]?.boundingBox ??
+      route?.boundingBox ??
+      searchArea?.boundingBox ?? {
+        minLat: origin.coordinate.lat,
+        minLon: origin.coordinate.lon,
+        maxLat: origin.coordinate.lat,
+        maxLon: origin.coordinate.lon,
+      };
+    map.fitBounds(getVisibleBounds(base, parks), { padding: MAP_FIT_PADDING, duration: 0 });
+  }, [isMapLoaded, origin, parks, route, searchArea]);
+
+  useEffect(() => {
+    if (isMapLoaded) syncPopupVisibility(activeSlug, hoveredSlug);
+  }, [activeSlug, hoveredSlug, isMapLoaded, syncPopupVisibility]);
+
+  const fitVisiblePlaces = () => {
+    const first = parks[0];
+    if (!first) return;
+    mapRef.current?.fitBounds(getVisibleBounds(first.boundingBox, parks), {
+      padding: MAP_FIT_PADDING,
+      duration: 0,
+    });
+  };
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -562,16 +582,26 @@ export const TripPlannerMap = ({
   }, []);
 
   return (
-    <div
-      className="relative overflow-hidden rounded-panel border border-border bg-control"
-      style={{ height: 500 }}
-    >
+    <div className="relative h-[min(500px,max(240px,65svh))] overflow-hidden rounded-panel border border-border bg-control">
       <div
         ref={mapContainerRef}
         className="h-full w-full"
         role="application"
         aria-label={mode === "route" ? t("map.ariaLabel") : t("map.ariaLabelNearby")}
       />
+
+      {parks.length > 0 && isMapLoaded === true && (
+        <Button
+          className={`absolute top-3 left-3 ${MAP_FLOATING_CONTROL_BUTTON_CLASS_NAME}`}
+          type="button"
+          variant="ghost"
+          aria-label={t("map.fit")}
+          title={t("map.fit")}
+          onClick={fitVisiblePlaces}
+        >
+          <MapIcon aria-hidden="true" />
+        </Button>
+      )}
 
       {!isMapLoaded && (
         <div className="absolute inset-0 flex items-center justify-center bg-background/65 backdrop-blur-sm">
