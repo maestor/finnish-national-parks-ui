@@ -110,6 +110,9 @@ const createMockMap = ({ autoLoad = true } = {}) => {
       renderedPointSlug ? [{ properties: { id: renderedPointSlug } }] : [],
     ),
     fitBounds: vi.fn(),
+    jumpTo: vi.fn(),
+    getCenter: vi.fn(() => ({ wrap: () => ({ lng: 24.5, lat: 60.3 }) })),
+    getZoom: vi.fn(() => 9),
   };
 };
 
@@ -157,30 +160,24 @@ const parks: TripPlannerUiParkResult[] = [
   {
     address: "Nuuksiontie 83, 02820 Espoo",
     boundingBox: { minLat: 60.26, minLon: 24.48, maxLat: 60.35, maxLon: 24.58 },
-    category: { name: "Kansallispuistot", slug: "national-park" },
+    category: { slug: "national-park" },
     distanceKm: 4.2,
-    locationLabel: "Nuuksiontie 83",
     markerPoint: { lat: 60.31, lon: 24.53 },
     name: "Nuuksion kansallispuisto",
-    postalCode: "02820",
-    postalOffice: "Espoo",
     slug: "nuuksio",
-    type: { code: 111, id: 1, name: "Kansallispuisto", slug: "national-park" },
-    visitedSummary: { lastVisitedOn: null, visitCount: 0, visited: false },
+    type: { name: "Kansallispuisto", slug: "national-park" },
+    visitedSummary: { visitCount: 0, visited: false },
   },
   {
     address: "Hossantie 278A, 89920 Suomussalmi",
     boundingBox: { minLat: 60.02, minLon: 23.92, maxLat: 60.68, maxLon: 25.02 },
-    category: { name: "Polut ja reitit", slug: "trails-and-routes" },
+    category: { slug: "trails-and-routes" },
     distanceKm: 22.3,
-    locationLabel: "Hossantie 278A",
     markerPoint: { lat: 60.62, lon: 24.96 },
     name: "Hossan polku",
-    postalCode: "89920",
-    postalOffice: "Suomussalmi",
     slug: "hossan-polku",
-    type: { code: 220, id: 8, name: "Retkeilyreitti", slug: "hiking-trail" },
-    visitedSummary: { lastVisitedOn: "2025-07-10", visitCount: 1, visited: true },
+    type: { name: "Retkeilyreitti", slug: "hiking-trail" },
+    visitedSummary: { visitCount: 1, visited: true },
   },
 ];
 
@@ -200,7 +197,6 @@ const routeModeProps = {
   parks,
   route,
   searchArea: null,
-  visibleDistanceKm: undefined,
 };
 
 describe("TripPlannerMap", () => {
@@ -279,7 +275,6 @@ describe("TripPlannerMap", () => {
           center: { lat: 60.1, lon: 24.0 },
           maxDistanceKm: 25,
         }}
-        visibleDistanceKm={25}
       />,
     );
 
@@ -290,59 +285,61 @@ describe("TripPlannerMap", () => {
     expect(markerInstances).toHaveLength(1);
   });
 
-  it("fits nearby results to the active visible distance instead of the full search area", () => {
-    const nearbyParks: TripPlannerUiParkResult[] = [
-      {
-        address: "Lahitien 1, 00100 Helsinki",
-        boundingBox: { minLat: 60.11, minLon: 24.02, maxLat: 60.13, maxLon: 24.06 },
-        category: { name: "Kansallispuistot", slug: "national-park" },
-        distanceKm: 4.2,
-        locationLabel: "Lahitien 1",
-        markerPoint: { lat: 60.12, lon: 24.04 },
-        name: "Lahipuisto",
-        postalCode: "00100",
-        postalOffice: "Helsinki",
-        slug: "lahipuisto",
-        type: { code: 111, id: 1, name: "Kansallispuisto", slug: "national-park" },
-        visitedSummary: { lastVisitedOn: null, visitCount: 0, visited: false },
-      },
-    ];
+  it("automatically frames the visible places even when the route extends beyond them", () => {
+    render(<TripPlannerMap {...routeModeProps} parks={parks.slice(0, 1)} />);
 
+    expect(mockMap.fitBounds).toHaveBeenCalledExactlyOnceWith(
+      [
+        [24.48, 60.26],
+        [24.58, 60.35],
+      ],
+      { padding: { top: 72, right: 20, bottom: 36, left: 20 }, duration: 0 },
+    );
+  });
+
+  it("keeps the current camera while filtering and fits only visible results on request", () => {
+    const { rerender } = render(<TripPlannerMap {...routeModeProps} />);
+    expect(mockMap.fitBounds).toHaveBeenCalledOnce();
+    rerender(<TripPlannerMap {...routeModeProps} parks={parks.slice(0, 1)} />);
+    expect(mockMap.fitBounds).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByRole("button", { name: "tripPlanner.map.fit" }));
+    expect(mockMap.fitBounds).toHaveBeenLastCalledWith(
+      [
+        [24.48, 60.26],
+        [24.58, 60.35],
+      ],
+      { padding: { top: 72, right: 20, bottom: 36, left: 20 }, duration: 0 },
+    );
+  });
+
+  it("restores the camera and selected popup without fitting and saves settled camera changes", () => {
+    const onCameraChange = vi.fn();
+    const onOpenPlace = vi.fn((event: MouseEvent) => event.preventDefault());
+    const searchId = "41d48f1b-a14b-4514-a0fc-8664d977aa75";
     render(
       <TripPlannerMap
-        destination={null}
-        distanceLabel="tripPlanner.distanceFromOrigin"
-        mode="nearby"
-        origin={{
-          coordinate: { lat: 60.1, lon: 24.0 },
-          displayName: "Helsinki",
-          label: "Helsinki",
-        }}
-        parks={nearbyParks}
-        route={null}
-        searchArea={{
-          boundingBox: {
-            minLat: 59.95,
-            minLon: 23.75,
-            maxLat: 60.35,
-            maxLon: 24.75,
-          },
-          center: { lat: 60.1, lon: 24.0 },
-          maxDistanceKm: 25,
-        }}
-        visibleDistanceKm={10}
+        {...routeModeProps}
+        searchId={searchId}
+        initialCamera={{ center: { lon: 24.53, lat: 60.31 }, zoom: 8 }}
+        initialSelectedSlug="nuuksio"
+        onCameraChange={onCameraChange}
+        onOpenPlace={onOpenPlace}
       />,
     );
-
-    expect(mockMap.fitBounds).toHaveBeenCalledWith(
-      [
-        [23.819590025150298, 60.01006783940813],
-        [24.180409974849702, 60.18993216059187],
-      ],
-      expect.objectContaining({
-        duration: 0,
-      }),
-    );
+    expect(mockMap.jumpTo).toHaveBeenCalledWith({ center: [24.53, 60.31], zoom: 8 });
+    expect(mockMap.fitBounds).not.toHaveBeenCalled();
+    const title = screen.getByRole("link", { name: "Nuuksion kansallispuisto" });
+    const action = screen.getByRole("link", { name: "map.openParkPage" });
+    for (const link of [title, action]) {
+      expect(link).toHaveAttribute("href", `/paikka/nuuksio#matkaopas=${searchId}`);
+      fireEvent.click(link);
+      expect(onOpenPlace).toHaveBeenLastCalledWith(expect.any(MouseEvent), "nuuksio", "map", link);
+    }
+    mockMap.trigger("move");
+    expect(onCameraChange).not.toHaveBeenCalled();
+    mockMap.trigger("moveend");
+    expect(onCameraChange).toHaveBeenCalledWith({ center: { lon: 24.5, lat: 60.3 }, zoom: 9 });
   });
 
   it("opens a park popup with a park page link when a park pin is clicked", () => {

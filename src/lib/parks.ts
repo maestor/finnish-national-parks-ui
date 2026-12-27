@@ -129,7 +129,7 @@ export const getAdminMarkerColor = (park: AdminMapPark): string => {
 
 type ParkTypeDisplayNameSource = {
   displayTypeName?: string | null;
-  type: Park["type"];
+  type: Pick<Park["type"], "name">;
 };
 
 export const createEmptyVisitedSummary = (): VisitedSummary => ({

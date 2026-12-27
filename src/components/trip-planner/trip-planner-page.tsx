@@ -1,10 +1,20 @@
 "use client";
 
-import { ChevronDown, ChevronUp, MapPinned, Route, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, ChevronUp, MapPinned, Route } from "lucide-react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useEffect, useId, useMemo, useState } from "react";
+import {
+  type FormEvent,
+  type MouseEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { AppBreadcrumbs } from "@/components/layout/app-breadcrumbs";
 import {
   PUBLIC_BREADCRUMB_PAGE_SHELL_CLASS_NAME,
@@ -18,17 +28,9 @@ import {
 } from "@/components/layout/public-page-styles";
 import { LocationSuggestionInput } from "@/components/location/location-suggestion-input";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { renderMultilineText } from "@/lib/multiline-text";
-import {
-  type FilterableParkTypeSlug,
-  HIKING_AND_WILDERNESS_AREAS_CATEGORY_SLUG,
-  PARK_TYPE_FILTER_LABEL_KEYS,
-  TRAILS_AND_ROUTES_CATEGORY_SLUG,
-} from "@/lib/park-type-filters";
 import { getParkTypeDisplayName } from "@/lib/parks";
 import { appRoutes } from "@/lib/routes";
 import {
@@ -41,9 +43,23 @@ import {
   type TripPlannerResolvedLocation,
   type TripPlannerSuggestion,
   type TripPlannerUiParkResult,
-  type TripPlannerUiResult,
 } from "@/lib/trip-planner";
 import { MapLoadingFallback } from "../map/map-loading-fallback";
+import { filterTripPlannerParks, getTripPlannerVisitGroups } from "./trip-planner-filters";
+import { TripPlannerResultControls } from "./trip-planner-result-controls";
+import {
+  clearTripPlannerSession,
+  isSameTabTripPlannerClick,
+  markTripPlannerDeparture,
+  readTripPlannerId,
+  readTripPlannerSession,
+  saveTripPlannerSession,
+  type TripPlannerAnchor,
+  type TripPlannerCamera,
+  type TripPlannerSnapshot,
+  tripPlannerHref,
+  tripPlannerPlaceHref,
+} from "./trip-planner-session";
 
 const TripPlannerMap = dynamic(
   () => import("./trip-planner-map").then((mod) => mod.TripPlannerMap),
@@ -53,14 +69,7 @@ const TripPlannerMap = dynamic(
   },
 );
 
-const INLINE_SLIDER_CLASS_NAME =
-  "relative -top-1 h-2 w-full cursor-pointer appearance-none rounded-full bg-progress-track accent-primary";
-const FILTER_GROUP_CLASS_NAME = "flex min-w-0 flex-col gap-1";
 const DEFAULT_DISTANCE_FILTER_KM = 25;
-const DEFAULT_VISIT_STATUS_FILTER: VisitStatusFilter = "not-visited";
-const MIN_DISTANCE_FILTER_KM = 1;
-const FILTER_VISIBILITY_THRESHOLD = 20;
-const MOBILE_RESULTS_FILTER_MEDIA_QUERY = "(max-width: 767px)";
 const LOCATION_REQUEST_OPTIONS = {
   enableHighAccuracy: false,
   maximumAge: 300000,
@@ -79,13 +88,7 @@ const DURATION_FORMATTER = new Intl.NumberFormat("fi-FI", {
   maximumFractionDigits: 0,
 });
 
-type SearchState =
-  | { status: "idle"; result: null }
-  | { status: "searching"; result: TripPlannerUiResult | null }
-  | { status: "results"; result: TripPlannerUiResult }
-  | { status: "failure"; result: null; message: string };
-type TripPlannerMode = TripPlannerUiResult["mode"];
-type VisitStatusFilter = "all" | "visited" | "not-visited";
+type SearchRequest = "idle" | "searching" | "failed";
 type UserLocationStatus =
   | "idle"
   | "locating"
@@ -101,14 +104,6 @@ type UserLocationStatusMessageKey =
   | "locationRateLimited"
   | "locationTimeout"
   | "locationUnavailable";
-type ViewTab = "list" | "map";
-type TripPlannerParkTypeFilter =
-  | "all"
-  | "areas"
-  | typeof HIKING_AND_WILDERNESS_AREAS_CATEGORY_SLUG
-  | typeof TRAILS_AND_ROUTES_CATEGORY_SLUG
-  | FilterableParkTypeSlug;
-
 const formatDistance = (distanceKm: number) => `${DISTANCE_FORMATTER.format(distanceKm)} km`;
 
 const formatRouteDistance = (distanceMeters: number) => `${Math.round(distanceMeters / 1000)} km`;
@@ -122,21 +117,6 @@ const formatRouteDuration = (durationSeconds: number) => {
   }
 
   return `${DURATION_FORMATTER.format(minutes)} min`;
-};
-
-const splitTripPlannerResults = (parks: TripPlannerUiParkResult[]) => {
-  return parks.reduce(
-    (groups, park) => {
-      if (park.visitedSummary.visited) {
-        groups.visited.push(park);
-      } else {
-        groups.notVisited.push(park);
-      }
-
-      return groups;
-    },
-    { visited: [] as TripPlannerUiParkResult[], notVisited: [] as TripPlannerUiParkResult[] },
-  );
 };
 
 const TripPlannerResultsLoadingState = ({ loadingLabel }: { loadingLabel: string }) => {
@@ -232,222 +212,329 @@ const renderSuggestionOptionLabel = (suggestion: TripPlannerSuggestion) => {
 const removeTrailingColon = (label: string) => label.replace(/:\s*$/, "");
 
 const TripPlannerRouteSummaryValue = ({ label, value }: { label: string; value: string }) => (
-  <output aria-label={`${label} ${value}`} title={label} className="text-muted-foreground">
+  <span title={label} className="text-muted-foreground">
+    <span className="sr-only">{label} </span>
     {value}
-  </output>
+  </span>
 );
 
-const useMediaQuery = (query: string) => {
-  const [matches, setMatches] = useState(false);
+const ORIGIN_INPUT_ID = "trip-planner-origin";
+const DESTINATION_INPUT_ID = "trip-planner-destination";
+const ANCHOR_SAVE_DELAY_MS = 250;
 
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-      return;
+const getViewportTop = () =>
+  Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
+
+const restoreResultPosition = (target: HTMLElement, offset?: number) => {
+  target.focus({ preventScroll: true });
+  if (offset === undefined) {
+    target.scrollIntoView({ block: "start" });
+    return;
+  }
+  window.scrollTo({
+    top: window.scrollY + target.getBoundingClientRect().top - Math.max(offset, getViewportTop()),
+    behavior: "instant",
+  });
+};
+
+const getSearchErrorKey = (failure: unknown) => {
+  if (failure instanceof ApiError) {
+    switch (failure.status) {
+      case 429:
+        return "errors.rateLimited";
+      case 413:
+        return "errors.requestTooLarge";
+      case 504:
+        return "errors.searchTimeout";
+      default:
+        break;
     }
-
-    const mediaQueryList = window.matchMedia(query);
-    const updateMatches = () => setMatches(mediaQueryList.matches);
-
-    updateMatches();
-    mediaQueryList.addEventListener("change", updateMatches);
-
-    return () => {
-      mediaQueryList.removeEventListener("change", updateMatches);
-    };
-  }, [query]);
-
-  return matches;
+    const details = failure.details;
+    if (details && typeof details === "object" && "errorCode" in details) {
+      switch (details.errorCode) {
+        case "origin_not_found":
+          return "errors.originNotFound";
+        case "destination_not_found":
+          return "errors.destinationNotFound";
+        case "route_not_found":
+          return "errors.routeNotFound";
+        default:
+          break;
+      }
+    }
+  }
+  return (failure instanceof Error || failure instanceof DOMException) &&
+    failure.name === "TimeoutError"
+    ? "errors.searchTimeout"
+    : "errors.generic";
 };
 
 export const TripPlannerPage = () => {
   const t = useTranslations("tripPlanner");
-  const homeFilterT = useTranslations("home.filters");
-  const resultsFiltersId = useId();
+  const router = useRouter();
+  const searchFormId = useId();
+  const snapshotRef = useRef<TripPlannerSnapshot | null>(null);
+  const searchSequence = useRef(0);
+  const locationSequence = useRef(0);
+  const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
+  const mapPanelRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const navigatingRef = useRef(false);
+  const pendingFocus = useRef<"results" | "restore" | "origin" | null>(null);
   const [originQuery, setOriginQuery] = useState("");
   const [destinationQuery, setDestinationQuery] = useState("");
   const [originLocation, setOriginLocation] = useState<TripPlannerResolvedLocation | null>(null);
   const [destinationLocation, setDestinationLocation] =
     useState<TripPlannerResolvedLocation | null>(null);
   const [originLocationStatus, setOriginLocationStatus] = useState<UserLocationStatus>("idle");
-  const [search, setSearch] = useState<SearchState>({ status: "idle", result: null });
-  const [activeParkFilter, setActiveParkFilter] = useState<TripPlannerParkTypeFilter>("all");
-  const [activeVisitStatus, setActiveVisitStatus] = useState<VisitStatusFilter>(
-    DEFAULT_VISIT_STATUS_FILTER,
-  );
-  const [activeDistanceKm, setActiveDistanceKm] = useState(DEFAULT_DISTANCE_FILTER_KM);
-  const [activeView, setActiveView] = useState<ViewTab>("map");
+  const [request, setRequest] = useState<SearchRequest>("idle");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [restoreFailed, setRestoreFailed] = useState(false);
+  const [snapshot, setSnapshot] = useState<TripPlannerSnapshot | null>(null);
   const [isSearchPanelExpanded, setIsSearchPanelExpanded] = useState(true);
-  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
-  const { result } = search;
-  const isResultsLoading = search.status === "searching";
-  const normalizedOriginQuery = normalizeSuggestionQuery(originQuery);
-  const normalizedDestinationQuery = normalizeSuggestionQuery(destinationQuery);
-  const hasOriginQuery = normalizedOriginQuery.length > 0;
-  const isMobileResultsLayout = useMediaQuery(MOBILE_RESULTS_FILTER_MEDIA_QUERY);
-  const searchMode = normalizedDestinationQuery.length > 0 ? "route" : "nearby";
 
-  const parkTypeOptions = useMemo(() => {
-    return [
-      { id: "all", label: homeFilterT("all") },
-      { id: "areas", label: homeFilterT("areas") },
-      {
-        id: "national-park",
-        label: homeFilterT(PARK_TYPE_FILTER_LABEL_KEYS["national-park"]),
-      },
-      {
-        id: HIKING_AND_WILDERNESS_AREAS_CATEGORY_SLUG,
-        label: homeFilterT("hikingAndWildernessAreas"),
-      },
-      {
-        id: "nature-reserve-area",
-        label: homeFilterT(PARK_TYPE_FILTER_LABEL_KEYS["nature-reserve-area"]),
-      },
-      {
-        id: "outdoor-recreation-area",
-        label: homeFilterT(PARK_TYPE_FILTER_LABEL_KEYS["outdoor-recreation-area"]),
-      },
-      {
-        id: "cultural-history-area",
-        label: homeFilterT(PARK_TYPE_FILTER_LABEL_KEYS["cultural-history-area"]),
-      },
-      { id: TRAILS_AND_ROUTES_CATEGORY_SLUG, label: homeFilterT("natureTrails") },
-    ] satisfies Array<{ id: TripPlannerParkTypeFilter; label: string }>;
-  }, [homeFilterT]);
-
-  const totalParkCount = result?.parks.length ?? 0;
-  const shouldShowFilters = totalParkCount > FILTER_VISIBILITY_THRESHOLD;
-
-  const filteredParks = useMemo(() => {
-    const parks = result?.parks ?? [];
-
-    if (!shouldShowFilters) {
-      return parks;
-    }
-
-    return parks.filter((park) => {
-      const matchesVisitStatus =
-        activeVisitStatus === "all"
-          ? true
-          : activeVisitStatus === "visited"
-            ? park.visitedSummary.visited
-            : !park.visitedSummary.visited;
-
-      const matchesParkType = (() => {
-        switch (activeParkFilter) {
-          case "areas":
-            return park.category.slug !== TRAILS_AND_ROUTES_CATEGORY_SLUG;
-          case HIKING_AND_WILDERNESS_AREAS_CATEGORY_SLUG:
-          case TRAILS_AND_ROUTES_CATEGORY_SLUG:
-            return park.category.slug === activeParkFilter;
-          case "national-park":
-          case "nature-reserve-area":
-          case "outdoor-recreation-area":
-          case "cultural-history-area":
-            return park.type.slug === activeParkFilter;
-          default:
-            return true;
-        }
-      })();
-
-      return matchesVisitStatus && matchesParkType && park.distanceKm <= activeDistanceKm;
-    });
-  }, [activeDistanceKm, activeParkFilter, activeVisitStatus, result, shouldShowFilters]);
-
-  const groupedResults = useMemo(() => splitTripPlannerResults(filteredParks), [filteredParks]);
-  const filteredParkCount = filteredParks.length;
-  const isResultsFiltersVisible = !isMobileResultsLayout || isMobileFiltersOpen;
-  const originLocationStatusMessage = getUserLocationStatusMessage(originLocationStatus, t);
-  const routeSummary = result?.route && {
-    distanceLabel: removeTrailingColon(t("routeDistance")),
-    distanceValue: formatRouteDistance(result.route.distanceMeters),
-    durationLabel: removeTrailingColon(t("routeDuration")),
-    durationValue: formatRouteDuration(result.route.durationSeconds),
-  };
-  const shouldShowSearchToggle = result !== null;
-  const shouldShowCollapsedSearchSummary = !isSearchPanelExpanded && result !== null;
-  const shouldShowResultsSection = result !== null || isResultsLoading;
-  const shouldShowMobileFiltersToggle = shouldShowFilters && isMobileResultsLayout;
-  const shouldShowFilteredEmptyState = totalParkCount > 0 && filteredParkCount === 0;
+  const updateSnapshot = useCallback((changes: Partial<TripPlannerSnapshot>) => {
+    const current = snapshotRef.current;
+    if (!current) return;
+    const updated = { ...current, ...changes };
+    snapshotRef.current = updated;
+    setSnapshot(updated);
+    saveTripPlannerSession(updated);
+  }, []);
 
   useEffect(() => {
-    if (!shouldShowFilters) {
-      setIsMobileFiltersOpen(false);
-    }
-  }, [shouldShowFilters]);
+    const restore = () => {
+      const id = readTripPlannerId();
+      if (!id) return;
+      navigatingRef.current = false;
+      searchSequence.current += 1;
+      locationSequence.current += 1;
+      setRequest("idle");
+      setErrorMessage("");
+      setOriginLocationStatus("idle");
+      const saved = readTripPlannerSession(id);
+      if (!saved) {
+        snapshotRef.current = null;
+        setSnapshot(null);
+        setRestoreFailed(true);
+        setIsSearchPanelExpanded(true);
+        setOriginQuery("");
+        setDestinationQuery("");
+        setOriginLocation(null);
+        setDestinationLocation(null);
+        return;
+      }
 
-  const resetLocalFilters = (nextResult: TripPlannerUiResult) => {
-    setActiveParkFilter("all");
-    setActiveVisitStatus(DEFAULT_VISIT_STATUS_FILTER);
-    setActiveDistanceKm(nextResult.defaultDistanceKm);
+      const restored = saved.snapshot;
+      setRestoreFailed(false);
+      pendingFocus.current = "restore";
+      snapshotRef.current = restored;
+      setSnapshot(restored);
+      setOriginQuery(restored.result.origin.label);
+      setDestinationQuery(restored.result.destination?.label ?? "");
+      setOriginLocation(restored.result.origin);
+      setDestinationLocation(restored.result.destination);
+      setIsSearchPanelExpanded(false);
+      saveTripPlannerSession(restored);
+    };
+
+    restore();
+    const restoreFromCache = (event: PageTransitionEvent) => {
+      if (event.persisted) restore();
+    };
+    window.addEventListener("pageshow", restoreFromCache);
+    return () => {
+      window.removeEventListener("pageshow", restoreFromCache);
+      searchSequence.current += 1;
+      locationSequence.current += 1;
+    };
+  }, []);
+
+  const result = snapshot?.result ?? null;
+  const activeView = snapshot?.view ?? "map";
+  const activeVisitStatus = snapshot?.visitStatus ?? "not-visited";
+  const activeParkFilter = snapshot?.parkType ?? "all";
+  const activeDistanceKm = snapshot?.distanceKm ?? DEFAULT_DISTANCE_FILTER_KM;
+  const normalizedOriginQuery = normalizeSuggestionQuery(originQuery);
+  const normalizedDestinationQuery = normalizeSuggestionQuery(destinationQuery);
+  const searchMode = normalizedDestinationQuery ? "route" : "nearby";
+  const isResultsLoading = request === "searching";
+  const totalParkCount = result?.parks.length ?? 0;
+  const visitGroups = useMemo(
+    () =>
+      getTripPlannerVisitGroups(
+        filterTripPlannerParks(result?.parks ?? [], activeParkFilter, activeDistanceKm),
+      ),
+    [result, activeParkFilter, activeDistanceKm],
+  );
+  const filteredParks = visitGroups[activeVisitStatus];
+
+  useLayoutEffect(() => {
+    const focus = pendingFocus.current;
+    if (!focus) return;
+    if (focus === "origin" && isSearchPanelExpanded) {
+      pendingFocus.current = null;
+      document.getElementById(ORIGIN_INPUT_ID)?.focus();
+      return;
+    }
+    const heading = resultsHeadingRef.current;
+    if (!heading || !result) return;
+    pendingFocus.current = null;
+
+    if (focus === "restore") {
+      const saved = snapshotRef.current;
+      const anchor = saved?.anchor;
+      if (anchor?.view === "list" && activeView === "list") {
+        const links = listRef.current?.querySelectorAll<HTMLAnchorElement>(
+          "[data-trip-planner-slug]",
+        );
+        const link = Array.from(links ?? []).find(
+          (element) => element.dataset.tripPlannerSlug === anchor.slug,
+        );
+        if (link) {
+          restoreResultPosition(link, anchor.offset);
+          return;
+        }
+      }
+      if (
+        anchor?.view === "map" &&
+        activeView === "map" &&
+        mapPanelRef.current &&
+        (!saved?.selectedSlug || filteredParks.some((park) => park.slug === saved.selectedSlug))
+      ) {
+        restoreResultPosition(mapPanelRef.current, anchor.offset);
+        return;
+      }
+    }
+    restoreResultPosition(heading);
+  }, [activeView, filteredParks, isSearchPanelExpanded, result]);
+
+  useEffect(() => {
+    if (!result) return;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const saveViewport = () => {
+      clearTimeout(timer);
+      timer = undefined;
+      const current = snapshotRef.current;
+      if (!current || navigatingRef.current || window.location.pathname !== appRoutes.tripPlanner)
+        return;
+      const top = getViewportTop();
+      const links = Array.from(
+        listRef.current?.querySelectorAll<HTMLAnchorElement>("[data-trip-planner-slug]") ?? [],
+      );
+      const visibleLinks = links.filter((link) => {
+        const rect = link.getBoundingClientRect();
+        return rect.bottom > top && rect.top < window.innerHeight;
+      });
+      const anchoredLink =
+        visibleLinks.find((link) => link === document.activeElement) ?? visibleLinks[0];
+      const mapBounds = mapPanelRef.current?.getBoundingClientRect();
+      let anchor: TripPlannerAnchor;
+      if (current.view === "list" && anchoredLink?.dataset.tripPlannerSlug) {
+        anchor = {
+          view: "list",
+          slug: anchoredLink.dataset.tripPlannerSlug,
+          offset: Math.round(anchoredLink.getBoundingClientRect().top),
+        };
+      } else if (
+        current.view === "map" &&
+        mapBounds &&
+        mapBounds.bottom > top &&
+        mapBounds.top < window.innerHeight
+      ) {
+        anchor = { view: "map", offset: Math.round(mapBounds.top) };
+      } else {
+        return;
+      }
+      snapshotRef.current = { ...current, anchor };
+      saveTripPlannerSession(snapshotRef.current);
+    };
+
+    const scheduleSave = () => {
+      clearTimeout(timer);
+      timer = setTimeout(saveViewport, ANCHOR_SAVE_DELAY_MS);
+    };
+    const flushViewport = () => {
+      if (timer !== undefined) saveViewport();
+    };
+    window.addEventListener("scroll", scheduleSave, { passive: true });
+    window.addEventListener("pagehide", flushViewport);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("scroll", scheduleSave);
+      window.removeEventListener("pagehide", flushViewport);
+    };
+  }, [result]);
+
+  const showResults = () => {
+    if (request === "failed") {
+      setRequest("idle");
+      setErrorMessage("");
+    }
+    setIsSearchPanelExpanded(false);
+    if (isSearchPanelExpanded) pendingFocus.current = "results";
+    else if (resultsHeadingRef.current) restoreResultPosition(resultsHeadingRef.current);
   };
 
-  const getResultsTitle = (mode: TripPlannerMode) =>
-    mode === "route" ? t("resultsTitle") : t("resultsTitleNearby");
-
-  const getDistanceLabel = (mode: TripPlannerMode) =>
-    mode === "route" ? t("distanceFromRoute") : t("distanceFromOrigin");
-
-  const getDistanceFilterLabel = (mode: TripPlannerMode) =>
-    mode === "route" ? t("filters.distanceLabel") : t("filters.distanceFromOriginLabel");
-
-  const getNoResultsLabel = (mode: TripPlannerMode) =>
-    mode === "route" ? t("noResults") : t("noResultsNearby");
-
-  const handleOriginValueChange = (value: string) => {
-    if (originLocationStatus !== "locating") {
-      setOriginLocationStatus("idle");
+  const editSearch = () => {
+    if (isSearchPanelExpanded) {
+      document.getElementById(ORIGIN_INPUT_ID)?.focus();
+    } else {
+      pendingFocus.current = "origin";
+      setIsSearchPanelExpanded(true);
     }
+  };
 
+  const discardPendingSearch = () => {
+    searchSequence.current += 1;
+    if (isResultsLoading) setRequest("idle");
+  };
+
+  const changeOrigin = (value: string) => {
+    discardPendingSearch();
+    locationSequence.current += 1;
+    setOriginLocationStatus("idle");
     setOriginQuery(value);
   };
 
-  const handleLocateOrigin = () => {
-    const geolocation = window.navigator.geolocation;
+  const changeDestination = (value: string) => {
+    discardPendingSearch();
+    setDestinationQuery(value);
+  };
 
+  const handleLocateOrigin = () => {
+    discardPendingSearch();
+    const lookup = ++locationSequence.current;
+    const geolocation = window.navigator.geolocation;
     if (!geolocation) {
       setOriginLocationStatus("unsupported");
       return;
     }
 
-    setSearch((current) =>
-      current.status === "failure" ? { status: "idle", result: null } : current,
-    );
     setOriginLocationStatus("locating");
-
     geolocation.getCurrentPosition(
-      async (position) => {
-        const fallbackLocation = {
-          coordinate: {
-            lat: position.coords.latitude,
-            lon: position.coords.longitude,
-          },
-          displayName: formatCoordinateQuery({
-            lat: position.coords.latitude,
-            lon: position.coords.longitude,
-          }),
-          label: formatCoordinateQuery({
-            lat: position.coords.latitude,
-            lon: position.coords.longitude,
-          }),
-        } satisfies TripPlannerResolvedLocation;
-
+      async ({ coords }) => {
+        if (lookup !== locationSequence.current) return;
+        const coordinate = { lat: coords.latitude, lon: coords.longitude };
+        const label = formatCoordinateQuery(coordinate);
+        let location: TripPlannerResolvedLocation = { coordinate, displayName: label, label };
+        let status: UserLocationStatus = "idle";
         try {
-          const response = await fetchTripPlannerSuggestions({
-            query: fallbackLocation.label,
-          });
-          const resolvedLocation = response.suggestions[0] ?? fallbackLocation;
-
-          setOriginQuery(resolvedLocation.label);
-          setOriginLocation(resolvedLocation);
-          setOriginLocationStatus("idle");
+          const response = await fetchTripPlannerSuggestions({ query: label });
+          location = response.suggestions[0] ?? location;
         } catch (error) {
-          setOriginQuery(fallbackLocation.label);
-          setOriginLocation(fallbackLocation);
-          setOriginLocationStatus(isTripPlannerRateLimitError(error) ? "rateLimited" : "idle");
+          if (isTripPlannerRateLimitError(error)) status = "rateLimited";
         }
+        if (lookup !== locationSequence.current) return;
+        setOriginQuery(location.label);
+        setOriginLocation(location);
+        setOriginLocationStatus(status);
       },
       (error) => {
-        setOriginLocationStatus(getUserLocationStatusFromError(error));
+        if (lookup === locationSequence.current) {
+          setOriginLocationStatus(getUserLocationStatusFromError(error));
+        }
       },
       LOCATION_REQUEST_OPTIONS,
     );
@@ -455,12 +542,14 @@ export const TripPlannerPage = () => {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!normalizedOriginQuery) return;
 
-    if (!hasOriginQuery) {
-      return;
-    }
-
-    setSearch((current) => ({ status: "searching", result: current.result }));
+    const submission = ++searchSequence.current;
+    locationSequence.current += 1;
+    if (originLocationStatus === "locating") setOriginLocationStatus("idle");
+    setRestoreFailed(false);
+    setErrorMessage("");
+    setRequest("searching");
 
     try {
       const response =
@@ -477,24 +566,127 @@ export const TripPlannerPage = () => {
                 originQuery: normalizedOriginQuery,
               }),
             );
+      if (submission !== searchSequence.current) return;
 
-      resetLocalFilters(response);
-      setSearch({ status: "results", result: response });
-      setActiveView("map");
-      setIsMobileFiltersOpen(false);
-      setIsSearchPanelExpanded(false);
+      const next: TripPlannerSnapshot = {
+        id: crypto.randomUUID(),
+        result: response,
+        view: snapshotRef.current?.view ?? "map",
+        visitStatus: "not-visited",
+        parkType: "all",
+        filtersExpanded: false,
+        distanceKm: response.defaultDistanceKm,
+        selectedSlug: null,
+        camera: null,
+        anchor: null,
+        departureSlug: null,
+      };
+      snapshotRef.current = next;
+      saveTripPlannerSession(next);
+      window.history.replaceState(null, "", tripPlannerHref(appRoutes.tripPlanner, next.id));
+      setSnapshot(next);
+      setRequest("idle");
+      showResults();
     } catch (failure) {
-      let message: string;
-      if (failure instanceof ApiError && failure.status === 429) {
-        message = t("errors.rateLimited");
-      } else if (failure instanceof ApiError && failure.status === 413) {
-        message = t("errors.requestTooLarge");
-      } else {
-        message = failure instanceof Error ? failure.message : t("errors.generic");
-      }
-      setSearch({ status: "failure", message, result: null });
+      if (submission !== searchSequence.current) return;
+      setErrorMessage(t(getSearchErrorKey(failure)));
+      setRequest("failed");
     }
   };
+
+  const resetSearch = () => {
+    discardPendingSearch();
+    locationSequence.current += 1;
+    clearTripPlannerSession();
+    window.history.replaceState(null, "", appRoutes.tripPlanner);
+    snapshotRef.current = null;
+    setSnapshot(null);
+    setRequest("idle");
+    setRestoreFailed(false);
+    setErrorMessage("");
+    setOriginQuery("");
+    setDestinationQuery("");
+    setOriginLocation(null);
+    setDestinationLocation(null);
+    setOriginLocationStatus("idle");
+    editSearch();
+  };
+
+  const openPlace = useCallback(
+    (
+      event: MouseEvent<HTMLAnchorElement> | globalThis.MouseEvent,
+      slug: string,
+      view: "map" | "list",
+      link: HTMLAnchorElement,
+    ) => {
+      const current = snapshotRef.current;
+      if (!current || !isSameTabTripPlannerClick(event)) return;
+      event.preventDefault();
+      navigatingRef.current = true;
+      searchSequence.current += 1;
+      locationSequence.current += 1;
+      const anchor =
+        view === "list"
+          ? { view, slug, offset: Math.round(link.getBoundingClientRect().top) }
+          : { view, offset: Math.round(mapPanelRef.current?.getBoundingClientRect().top ?? 0) };
+      updateSnapshot({
+        anchor,
+        departureSlug: slug,
+        selectedSlug: view === "map" ? slug : current.selectedSlug,
+      });
+      const href = tripPlannerPlaceHref(slug, current.id);
+      markTripPlannerDeparture(href);
+      router.push(href);
+    },
+    [router, updateSnapshot],
+  );
+
+  const saveMapCamera = useCallback(
+    (camera: TripPlannerCamera) => {
+      const previous = snapshotRef.current?.camera;
+      if (
+        previous?.center.lat === camera.center.lat &&
+        previous.center.lon === camera.center.lon &&
+        previous.zoom === camera.zoom
+      )
+        return;
+      updateSnapshot({ camera });
+    },
+    [updateSnapshot],
+  );
+  const saveMapSelection = useCallback(
+    (selectedSlug: string | null) => {
+      if (snapshotRef.current?.selectedSlug !== selectedSlug) updateSnapshot({ selectedSlug });
+    },
+    [updateSnapshot],
+  );
+
+  const distanceLabel = t(result?.mode === "route" ? "distanceFromRoute" : "distanceFromOrigin");
+  const originLocationStatusMessage = getUserLocationStatusMessage(originLocationStatus, t);
+
+  const resultsHeading = (
+    <h2
+      ref={resultsHeadingRef}
+      tabIndex={-1}
+      className="scroll-mt-16 text-xl font-semibold text-foreground"
+    >
+      {t((result?.mode ?? searchMode) === "route" ? "resultsTitle" : "resultsTitleNearby")}
+    </h2>
+  );
+  const resolvedSearch = result && (
+    <dl className="flex flex-wrap gap-x-4 gap-y-1">
+      <div className="flex flex-wrap gap-x-2">
+        <dt className="font-medium text-foreground">{t("originResolvedLabel")}</dt>
+        <dd>{result.origin.displayName}</dd>
+      </div>
+      {result.destination !== null && (
+        <div className="flex flex-wrap gap-x-2">
+          <dt className="font-medium text-foreground">{t("destinationResolvedLabel")}</dt>
+          <dd>{result.destination.displayName}</dd>
+        </div>
+      )}
+    </dl>
+  );
 
   return (
     <div className={PUBLIC_BREADCRUMB_PAGE_SHELL_CLASS_NAME}>
@@ -509,33 +701,35 @@ export const TripPlannerPage = () => {
           path={appRoutes.tripPlanner}
           className={PUBLIC_HERO_BREADCRUMB_CLASS_NAME}
         />
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start justify-between gap-2">
           <div className={cn("min-w-0 flex-1", PUBLIC_HERO_HEADING_STACK_CLASS_NAME)}>
-            <div className={PUBLIC_EYEBROW_BADGE_CLASS_NAME}>
-              <MapPinned className="h-4 w-4" aria-hidden="true" />
+            <div className={cn(PUBLIC_EYEBROW_BADGE_CLASS_NAME, "whitespace-nowrap")}>
+              <MapPinned className="size-4" aria-hidden="true" />
               <span>{t("eyebrow")}</span>
             </div>
             <h1 className={PUBLIC_HERO_TITLE_CLASS_NAME}>{t("title")}</h1>
           </div>
-
-          {shouldShowSearchToggle === true && (
+          {result !== null && (
             <Button
-              className="self-start rounded-xl"
+              className="shrink-0 self-start rounded-xl px-2.5 sm:px-4"
               type="button"
               variant="outline"
-              onClick={() => setIsSearchPanelExpanded((current) => !current)}
+              aria-expanded={isSearchPanelExpanded}
+              aria-controls={searchFormId}
+              aria-label={t(isSearchPanelExpanded ? "collapseSearch" : "expandSearch")}
+              onClick={isSearchPanelExpanded ? showResults : editSearch}
             >
               {isSearchPanelExpanded ? (
-                <>
-                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                  <span>{t("collapseSearch")}</span>
-                </>
+                <ChevronUp className="size-4" aria-hidden="true" />
               ) : (
-                <>
-                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                  <span>{t("expandSearch")}</span>
-                </>
+                <ChevronDown className="size-4" aria-hidden="true" />
               )}
+              <span className="sm:hidden">
+                {t(isSearchPanelExpanded ? "collapseSearchShort" : "expandSearchShort")}
+              </span>
+              <span className="hidden sm:inline">
+                {t(isSearchPanelExpanded ? "collapseSearch" : "expandSearch")}
+              </span>
             </Button>
           )}
         </div>
@@ -546,40 +740,18 @@ export const TripPlannerPage = () => {
           </p>
         )}
 
-        {shouldShowCollapsedSearchSummary === true && (
-          <dl
-            className={cn(
-              "grid gap-2 text-sm text-muted-foreground",
-              result.mode === "route" ? "md:grid-cols-2" : "md:grid-cols-1",
-            )}
-          >
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 md:block">
-              <dt className="inline font-medium text-foreground md:block">
-                {t("originResolvedLabel")}
-              </dt>
-              <dd className="inline md:block">{result.origin.displayName}</dd>
-            </div>
-            {result.destination !== null && (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 md:block">
-                <dt className="inline font-medium text-foreground md:block">
-                  {t("destinationResolvedLabel")}
-                </dt>
-                <dd className="inline md:block">{result.destination.displayName}</dd>
-              </div>
-            )}
-          </dl>
+        {!isSearchPanelExpanded && resolvedSearch !== null && (
+          <div className="text-sm text-muted-foreground">{resolvedSearch}</div>
         )}
 
-        <div
-          className={cn(
-            "grid transition-all duration-300 ease-out",
-            isSearchPanelExpanded
-              ? "grid-rows-[1fr] overflow-visible opacity-100"
-              : "grid-rows-[0fr] overflow-hidden opacity-0",
-          )}
-          aria-hidden={!isSearchPanelExpanded}
-        >
-          <div className="min-h-0">
+        {restoreFailed === true && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t("restoreFailed")}
+          </p>
+        )}
+
+        <div id={searchFormId} hidden={!isSearchPanelExpanded}>
+          {isSearchPanelExpanded === true && (
             <form className="grid gap-4 md:grid-cols-[1fr_1fr_auto]" onSubmit={handleSubmit}>
               <LocationSuggestionInput
                 assistiveMessage={originLocationStatusMessage ?? undefined}
@@ -589,11 +761,11 @@ export const TripPlannerPage = () => {
                     : "default"
                 }
                 errorMessage={t("errors.originRequired")}
-                id="trip-planner-origin"
+                id={ORIGIN_INPUT_ID}
                 isLocating={originLocationStatus === "locating"}
                 label={
                   <>
-                    <span>{t("originLabel")}</span>
+                    {t("originLabel")}
                     <span className="text-link" aria-hidden="true">
                       {" *"}
                     </span>
@@ -603,7 +775,7 @@ export const TripPlannerPage = () => {
                 locateButtonLabel={t("originLocate")}
                 onLocate={handleLocateOrigin}
                 onSelectedLocationChange={setOriginLocation}
-                onValueChange={handleOriginValueChange}
+                onValueChange={changeOrigin}
                 placeholder={t("originPlaceholder")}
                 rateLimitMessage={t("errors.suggestionsRateLimited")}
                 renderSuggestionLabel={renderSuggestionOptionLabel}
@@ -611,381 +783,191 @@ export const TripPlannerPage = () => {
                 selectedLocation={originLocation}
                 value={originQuery}
               />
+              <div>
+                <LocationSuggestionInput
+                  assistiveMessage={t("destinationHint")}
+                  id={DESTINATION_INPUT_ID}
+                  label={t("destinationLabel")}
+                  name="destinationQuery"
+                  onSelectedLocationChange={setDestinationLocation}
+                  onValueChange={changeDestination}
+                  placeholder={t("destinationPlaceholder")}
+                  rateLimitMessage={t("errors.suggestionsRateLimited")}
+                  renderSuggestionLabel={renderSuggestionOptionLabel}
+                  required={false}
+                  selectedLocation={destinationLocation}
+                  value={destinationQuery}
+                />
+                {destinationQuery.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-h-11 px-2 text-link"
+                    onClick={() => {
+                      changeDestination("");
+                      setDestinationLocation(null);
+                      document.getElementById(DESTINATION_INPUT_ID)?.focus();
+                    }}
+                  >
+                    {t("clearDestination")}
+                  </Button>
+                )}
+              </div>
 
-              <LocationSuggestionInput
-                id="trip-planner-destination"
-                label={t("destinationLabel")}
-                name="destinationQuery"
-                onSelectedLocationChange={setDestinationLocation}
-                onValueChange={setDestinationQuery}
-                placeholder={t("destinationPlaceholder")}
-                rateLimitMessage={t("errors.suggestionsRateLimited")}
-                renderSuggestionLabel={renderSuggestionOptionLabel}
-                required={false}
-                selectedLocation={destinationLocation}
-                value={destinationQuery}
-              />
-
-              <div className="flex items-end md:items-start md:pt-6.5">
+              <div className="flex flex-wrap items-start gap-2 md:flex-col md:pt-6.5">
                 <Button
-                  className="w-full rounded-xl md:w-auto"
-                  disabled={!hasOriginQuery || isResultsLoading}
+                  className="min-h-11 rounded-xl"
+                  disabled={!normalizedOriginQuery || isResultsLoading}
                   type="submit"
                 >
                   {t("submit")}
                 </Button>
+                {result !== null && (
+                  <Button
+                    className="min-h-11 rounded-xl"
+                    type="button"
+                    variant="ghost"
+                    onClick={resetSearch}
+                  >
+                    {t("resetSearch")}
+                  </Button>
+                )}
               </div>
             </form>
-          </div>
+          )}
         </div>
 
-        {search.status === "failure" && (
-          <p
-            className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-            role="alert"
-          >
-            {search.message}
-          </p>
-        )}
-      </section>
-
-      {shouldShowResultsSection === true && (
-        <section
-          className={cn(PUBLIC_PANEL_CLASS_NAME, "relative z-0 space-y-5")}
-          aria-live="polite"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <h2 className="text-xl font-semibold text-foreground">
-              {getResultsTitle(result?.mode ?? searchMode)}
-            </h2>
-
-            {shouldShowMobileFiltersToggle === true && (
+        {request === "failed" && (
+          <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3">
+            <p className="text-sm text-destructive" role="alert">
+              {errorMessage}
+            </p>
+            {result !== null && (
               <Button
+                className="min-h-11 rounded-xl"
                 type="button"
                 variant="outline"
-                size="icon"
-                className={cn(
-                  "shrink-0 rounded-xl",
-                  isMobileFiltersOpen &&
-                    "border-primary/40 bg-primary/12 text-link hover:bg-primary/18 dark:border-primary/40 dark:bg-primary/16",
-                )}
-                aria-controls={resultsFiltersId}
-                aria-expanded={isMobileFiltersOpen}
-                aria-label={isMobileFiltersOpen ? t("filters.hideMobile") : t("filters.showMobile")}
-                onClick={() => setIsMobileFiltersOpen((current) => !current)}
+                onClick={showResults}
               >
-                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                {t("recoverResults")}
               </Button>
             )}
           </div>
+        )}
+      </section>
 
-          {isResultsLoading ? (
-            <TripPlannerResultsLoadingState loadingLabel={t("loading")} />
+      {(result !== null || isResultsLoading) && (
+        <section className={cn(PUBLIC_PANEL_CLASS_NAME, "relative z-0 space-y-4")}>
+          {result === null || snapshot === null ? (
+            <>
+              {resultsHeading}
+              <TripPlannerResultsLoadingState loadingLabel={t("loading")} />
+            </>
           ) : (
-            result !== null && (
-              <>
-                <div className="w-full">
-                  <div
-                    className={cn(
-                      "grid w-full gap-x-4",
-                      result.route &&
-                        !isMobileResultsLayout &&
-                        "md:grid-cols-[minmax(0,1fr)_auto] md:items-start",
-                      isMobileResultsLayout && shouldShowFilters && !isResultsFiltersVisible
-                        ? "gap-y-0"
-                        : "gap-y-4",
-                    )}
-                  >
-                    <div className="space-y-4">
-                      <div className="space-y-3">
-                        <div className="flex flex-wrap items-center gap-3">
-                          <p className="text-sm text-muted-foreground">
-                            {t("filteredResultsCount", {
-                              shown: String(filteredParkCount),
-                              total: String(totalParkCount),
-                            })}
-                          </p>
-
-                          <div
-                            className="inline-flex rounded-[1.1rem] border border-border bg-control p-1 shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.4)] backdrop-blur-sm dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.06)]"
-                            role="tablist"
-                            aria-label={t("viewTabs.ariaLabel")}
-                          >
-                            <button
-                              type="button"
-                              role="tab"
-                              id="trip-planner-view-map"
-                              aria-controls="trip-planner-panel-map"
-                              aria-selected={activeView === "map"}
-                              onClick={() => setActiveView("map")}
-                              className={cn(
-                                "rounded-xl px-3 py-1.5 text-sm font-medium transition-colors",
-                                activeView === "map"
-                                  ? "theme-memory text-foreground shadow-[0_8px_18px_rgba(var(--shadow-rgb),0.16)]"
-                                  : "text-muted-foreground hover:bg-accent hover:text-foreground",
-                              )}
-                            >
-                              {t("viewTabs.map")}
-                            </button>
-                            <button
-                              type="button"
-                              role="tab"
-                              id="trip-planner-view-list"
-                              aria-controls="trip-planner-panel-list"
-                              aria-selected={activeView === "list"}
-                              onClick={() => setActiveView("list")}
-                              className={cn(
-                                "rounded-xl px-3 py-1.5 text-sm font-medium transition-colors",
-                                activeView === "list"
-                                  ? "theme-memory text-foreground shadow-[0_8px_18px_rgba(var(--shadow-rgb),0.16)]"
-                                  : "text-muted-foreground hover:bg-accent hover:text-foreground",
-                              )}
-                            >
-                              {t("viewTabs.list")}
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {routeSummary != null && (
-                      <div
-                        className={cn(
-                          "rounded-2xl border border-border bg-control px-4 py-3 text-sm shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.45)] dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.06)]",
-                          !isMobileResultsLayout && "md:justify-self-end",
-                          isMobileResultsLayout &&
-                            shouldShowFilters &&
-                            !isResultsFiltersVisible &&
-                            "mt-0",
-                        )}
-                      >
-                        {isMobileResultsLayout ? (
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <Route className="h-4 w-4 text-foreground" aria-hidden="true" />
-                            <span className="font-medium text-foreground">
-                              {t("routeSummaryTitle")}
-                            </span>
-                            <span className="text-foreground" aria-hidden="true">
-                              •
-                            </span>
-                            <TripPlannerRouteSummaryValue
-                              label={routeSummary.distanceLabel}
-                              value={routeSummary.distanceValue}
-                            />
-                            <span className="text-foreground" aria-hidden="true">
-                              •
-                            </span>
-                            <TripPlannerRouteSummaryValue
-                              label={routeSummary.durationLabel}
-                              value={routeSummary.durationValue}
-                            />
-                          </div>
-                        ) : (
-                          <>
-                            <div className="flex items-center gap-2 font-medium text-foreground">
-                              <Route className="h-4 w-4" aria-hidden="true" />
-                              <span>{t("routeSummaryTitle")}</span>
-                            </div>
-                            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-                              <TripPlannerRouteSummaryValue
-                                label={routeSummary.distanceLabel}
-                                value={routeSummary.distanceValue}
-                              />
-                              <span className="text-foreground" aria-hidden="true">
-                                •
-                              </span>
-                              <TripPlannerRouteSummaryValue
-                                label={routeSummary.durationLabel}
-                                value={routeSummary.durationValue}
-                              />
-                            </p>
-                          </>
-                        )}
+            <>
+              <TripPlannerResultControls
+                heading={resultsHeading}
+                summary={
+                  <div className="w-full space-y-2 text-sm text-muted-foreground sm:w-auto">
+                    {(isSearchPanelExpanded || request !== "idle") && (
+                      <div className="space-y-1">
+                        <p className="font-medium text-foreground">{t("previousSearch")}</p>
+                        {resolvedSearch}
                       </div>
                     )}
-
-                    {shouldShowFilters === true && (
-                      <div
-                        id={resultsFiltersId}
-                        aria-hidden={isMobileResultsLayout ? !isMobileFiltersOpen : undefined}
-                        className={cn(
-                          result.route && !isMobileResultsLayout && "md:col-span-2",
-                          "transition-[max-height,opacity,transform] duration-300 ease-out motion-reduce:transition-none",
-                          isResultsFiltersVisible
-                            ? "max-h-112 translate-y-0 overflow-visible opacity-100"
-                            : "pointer-events-none max-h-0 -translate-y-1 overflow-hidden opacity-0",
-                        )}
-                      >
-                        <div className="grid gap-3 pt-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)]">
-                          <div className={FILTER_GROUP_CLASS_NAME}>
-                            <Label htmlFor="trip-planner-park-filter">
-                              {t("filters.parkTypeLabel")}
-                            </Label>
-                            <div>
-                              <Select
-                                id="trip-planner-park-filter"
-                                className="rounded-lg md:min-w-44"
-                                value={activeParkFilter}
-                                disabled={!isResultsFiltersVisible}
-                                onChange={(event) =>
-                                  setActiveParkFilter(
-                                    event.target.value as TripPlannerParkTypeFilter,
-                                  )
-                                }
-                              >
-                                {parkTypeOptions.map((option) => (
-                                  <option key={option.id} value={option.id}>
-                                    {option.label}
-                                  </option>
-                                ))}
-                              </Select>
-                            </div>
-                          </div>
-
-                          <div className={FILTER_GROUP_CLASS_NAME}>
-                            <Label htmlFor="trip-planner-visit-status-filter">
-                              {t("filters.visitStatusLabel")}
-                            </Label>
-                            <div>
-                              <Select
-                                id="trip-planner-visit-status-filter"
-                                className="rounded-lg md:min-w-44"
-                                value={activeVisitStatus}
-                                disabled={!isResultsFiltersVisible}
-                                onChange={(event) =>
-                                  setActiveVisitStatus(event.target.value as VisitStatusFilter)
-                                }
-                              >
-                                <option value="all">{homeFilterT("visitStatusAll")}</option>
-                                <option value="visited">{homeFilterT("visited")}</option>
-                                <option value="not-visited">{homeFilterT("notVisited")}</option>
-                              </Select>
-                            </div>
-                          </div>
-
-                          <div className={FILTER_GROUP_CLASS_NAME}>
-                            <div className="flex items-center justify-between gap-3">
-                              <Label htmlFor="trip-planner-distance-filter">
-                                {getDistanceFilterLabel(result.mode)}
-                              </Label>
-                              <span className="text-sm font-medium text-foreground">
-                                {activeDistanceKm} km
-                              </span>
-                            </div>
-                            <div className="flex h-10 items-center">
-                              <input
-                                id="trip-planner-distance-filter"
-                                className={INLINE_SLIDER_CLASS_NAME}
-                                type="range"
-                                min={MIN_DISTANCE_FILTER_KM}
-                                max={result.maxDistanceKm}
-                                step={1}
-                                value={activeDistanceKm}
-                                disabled={!isResultsFiltersVisible}
-                                onChange={(event) =>
-                                  setActiveDistanceKm(Number(event.target.value))
-                                }
-                              />
-                            </div>
-                          </div>
-                        </div>
+                    <p role="status">
+                      {isResultsLoading
+                        ? t("loading")
+                        : t("filteredResultsCount", {
+                            shown: filteredParks.length,
+                            total: totalParkCount,
+                          })}
+                    </p>
+                    {result.route !== null && (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                        <Route className="size-4" aria-hidden="true" />
+                        <span className="font-medium">{t("routeSummaryTitle")}</span>
+                        <TripPlannerRouteSummaryValue
+                          label={removeTrailingColon(t("routeDistance"))}
+                          value={formatRouteDistance(result.route.distanceMeters)}
+                        />
+                        <TripPlannerRouteSummaryValue
+                          label={removeTrailingColon(t("routeDuration"))}
+                          value={formatRouteDuration(result.route.durationSeconds)}
+                        />
                       </div>
                     )}
                   </div>
+                }
+                snapshot={snapshot}
+                visitGroups={visitGroups}
+                showEmptyResult={request === "idle" && filteredParks.length === 0}
+                onEditSearch={editSearch}
+                onChange={updateSnapshot}
+              />
+
+              {activeView === "list" ? (
+                <div ref={listRef} className="space-y-6">
+                  <TripPlannerResultsSection
+                    title={t("sections.notVisited")}
+                    distanceLabel={distanceLabel}
+                    parks={activeVisitStatus === "visited" ? [] : visitGroups["not-visited"]}
+                    statusLabel={t("notVisited")}
+                    searchId={snapshot.id}
+                    onOpenPlace={openPlace}
+                  />
+                  <TripPlannerResultsSection
+                    title={t("sections.visited")}
+                    distanceLabel={distanceLabel}
+                    parks={activeVisitStatus === "not-visited" ? [] : visitGroups.visited}
+                    statusLabel={t("visited")}
+                    searchId={snapshot.id}
+                    onOpenPlace={openPlace}
+                  />
                 </div>
-
-                {activeView === "list" ? (
-                  <div
-                    id="trip-planner-panel-list"
-                    role="tabpanel"
-                    aria-labelledby="trip-planner-view-list"
-                  >
-                    {totalParkCount === 0 ? (
-                      <p className="rounded-xl border border-dashed border-border bg-control px-4 py-6 text-sm text-muted-foreground">
-                        {getNoResultsLabel(result.mode)}
-                      </p>
-                    ) : shouldShowFilteredEmptyState === true ? (
-                      <div className="rounded-xl border border-dashed border-border bg-control px-4 py-6">
-                        <p className="text-sm text-muted-foreground">{t("filteredEmpty")}</p>
-                        <Button
-                          className="mt-4 rounded-xl"
-                          type="button"
-                          variant="outline"
-                          onClick={() => resetLocalFilters(result)}
-                        >
-                          {t("filters.reset")}
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="space-y-6">
-                        <TripPlannerResultsSection
-                          title={t("sections.notVisited")}
-                          distanceLabel={getDistanceLabel(result.mode)}
-                          parks={groupedResults.notVisited}
-                          statusLabel={t("notVisited")}
-                        />
-                        <TripPlannerResultsSection
-                          title={t("sections.visited")}
-                          distanceLabel={getDistanceLabel(result.mode)}
-                          parks={groupedResults.visited}
-                          statusLabel={t("visited")}
-                        />
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div
-                    id="trip-planner-panel-map"
-                    role="tabpanel"
-                    aria-labelledby="trip-planner-view-map"
-                    className="space-y-4"
-                  >
-                    <TripPlannerMap
-                      destination={result.destination}
-                      distanceLabel={getDistanceLabel(result.mode)}
-                      mode={result.mode}
-                      origin={result.origin}
-                      parks={filteredParks}
-                      route={result.route}
-                      searchArea={result.searchArea}
-                      visibleDistanceKm={result.mode === "nearby" ? activeDistanceKm : undefined}
-                    />
-
-                    {totalParkCount === 0 ? (
-                      <p className="rounded-xl border border-dashed border-border bg-control px-4 py-6 text-sm text-muted-foreground">
-                        {getNoResultsLabel(result.mode)}
-                      </p>
-                    ) : (
-                      shouldShowFilteredEmptyState === true && (
-                        <div className="rounded-xl border border-dashed border-border bg-control px-4 py-6">
-                          <p className="text-sm text-muted-foreground">{t("filteredEmpty")}</p>
-                          <Button
-                            className="mt-4 rounded-xl"
-                            type="button"
-                            variant="outline"
-                            onClick={() => resetLocalFilters(result)}
-                          >
-                            {t("filters.reset")}
-                          </Button>
-                        </div>
-                      )
-                    )}
-                  </div>
-                )}
-              </>
-            )
+              ) : (
+                <div
+                  ref={mapPanelRef}
+                  tabIndex={-1}
+                  className="min-h-[min(500px,max(240px,65svh))] scroll-mt-16"
+                >
+                  <TripPlannerMap
+                    key={snapshot.id}
+                    destination={result.destination}
+                    distanceLabel={distanceLabel}
+                    mode={result.mode}
+                    origin={result.origin}
+                    parks={filteredParks}
+                    route={result.route}
+                    searchArea={result.searchArea}
+                    initialCamera={snapshot.camera}
+                    initialSelectedSlug={snapshot.selectedSlug}
+                    onCameraChange={saveMapCamera}
+                    onSelectionChange={saveMapSelection}
+                    searchId={snapshot.id}
+                    onOpenPlace={openPlace}
+                  />
+                </div>
+              )}
+            </>
           )}
         </section>
       )}
     </div>
   );
 };
-
 interface TripPlannerResultsSectionProps {
   distanceLabel: string;
   parks: TripPlannerUiParkResult[];
   statusLabel: string;
   title: string;
+  searchId: string;
+  onOpenPlace: (
+    event: MouseEvent<HTMLAnchorElement>,
+    slug: string,
+    view: "list",
+    link: HTMLAnchorElement,
+  ) => void;
 }
 
 const TripPlannerResultsSection = ({
@@ -993,17 +975,20 @@ const TripPlannerResultsSection = ({
   parks,
   statusLabel,
   title,
+  searchId,
+  onOpenPlace,
 }: TripPlannerResultsSectionProps) => {
   const t = useTranslations("tripPlanner");
+  const headingId = useId();
 
   if (parks.length === 0) {
     return null;
   }
 
   return (
-    <section className="space-y-3" aria-labelledby={`trip-planner-section-${title}`}>
+    <section className="space-y-3" aria-labelledby={headingId}>
       <div className="flex items-center justify-between gap-3">
-        <h3 id={`trip-planner-section-${title}`} className="text-lg font-semibold text-foreground">
+        <h3 id={headingId} className="text-lg font-semibold text-foreground">
           {title}
         </h3>
         <span className="text-sm text-muted-foreground">{parks.length}</span>
@@ -1016,12 +1001,16 @@ const TripPlannerResultsSection = ({
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      href={appRoutes.park(park.slug)}
-                      className="text-base font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    <a
+                      href={tripPlannerPlaceHref(park.slug, searchId)}
+                      data-trip-planner-slug={park.slug}
+                      onClick={(event) =>
+                        onOpenPlace(event, park.slug, "list", event.currentTarget)
+                      }
+                      className="inline-flex min-h-11 items-center scroll-mt-16 text-base font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {park.name}
-                    </Link>
+                    </a>
                     <span
                       className={cn(
                         "rounded-full px-2.5 py-1 text-xs font-medium",

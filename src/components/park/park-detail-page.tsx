@@ -38,6 +38,7 @@ import {
   ParkLocationMaterials,
   ParkWeatherProvider,
 } from "@/components/park/park-weather-state";
+import { TripPlannerReturnLink } from "@/components/trip-planner/trip-planner-return-link";
 import { AppImage } from "@/components/ui/app-image";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { apiAuthFetch } from "@/lib/api";
@@ -208,6 +209,7 @@ export const ParkDetailPage = async ({ params, authenticated = false }: ParkDeta
           }
         >
           <article className="mx-auto w-full min-w-0 max-w-5xl px-4 py-6">
+            {!authenticated && <TripPlannerReturnLink slug={slug} />}
             <ParkHero
               featuredImage={publicPark.featuredImage ?? null}
               privateMedia={parkResult?.usedAuthenticatedFallback}

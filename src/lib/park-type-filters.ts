@@ -20,9 +20,9 @@ export type ParkTypeFilterLabelKey =
   | "outdoorRecreationAreas"
   | "culturalHistoryAreas";
 
-export const TRAILS_AND_ROUTES_CATEGORY_SLUG: ParkCategorySlug = "trails-and-routes";
-export const HIKING_AND_WILDERNESS_AREAS_CATEGORY_SLUG: ParkCategorySlug =
-  "hiking-and-wilderness-areas";
+export const TRAILS_AND_ROUTES_CATEGORY_SLUG = "trails-and-routes" satisfies ParkCategorySlug;
+export const HIKING_AND_WILDERNESS_AREAS_CATEGORY_SLUG =
+  "hiking-and-wilderness-areas" satisfies ParkCategorySlug;
 
 const HIKING_AND_WILDERNESS_AREA_TYPE_SLUGS = ["hiking-area", "wilderness-area"] as const;
 
