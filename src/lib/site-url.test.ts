@@ -8,11 +8,11 @@ afterEach(() => Object.assign(siteEnv, original));
 describe("canonical site origin", () => {
   it("uses the configured origin instead of deployment aliases and strips paths", () => {
     Object.assign(siteEnv, {
-      NEXT_PUBLIC_SITE_URL: "https://reissuvihko.fi/path?query=value",
+      NEXT_PUBLIC_SITE_URL: "https://www.reissuvihko.net/path?query=value",
       VERCEL_PROJECT_PRODUCTION_URL: "production.vercel.app",
       VERCEL_URL: "preview.vercel.app",
     });
-    expect(siteUrl("/sitemap.xml")).toBe("https://reissuvihko.fi/sitemap.xml");
+    expect(siteUrl("/sitemap.xml")).toBe("https://www.reissuvihko.net/sitemap.xml");
   });
 
   it("prefers the production host over a preview host when no custom origin is set", () => {

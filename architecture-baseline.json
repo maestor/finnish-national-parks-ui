@@ -3,7 +3,7 @@
     "publication": "fdf05348a62a0008fcdc7e27a99faec2ba0f8a8a0f3dc64e66b98666bcbeac2a",
     "development": "71c08b98dbd1a531019037d294e06a77ba1e35eaf7a40d43228dbba34f6cb639",
     "guide": "cf58823fffed3c26ec8e592b79e70190eef66531afc6a3accbe8d567ff960e79",
-    "deployment": "0db3745bb6ad19711c55fa78b4642a90989dd7fc63aaa66a6d37278db24f14c0",
+    "deployment": "881c525d43705d2b85ec0b6434c5f8f96dc15473ea4ab419597fecee7973e5aa",
     "retirement": "6df9e1596f3568ab330bae87785d2d555da1e1f59bf4ca6668331e199fbbe9ec",
     "proxy": "ffac97b8e1dc96292c3dffee0deb704a80082d3324156e26afd2a37b13cee187",
     "cache": "7ff735c507ad9841c380b86fc237b2c0859bfa01f03751a08abbe83dcc04e0ca",
@@ -53,5 +53,5 @@
     "public-trips",
     "public-visits"
   ],
-  "fingerprint": "59be9b83427e97e5f9c188ac849c9f7ff233214a8fc77f9b49b5c329cb64c358"
+  "fingerprint": "353dbcb8590d8753b828233932fdb3d49adca57a0aa8b4d525d96cd1c9cfc550"
 }

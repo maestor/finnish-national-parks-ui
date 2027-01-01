@@ -129,7 +129,7 @@ const measure = async (page, scenario, path, origin, isolated) => {
 };
 
 export const collect = async (browser, isolated = true) => {
-  const origin = isolated ? "http://localhost:4399" : "https://reissuvihko.fi";
+  const origin = isolated ? "http://localhost:4399" : "https://www.reissuvihko.net";
   const samples = [];
   const start = Date.now();
   let throttled = 0;

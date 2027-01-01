@@ -79,17 +79,9 @@ Keep serving the static retirement script at `/serwist/sw.js` with `Service-Work
 
 On an HTTPS preview, check a fresh install and standalone launch in Android Chrome, iOS Safari, and desktop Chrome or Edge. On the same preview origin, launch an app installed from the previous build and check that it still opens, preserves the session, navigates online, and drops the old registration and caches after the browser updates the worker. Check that offline navigation shows the browser's offline screen.
 
-## Important domain rule
+## Production domains
 
-If you use only the default `*.vercel.app` URLs for both frontend and backend, you cannot share cookies at the `vercel.app` level.
-
-That means the safe production setup is:
-
-- Frontend on your real site domain, for example `reissuvihko.fi` or `app.reissuvihko.fi`
-- Backend on a sibling custom domain, for example `api.reissuvihko.fi`
-- Backend cookie should stay host-only unless you intentionally configure a shared parent domain
-
-The frontend proxy routes in this repo avoid sending the backend cookie directly to the browser origin, but OAuth callback and session behavior are still simplest and most predictable when you use your own domain instead of relying on two separate `vercel.app` subdomains.
+The browser signs in through the frontend at `https://www.reissuvihko.net`. Its auth proxy forwards requests to `https://reissuvihko-api.vercel.app`. Keep session cookies host-only on the frontend. The API does not require a custom subdomain.
 
 ## Vercel project checklist
 
@@ -100,7 +92,7 @@ The frontend proxy routes in this repo avoid sending the backend cookie directly
 5. Deploy once to get the frontend URL.
 6. Add your custom frontend domain in Vercel.
 7. If you want the backend under your own domain too, add that custom domain to the backend project.
-8. Update backend Google OAuth settings so the authorized redirect URI points at the frontend callback URL, usually `https://your-frontend-domain/auth/google/callback`.
+8. Update backend Google OAuth settings so the authorized redirect URI points at the frontend callback URL `https://www.reissuvihko.net/auth/google/callback`.
 9. Update backend allowed origins or CORS settings if your backend restricts them.
 10. Redeploy the frontend after env or domain changes.
 
@@ -114,9 +106,9 @@ published status. Any rollback must continue to protect existing drafts.
 
 Typical values you will need on the backend side:
 
-- frontend/base app URL
+- `FRONTEND_URL=https://www.reissuvihko.net`
 - allowed frontend origin
-- Google authorized redirect URI such as `https://your-frontend-domain/auth/google/callback`
+- `GOOGLE_REDIRECT_URI=https://www.reissuvihko.net/auth/google/callback`
 - matching `AUTH_JWT_SECRET`
 
 ## Local parity
