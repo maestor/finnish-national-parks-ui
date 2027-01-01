@@ -57,7 +57,7 @@ const TimelineCover = ({
 }) => {
   const [failedUrl, setFailedUrl] = useState<string>();
   return (
-    <picture>
+    <picture className="absolute inset-0">
       {image.fullUrl && image.fullUrl !== failedUrl && (
         <source
           media="(min-resolution: 1.25dppx), (min-width: 430px)"
