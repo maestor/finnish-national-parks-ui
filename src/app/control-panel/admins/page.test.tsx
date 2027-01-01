@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import AdminsPage, { generateMetadata } from "./page";
 
+vi.mock("../system/access", () => ({ checkAccess: async () => null }));
 vi.mock("@/components/admin/admin-users-page", () => ({
   AdminUsersPage: () => <div data-testid="admin-users-page" />,
 }));

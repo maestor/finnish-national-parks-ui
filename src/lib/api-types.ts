@@ -193,6 +193,575 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    days?: "7" | "30" | "90" | "365";
+                    profile?: "desktop" | "mobile" | "http" | "fixture";
+                    scenario?: "home" | "map" | "visits" | "park" | "parkVisits" | "archive" | "trip" | "planner" | "cache" | "build";
+                    phase?: "first" | "repeat" | "probe" | "isolated";
+                    source?: "scheduled" | "manual" | "fixture";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Bounded synthetic history */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            history: {
+                                /** @enum {number} */
+                                version: 1;
+                                id: string;
+                                /** Format: date-time */
+                                at: string;
+                                /** @enum {string} */
+                                source: "scheduled" | "manual" | "fixture";
+                                /** @enum {string} */
+                                environment: "production" | "isolated";
+                                /** @enum {string} */
+                                runner: "ubuntu" | "local";
+                                browser: string | null;
+                                /** @enum {string} */
+                                bucket: "small" | "medium" | "large" | "unknown";
+                                uiRevision: string | null;
+                                apiRevision: string | null;
+                                durationMs: number;
+                                /** @enum {string} */
+                                status: "completed" | "partial" | "failed";
+                                /** @enum {number} */
+                                budget: 1;
+                                rows: {
+                                    /** @enum {string} */
+                                    scenario: "home" | "map" | "visits" | "park" | "parkVisits" | "archive" | "trip" | "planner" | "cache" | "build";
+                                    /** @enum {string} */
+                                    profile: "desktop" | "mobile" | "http" | "fixture";
+                                    /** @enum {string} */
+                                    phase: "first" | "repeat" | "probe" | "isolated";
+                                    /** @enum {string} */
+                                    metric: "ready" | "ttfb" | "lcp" | "cls" | "longTasks" | "action" | "requests" | "thirdParty" | "bytes" | "scripts" | "images" | "unknown" | "status" | "items" | "queries" | "db" | "handler" | "reads" | "passed" | "gallery" | "styles" | "documents" | "other" | "upstream";
+                                    /** @enum {string} */
+                                    unit: "ms" | "B" | "count" | "class" | "ratio";
+                                    median: number | null;
+                                    count: number;
+                                    failures: number;
+                                    target: number | null;
+                                    limit: number | null;
+                                }[];
+                                score: number | null;
+                            }[];
+                            distribution: {
+                                /** @enum {string} */
+                                metric: "ready" | "ttfb" | "lcp" | "cls" | "longTasks" | "action" | "requests" | "thirdParty" | "bytes" | "scripts" | "images" | "unknown" | "status" | "items" | "queries" | "db" | "handler" | "reads" | "passed" | "gallery" | "styles" | "documents" | "other" | "upstream";
+                                /** @enum {string} */
+                                unit: "ms" | "B" | "count" | "class" | "ratio";
+                                count: number;
+                                p95: number;
+                                median: number;
+                            }[];
+                            cohortChanged: boolean;
+                            lastSuccess: {
+                                /** @enum {number} */
+                                version: 1;
+                                id: string;
+                                /** Format: date-time */
+                                at: string;
+                                /** @enum {string} */
+                                source: "scheduled" | "manual" | "fixture";
+                                /** @enum {string} */
+                                environment: "production" | "isolated";
+                                /** @enum {string} */
+                                runner: "ubuntu" | "local";
+                                browser: string | null;
+                                /** @enum {string} */
+                                bucket: "small" | "medium" | "large" | "unknown";
+                                uiRevision: string | null;
+                                apiRevision: string | null;
+                                durationMs: number;
+                                /** @enum {string} */
+                                status: "completed" | "partial" | "failed";
+                                /** @enum {number} */
+                                budget: 1;
+                            } | null;
+                            lastScheduled: {
+                                /** @enum {number} */
+                                version: 1;
+                                id: string;
+                                /** Format: date-time */
+                                at: string;
+                                /** @enum {string} */
+                                source: "scheduled" | "manual" | "fixture";
+                                /** @enum {string} */
+                                environment: "production" | "isolated";
+                                /** @enum {string} */
+                                runner: "ubuntu" | "local";
+                                browser: string | null;
+                                /** @enum {string} */
+                                bucket: "small" | "medium" | "large" | "unknown";
+                                uiRevision: string | null;
+                                apiRevision: string | null;
+                                durationMs: number;
+                                /** @enum {string} */
+                                status: "completed" | "partial" | "failed";
+                                /** @enum {number} */
+                                budget: 1;
+                            } | null;
+                            stale: boolean;
+                            /** @enum {string|null} */
+                            dispatch: "queued" | "running" | "completed" | "expired" | "failed" | null;
+                            enabled: boolean;
+                            observations: {
+                                /** @enum {string} */
+                                scenario: "home" | "map" | "visits" | "park" | "parkVisits" | "archive" | "trip" | "planner" | "cache" | "build";
+                                /** @enum {string} */
+                                profile: "desktop" | "mobile" | "http" | "fixture";
+                                /** @enum {string} */
+                                phase: "first" | "repeat" | "probe" | "isolated";
+                                /** @enum {string} */
+                                metric: "ready" | "ttfb" | "lcp" | "cls" | "longTasks" | "action" | "requests" | "thirdParty" | "bytes" | "scripts" | "images" | "unknown" | "status" | "items" | "queries" | "db" | "handler" | "reads" | "passed" | "gallery" | "styles" | "documents" | "other" | "upstream";
+                                /** @enum {string} */
+                                unit: "ms" | "B" | "count" | "class" | "ratio";
+                                median: number | null;
+                                count: number;
+                                failures: number;
+                                target: number | null;
+                                limit: number | null;
+                                previous: number | null;
+                                /** @enum {string} */
+                                level: "failure" | "watch" | "regression" | "budget";
+                            }[];
+                        };
+                    };
+                };
+                /** @description Invalid request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            queued: true;
+                        };
+                    };
+                };
+                /** @description Invalid request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Busy */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/performance/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Synthetic run */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {number} */
+                            version: 1;
+                            id: string;
+                            /** Format: date-time */
+                            at: string;
+                            /** @enum {string} */
+                            source: "scheduled" | "manual" | "fixture";
+                            /** @enum {string} */
+                            environment: "production" | "isolated";
+                            /** @enum {string} */
+                            runner: "ubuntu" | "local";
+                            browser: string | null;
+                            /** @enum {string} */
+                            bucket: "small" | "medium" | "large" | "unknown";
+                            uiRevision: string | null;
+                            apiRevision: string | null;
+                            durationMs: number;
+                            /** @enum {string} */
+                            status: "completed" | "partial" | "failed";
+                            /** @enum {number} */
+                            budget: 1;
+                            samples: {
+                                /** @enum {string} */
+                                scenario: "home" | "map" | "visits" | "park" | "parkVisits" | "archive" | "trip" | "planner" | "cache" | "build";
+                                /** @enum {string} */
+                                profile: "desktop" | "mobile" | "http" | "fixture";
+                                /** @enum {string} */
+                                phase: "first" | "repeat" | "probe" | "isolated";
+                                repetition: number;
+                                /** @enum {string|null} */
+                                failure: "timeout" | "signal" | "transport" | "withdrawn" | "limit" | "throttled" | "http" | "aborted" | null;
+                                values: {
+                                    ready?: number;
+                                    ttfb?: number;
+                                    lcp?: number;
+                                    cls?: number;
+                                    longTasks?: number;
+                                    action?: number;
+                                    requests?: number;
+                                    thirdParty?: number;
+                                    bytes?: number;
+                                    scripts?: number;
+                                    images?: number;
+                                    unknown?: number;
+                                    status?: number;
+                                    items?: number;
+                                    queries?: number;
+                                    db?: number;
+                                    handler?: number;
+                                    reads?: number;
+                                    passed?: number;
+                                    gallery?: number;
+                                    styles?: number;
+                                    documents?: number;
+                                    other?: number;
+                                    upstream?: number;
+                                };
+                            }[];
+                        };
+                    };
+                };
+                /** @description Invalid request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Run unavailable */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/architecture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description API inventory */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {number} */
+                            version: 1;
+                            /** @enum {string} */
+                            owner: "api";
+                            revision: string | null;
+                            /** Format: date-time */
+                            generated: string;
+                            fingerprint: string;
+                            nodes: {
+                                id: string;
+                                kind: string;
+                                technology: string;
+                                version: string | null;
+                            }[];
+                            edges: {
+                                id: string;
+                                from: string;
+                                to: string;
+                                mode: string;
+                            }[];
+                            decisions: {
+                                id: string;
+                                /** @enum {string} */
+                                status: "active" | "retired" | "superseded";
+                                revision: number;
+                                /** Format: date */
+                                reviewed: string | null;
+                                /** Format: date */
+                                date: string | null;
+                                successor: string | null;
+                                nodes: string[];
+                                evidence: string[];
+                            }[];
+                            operations: string[];
+                            tables: string[];
+                            workflows: string[];
+                        };
+                    };
+                };
+                /** @description Invalid request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @example Not found */
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/invitations": {
         parameters: {
             query?: never;

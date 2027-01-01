@@ -8,7 +8,9 @@ import { HomeMapControlsProvider } from "@/components/providers/home-map-control
 import { SnackbarProvider } from "@/components/providers/snackbar-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { resolveMetadataBase } from "@/lib/site-url";
-import messages from "../../messages/fi.json";
+import allMessages from "../../messages/fi.json";
+
+const { systemPrivate: _private, ...messages } = allMessages;
 
 export const generateMetadata = async (): Promise<Metadata> => {
   const t = await getTranslations("metadata");
