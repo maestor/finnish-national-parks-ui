@@ -612,3 +612,13 @@ See `AGENTS.md` for the full convention list. Key rules:
 - `TRIP_PLANNER_CLIENT_SECRET` is server-only and must be at least 32 characters. In production the proxy derives the opaque planner client ID from Vercel's platform-overwritten `x-vercel-forwarded-for` header using HMAC-SHA256; it rejects planner requests when that header or secret is missing. Do not expose the UI origin outside Vercel or substitute an arbitrary `x-forwarded-for` value. The identity is intentionally not logged or stored as a raw network identifier.
 - For production auth, prefer custom domains such as `app.example.com` and `api.example.com` over two separate default `*.vercel.app` domains.
 - See [docs/DEPLOYMENT.md](./DEPLOYMENT.md) for the full deployment checklist.
+
+## Järjestelmä
+
+The desktop and mobile section is `/hallinta/jarjestelma`. Keep `/hallinta/kayttajat` and `/hallinta/valimuisti` as independent pages with the same parent. The proxy checks the JWT. Every system page checks `/auth/me` again through `apiAuthFetch` before rendering. The landing page loads neither report. Report reads run on the server, bypass shared caching and do not follow redirects. The optional fixed-suite POST uses the existing same-origin admin proxy. A private page rechecks the session on focus and every minute. Never pass `systemPrivate` into the root client provider or import the inventory into client code.
+
+### Maintaining the architecture view
+
+Update `architecture.json` for relationships and decisions, `architecture-api.json` for accepted API IDs and explanation revisions, and `systemPrivate` in Finnish messages in the same change. The decision owner must review changed evidence before setting a review date. Keep unknown dates null. Retain replaced decisions with a successor. Check the home-summary hit, miss and publication path against the tag definitions and revalidation handler. The UI serves cached public material to reduce API work. Private reads bypass that cache. The retired worker removes its own caches and unregisters.
+
+Run `npm run architecture:check` offline. It compares canonical routes, tags, flow references, reviewed source fingerprints and workflow files. Inspect the diff, update the scoped mapping and run `npm run architecture:refresh` deliberately. Review the resulting baseline and server inventory. Verification never refreshes them. Only selected versions from the local lockfile are rendered automatically. A revision identifies the deployment when Vercel supplies it. The snapshot time records server module initialization, independent of decision review. Unknown API decision revisions suppress historical wording.

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { chromium, expect } from "@playwright/test";
@@ -15,6 +15,7 @@ import {
   trip,
   visits,
 } from "../src/test/fixtures/public-cache.mts";
+import { collect } from "./performance.mjs";
 
 // This check owns its loopback servers and uses synthetic data/credentials only.
 const cwd = fileURLToPath(new URL("..", import.meta.url));
@@ -43,7 +44,11 @@ let recoveringPark = false;
 let superAdmin = true;
 let trailSlug = "former-trail";
 let parentTrailName = "Old standalone trail";
-const fixture = createServer((request, response) => {
+let paired;
+let cachePasses = 0;
+let cacheMs = 0;
+let buildMs = 0;
+const fixture = createServer(async (request, response) => {
   const url = new URL(request.url, "http://localhost");
   if (url.pathname === "/worker-upgrade") {
     response.writeHead(200, { "Content-Type": "text/html" });
@@ -76,6 +81,25 @@ const fixture = createServer((request, response) => {
     ? url.pathname.slice(apiPrefix.length)
     : url.pathname;
   counts.set(path, (counts.get(path) ?? 0) + 1);
+  if (
+    paired &&
+    (path === "/api/home-summary" ||
+      path === "/api/admin/architecture" ||
+      path.startsWith("/api/admin/performance"))
+  ) {
+    try {
+      const result = await paired.request(path + url.search, request.headers.cookie);
+      response.writeHead(result.status, {
+        "Content-Type": "application/json",
+        "Cache-Control": "private, no-store",
+      });
+      response.end(await result.text());
+    } catch {
+      response.writeHead(503);
+      response.end();
+    }
+    return;
+  }
   let status = 200;
   let body;
   if (path === "/auth/me")
@@ -86,9 +110,62 @@ const fixture = createServer((request, response) => {
       picture: "",
       isSuperAdmin: superAdmin,
     };
+  else if (path === "/api/visits-timeline")
+    body = {
+      visits: visits.visits.map((v) => ({ ...v, park, featuredImage: null, imageCount: 0 })),
+    };
+  else if (path === "/api/trip-planner/suggestions") body = { suggestions: [] };
+  else if (path === "/api/trip-planner/nearby")
+    body = {
+      origin: {
+        displayName: "Helsinki",
+        label: "Helsinki",
+        coordinate: { lat: 60.17, lon: 24.94 },
+      },
+      defaultDistanceKm: 10,
+      maxDistanceKm: 25,
+      parks: [{ ...park, visitedSummary: visits.visitedSummary, distanceFromOriginKm: 7 }],
+      searchArea: { boundingBox: park.boundingBox, center: park.markerPoint, maxDistanceKm: 25 },
+    };
+  else if (path === "/api/admin/architecture")
+    body = {
+      owner: "api",
+      version: 1,
+      generated: new Date().toISOString(),
+      revision: null,
+      nodes: [{ id: "api.hono", technology: "Hono", version: null }],
+      edges: [],
+      decisions: [],
+    };
+  else if (path === "/api/admin/admins") body = { admins: [] };
+  else if (path === "/api/admin/performance")
+    body = {
+      history: [],
+      distribution: [],
+      cohortChanged: false,
+      observations: [],
+      stale: true,
+      enabled: false,
+      dispatch: null,
+      lastSuccess: null,
+      lastScheduled: null,
+    };
   else if (path === "/api/map-summary") {
     status = failMap ? 503 : 200;
-    body = failMap ? { error: "Fixture temporarily unavailable" } : mapSummary(revision);
+    body = failMap
+      ? { error: "Fixture temporarily unavailable" }
+      : {
+          ...mapSummary(revision),
+          parks: [
+            ...mapSummary(revision).parks,
+            {
+              ...mapSummary(revision).parks[0],
+              slug: "second",
+              category: { name: "Muu", slug: "other" },
+              type: { name: "Muu", slug: "other", code: 2, id: 2 },
+            },
+          ],
+        };
   } else if (path === "/api/home-summary") body = homeSummary(revision);
   else if (path === "/api/trips/archive") {
     body = archive(revision);
@@ -195,6 +272,7 @@ const get = async (path, headers) => {
   return { response, body: await response.text() };
 };
 const cached = async (path, expected) => {
+  const started = performance.now();
   const first = await get(path);
   assert.equal(first.response.status, 200, path);
   if (expected) assert(first.body.includes(expected), `${path}: expected current content`);
@@ -202,15 +280,19 @@ const cached = async (path, expected) => {
   const second = await get(path);
   assert.equal(second.response.headers.get("x-nextjs-cache"), "HIT", `${path}: rendered cache hit`);
   assert.equal(JSON.stringify([...counts]), snapshot, `${path}: no repeated API work`);
+  cachePasses++;
+  cacheMs += performance.now() - started;
   return second;
 };
 
 try {
   {
     // No API server is listening during the build.
+    const started = performance.now();
     const build = start(["node_modules/next/dist/bin/next", "build", "--webpack"]);
     const [code] = await once(build, "exit");
     child = undefined;
+    buildMs = performance.now() - started;
     assert.equal(code, 0, "Production build must succeed without the API");
   }
   const manifest = JSON.parse(
@@ -395,6 +477,65 @@ try {
     assert.equal(new URL(response.headers.get("location"), origin).pathname, to);
   }
   browser = await chromium.launch({ headless: true });
+  if (process.env.PAIRED_FIXTURE === "1") {
+    const { createPaired } = await import("../../finnish-national-parks-api/scripts/paired.mts");
+    paired = await createPaired(secret);
+    await invalidate();
+  }
+  const began = Date.now();
+  const samples = await collect(browser);
+  const files = (await readdir(".next/static", { recursive: true })).filter((f) =>
+    f.endsWith(".js"),
+  );
+  const bytes = (
+    await Promise.all(files.map(async (file) => (await stat(".next/static/" + file)).size))
+  ).reduce((a, b) => a + b, 0);
+  const isolated = { profile: "fixture", phase: "isolated", repetition: 1, failure: null };
+  if (paired) {
+    assert(
+      paired.values.queries > 0 && paired.values.queries <= 7,
+      "Fixture home query budget exceeded",
+    );
+    samples.push({ ...isolated, scenario: "home", values: paired.values });
+  }
+  samples.push(
+    { ...isolated, scenario: "build", values: { ready: buildMs, scripts: bytes } },
+    {
+      ...isolated,
+      scenario: "cache",
+      values: { ready: cacheMs, reads: counts.get("/api/home-summary"), passed: cachePasses },
+    },
+  );
+  const report = {
+    version: 1,
+    id: String(began),
+    at: new Date(began).toISOString(),
+    durationMs: Date.now() - began,
+    budget: 1,
+    runner: process.env.GITHUB_ACTIONS ? "ubuntu" : "local",
+    browser: browser.version(),
+    bucket: "small",
+    environment: "isolated",
+    uiRevision: null,
+    apiRevision: null,
+    status: samples.some((s) => s.failure) ? "partial" : "completed",
+    source: "fixture",
+    samples,
+  };
+  if (paired) await paired.save(report);
+  if (process.env.PERFORMANCE_FILE)
+    await writeFile(process.env.PERFORMANCE_FILE, JSON.stringify(report));
+  console.log(
+    "Synthetic fixture",
+    report.durationMs,
+    bytes,
+    samples.filter((s) => s.failure).map((s) => [s.scenario, s.profile, s.phase, s.failure]),
+  );
+  assert(
+    samples.some((s) => s.scenario === "home" && !s.failure),
+    "Home readiness and action",
+  );
+
   const workerContext = await browser.newContext({ serviceWorkers: "allow" });
   try {
     await workerContext.addCookies([
@@ -501,6 +642,55 @@ try {
     try {
       await context.addCookies([{ name: "__session", value: token, url: origin }]);
       const page = await context.newPage();
+      const section = "/hallinta/jarjestelma";
+      const prefetch = await context.request.get(origin + section + "/arkkitehtuuri", {
+        headers: { purpose: "prefetch" },
+      });
+      assert(!(await prefetch.text()).includes("Kohdennettu välimuistin päivitys"));
+      const privateText = "Kohdennettu välimuistin päivitys";
+      assert(!(await get("/")).body.includes(privateText));
+      await page.goto(origin + section);
+      if (viewport.width < 768)
+        await expect(page.locator("#control-panel-section")).toHaveValue(section);
+      else await expect(page.locator('aside a[aria-current="page"]')).toHaveText("Järjestelmä");
+      await page.getByRole("link", { name: /Arkkitehtuuri/ }).click();
+      await page.getByRole("link", { name: "Välimuistit", exact: true }).click();
+      const home = page.getByRole("link", { name: /home-summary/ }).first();
+      await home.focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("link", { name: privateText }).click();
+      await expect(page.getByRole("heading", { name: privateText })).toBeVisible();
+      await page.getByRole("searchbox").fill("kohdennettu");
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.goto(origin + section + "/suorituskyky");
+      if (paired) {
+        await expect(page.getByText("Osittainen", { exact: false }).first()).toBeVisible();
+        await page.getByRole("link", { name: "Yksittäiset näytteet" }).first().click();
+        await expect(page.getByText(/Valmius puuttui/).first()).toBeVisible();
+      } else {
+        await expect(page.getByText("Valitulla jaksolla ei ole mittauksia.")).toBeVisible();
+      }
+      await expect(page.getByRole("button", { name: "Käynnistä mittaus" })).toHaveCount(0);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.goto(origin + "/hallinta/kayttajat");
+      await expect(page.getByRole("heading", { name: "Ylläpitäjät", exact: true })).toBeVisible();
+      superAdmin = false;
+      try {
+        for (const target of [
+          section,
+          section + "/arkkitehtuuri",
+          section + "/suorituskyky",
+          "/hallinta/valimuisti",
+          "/hallinta/kayttajat",
+        ]) {
+          const res = await context.request.get(origin + target);
+          const html = await res.text();
+          assert(html.includes("Tämä sivu on vain pääkäyttäjille.") && !html.includes(privateText));
+          assert.match(res.headers()["cache-control"], /no-store/);
+        }
+      } finally {
+        superAdmin = true;
+      }
       await page.goto(`${origin}/hallinta/valimuisti`);
       await expect(page.getByRole("heading", { name: "Välimuistin hallinta" })).toBeVisible();
       await page.getByRole("button", { name: "Päivitä etusivu" }).click();
@@ -596,6 +786,7 @@ try {
   process.stderr.write(logs.join("").split("\n").slice(-45).join("\n"));
   throw error;
 } finally {
+  await paired?.dispose();
   await browser?.close();
   if (child && child.exitCode === null && child.signalCode === null) {
     const exited = once(child, "exit");

@@ -975,6 +975,7 @@ export const ParkMap = ({
         ref={mapContainerRef}
         className="flex-1"
         role="application"
+        aria-busy={!isMapLoaded}
         aria-label={t("ariaLabel")}
       />
       <div

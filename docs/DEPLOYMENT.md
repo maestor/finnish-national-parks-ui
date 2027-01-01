@@ -126,3 +126,9 @@ Use `.env.local` for local development. The values should mirror Vercel as close
 - `AUTH_JWT_SECRET`
 - `AUTH_COOKIE_NAME`
 - backend base URL
+
+### Super-admin system tools
+
+Release the API migration and reads first, then the UI. Check all four tools with a current super admin and verify ordinary-admin denial. Verify that public HTML and static chunks omit private decision text. Keep the system paths out of the sitemap and offline storage. Roll back the pages and their links before removing API reads. Leave the existing maintenance routes in place.
+
+The API repository owns trusted collection. Confirm the UI and API origins in both scripts against the actual deployment before setting the reviewed UI SHA. The browser pilot runs anonymous Chromium on desktop and mobile with three repetitions per scenario and a repeat navigation. Synthetic observers end at readiness before the action. The scripted 2025 timeline filter is fixed. The controlled fixture instead opens a fixed visit, and adds details, archive and a stubbed planner. Never use real searches or enable visitor instrumentation. Weather is blocked. Review third-party request counts, transfer sizes, test duration and missing metrics before expanding. Disable the API schedule and dispatch credential to suspend collection.
