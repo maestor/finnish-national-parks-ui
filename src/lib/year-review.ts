@@ -105,9 +105,7 @@ export const buildYearReviewShareDescription = ({
   });
 
 export type YearReviewStep =
-  | YearReviewCard
-  | { kind: "empty"; year: number }
-  | { kind: "visit-map"; map: YearReviewVisitMap };
+  YearReviewCard | { kind: "empty"; year: number } | { kind: "visit-map"; map: YearReviewVisitMap };
 
 export const getYearReviewSteps = ({
   cards,

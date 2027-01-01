@@ -82,8 +82,7 @@ export type TripRouteWaypointUpdateRequest = NonNullable<
 >["content"]["application/json"];
 
 type TripStopDisplayNameSource =
-  | Pick<TripStop, "displayName" | "location">
-  | Pick<PublicTripStop, "displayName" | "location">;
+  Pick<TripStop, "displayName" | "location"> | Pick<PublicTripStop, "displayName" | "location">;
 
 export const getTripStopDisplayName = (stop: TripStopDisplayNameSource) =>
   stop.displayName ?? stop.location.displayName;

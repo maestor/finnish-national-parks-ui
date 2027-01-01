@@ -98,8 +98,7 @@ const getFilteredParks = (
 };
 
 type LegacyMapFilter =
-  | Extract<FilterableMapPark["type"]["slug"], "hiking-area" | "wilderness-area">
-  | "factory-village";
+  Extract<FilterableMapPark["type"]["slug"], "hiking-area" | "wilderness-area"> | "factory-village";
 
 type AcceptedMapFilter = ParkTypeMapFilter | LegacyMapFilter;
 

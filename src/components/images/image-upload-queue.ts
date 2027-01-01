@@ -4,12 +4,7 @@ import { isLocalImageUploadMode } from "@/lib/image-upload";
 import type { VisitImage } from "@/lib/parks";
 
 export type UploadStage =
-  | "waiting"
-  | "requesting"
-  | "uploading"
-  | "processing"
-  | "complete"
-  | "failed";
+  "waiting" | "requesting" | "uploading" | "processing" | "complete" | "failed";
 
 export interface PendingImage {
   id: string;
