@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-import { appRoutes, normalizeAppPath, publicVisitsRoutes } from "@/lib/routes";
+import { appRoutes, isSystemTool, normalizeAppPath, publicVisitsRoutes } from "@/lib/routes";
 import { type BreadcrumbItem, Breadcrumbs } from "./breadcrumbs";
 
 interface AppBreadcrumbsProps {
@@ -24,6 +24,9 @@ export const AppBreadcrumbs = ({ path, entityName, className }: AppBreadcrumbsPr
     [appRoutes.controlPanel.visits]: "layout.nav.visits",
     [appRoutes.controlPanel.dateRangeReview]: "controlPanel.dateRangeReview.title",
     [appRoutes.controlPanel.yearReview]: "controlPanel.yearReview.title",
+    [appRoutes.controlPanel.system]: "system.system",
+    [appRoutes.controlPanel.performance]: "system.performance",
+    [appRoutes.controlPanel.architecture]: "system.architecture",
     [appRoutes.controlPanel.admins]: "controlPanel.adminUsers.title",
     [appRoutes.controlPanel.cache]: "controlPanel.cacheManagement.title",
   };
@@ -42,7 +45,13 @@ export const AppBreadcrumbs = ({ path, entityName, className }: AppBreadcrumbsPr
   } else if (publicSections[pathname]) {
     items = [home, { label: t(publicSections[pathname]) }];
   } else if (adminSections[pathname]) {
-    items = [admin, { label: t(adminSections[pathname]) }];
+    items = [
+      admin,
+      ...(isSystemTool(pathname)
+        ? [{ label: t("system.system"), href: appRoutes.controlPanel.system }]
+        : []),
+      { label: t(adminSections[pathname]) },
+    ];
   } else if (/^\/(paikka|retki)\/[^/]+$/.test(pathname) && entityName !== undefined) {
     const isPark = pathname.startsWith("/paikka/");
     items = [

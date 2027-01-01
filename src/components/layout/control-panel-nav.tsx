@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { Select } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/cn";
-import { appRoutes, normalizeAppPath } from "@/lib/routes";
+import { appRoutes, isSystemTool, normalizeAppPath } from "@/lib/routes";
 
 const navLinkClassName =
   "rounded-[1.1rem] border border-border bg-control px-3 py-2 text-sm font-medium text-foreground shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.45)] backdrop-blur-sm transition-colors hover:bg-accent dark:shadow-[inset_0_1px_0_rgba(var(--highlight-rgb),0.06)]";
@@ -27,16 +27,14 @@ export const ControlPanelNav = () => {
     { href: appRoutes.controlPanel.visits, label: t("visits.title") },
     { href: appRoutes.controlPanel.dateRangeReview, label: t("dateRangeReview.title") },
     { href: appRoutes.controlPanel.yearReview, label: t("yearReview.title") },
-    ...(auth.user?.isSuperAdmin === true
-      ? [
-          { href: appRoutes.controlPanel.admins, label: t("adminUsers.title") },
-          { href: appRoutes.controlPanel.cache, label: t("cacheManagement.title") },
-        ]
+    ...(!auth.isLoading && auth.user?.isSuperAdmin === true
+      ? [{ href: appRoutes.controlPanel.system, label: t("system.title") }]
       : []),
   ];
 
   const isCurrentLink = (href: string) =>
     normalizedPathname === href ||
+    (href === appRoutes.controlPanel.system && isSystemTool(normalizedPathname)) ||
     (href !== appRoutes.controlPanel.root && normalizedPathname.startsWith(`${href}/`));
   const currentLink = links.find(({ href }) => isCurrentLink(href)) ?? links[0];
 
@@ -62,6 +60,7 @@ export const ControlPanelNav = () => {
           <Link
             key={link.href}
             href={link.href}
+            prefetch={link.href === appRoutes.controlPanel.system ? false : null}
             className={cn(navLinkClassName, isCurrentLink(link.href) && activeLinkClassName)}
             aria-current={isCurrentLink(link.href) ? "page" : undefined}
           >

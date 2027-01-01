@@ -63,12 +63,23 @@ describe("ControlPanelNav", () => {
     expect(
       within(nav).getByRole("link", { name: "controlPanel.yearReview.title" }),
     ).toHaveAttribute("href", "/hallinta/vuosikatsaus");
-    expect(
-      within(nav).getByRole("link", { name: "controlPanel.adminUsers.title" }),
-    ).toHaveAttribute("href", "/hallinta/kayttajat");
-    expect(
-      screen.getByRole("link", { name: "controlPanel.cacheManagement.title" }),
-    ).toHaveAttribute("href", "/hallinta/valimuisti");
+    expect(screen.getByRole("link", { name: "controlPanel.system.title" })).toHaveAttribute(
+      "href",
+      "/hallinta/jarjestelma",
+    );
+  });
+  it.each([
+    "/control-panel/admins",
+    "/hallinta/kayttajat",
+    "/hallinta/valimuisti",
+    "/hallinta/jarjestelma/arkkitehtuuri",
+  ])("groups %s under system", (path) => {
+    pathnameState.value = path;
+    render(<ControlPanelNav />);
+    expect(screen.getByRole("link", { current: "page" })).toHaveTextContent(
+      "controlPanel.system.title",
+    );
+    expect(screen.getByRole("combobox")).toHaveValue("/hallinta/jarjestelma");
   });
 
   it("marks the current page link with aria-current", () => {
@@ -127,7 +138,7 @@ describe("ControlPanelNav", () => {
 
     render(<ControlPanelNav />);
 
-    expect(screen.queryByRole("link", { name: "controlPanel.adminUsers.title" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "controlPanel.system.title" })).toBeNull();
     expect(screen.queryByRole("link", { name: "controlPanel.cacheManagement.title" })).toBeNull();
   });
 });

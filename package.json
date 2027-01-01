@@ -6,6 +6,8 @@
     "node": "26.x"
   },
   "scripts": {
+    "architecture:check": "node scripts/architecture.mjs",
+    "architecture:refresh": "node scripts/architecture.mjs --refresh",
     "dev": "next dev -p 4300",
     "build": "next build --webpack",
     "predev": "npm run copy:maplibre-worker",
@@ -22,7 +24,7 @@
     "test:cache": "npm run copy:maplibre-worker && node scripts/verify-public-cache.mjs",
     "test:e2e": "playwright test --project=chromium",
     "test:e2e:all": "playwright test",
-    "verify": "npm run typecheck && npm run lint && npm run test:coverage && npm run build",
+    "verify": "npm run architecture:check && npm run typecheck && npm run lint && npm run test:coverage && npm run build",
     "generate:api-types": "openapi-typesafe http://localhost:3004/openapi.json -o src/lib/api-types.ts"
   },
   "dependencies": {

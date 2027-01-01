@@ -35,6 +35,9 @@ export const appRoutes = {
       `${CONTROL_PANEL_ROOT}/kaynnit/${visitId}/esikatselu`,
     dateRangeReview: `${CONTROL_PANEL_ROOT}/ajanjaksokatsaus`,
     yearReview: `${CONTROL_PANEL_ROOT}/vuosikatsaus`,
+    system: `/hallinta/jarjestelma`,
+    performance: `/hallinta/jarjestelma/suorituskyky`,
+    architecture: `/hallinta/jarjestelma/arkkitehtuuri`,
     admins: `${CONTROL_PANEL_ROOT}/kayttajat`,
     cache: `${CONTROL_PANEL_ROOT}/valimuisti`,
   },
@@ -102,6 +105,17 @@ export const legacyAppRedirects = [
   {
     source: "/control-panel/admins",
     destination: appRoutes.controlPanel.admins,
+    permanent: true,
+  },
+  { source: "/control-panel/system", destination: appRoutes.controlPanel.system, permanent: true },
+  {
+    source: "/control-panel/system/performance",
+    destination: appRoutes.controlPanel.performance,
+    permanent: true,
+  },
+  {
+    source: "/control-panel/system/architecture",
+    destination: appRoutes.controlPanel.architecture,
     permanent: true,
   },
   { source: "/control-panel/cache", destination: appRoutes.controlPanel.cache, permanent: true },
@@ -189,6 +203,9 @@ const normalizePathname = (pathname: string) => {
   if (pathname === "/control-panel/admins") {
     return appRoutes.controlPanel.admins;
   }
+  if (pathname === "/control-panel/system") return appRoutes.controlPanel.system;
+  if (pathname === "/control-panel/system/performance") return appRoutes.controlPanel.performance;
+  if (pathname === "/control-panel/system/architecture") return appRoutes.controlPanel.architecture;
   if (pathname === "/control-panel/cache") {
     return appRoutes.controlPanel.cache;
   }
@@ -285,3 +302,8 @@ export const createPathWithSearchParams = (
   const query = searchParams.toString();
   return query ? `${pathname}?${query}` : pathname;
 };
+
+export const isSystemTool = (path: string) =>
+  path === appRoutes.controlPanel.admins ||
+  path === appRoutes.controlPanel.cache ||
+  path.startsWith(appRoutes.controlPanel.system + "/");

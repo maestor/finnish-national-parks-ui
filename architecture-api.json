@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "nodes": ["api.hono", "db.libsql", "media.r2", "auth.session", "import.local"],
+  "edges": ["read", "media", "session", "role", "import"],
+  "decisions": {
+    "storage": 1,
+    "local": 1
+  }
+}

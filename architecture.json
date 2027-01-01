@@ -1,0 +1,173 @@
+{
+  "nodes": [
+    {
+      "id": "browser",
+      "kind": "client",
+      "technology": "React",
+      "version": null
+    },
+    {
+      "id": "ui.render",
+      "kind": "server",
+      "technology": "Next.js",
+      "version": null
+    },
+    {
+      "id": "ui.cache",
+      "kind": "cache",
+      "technology": "Next.js",
+      "version": null
+    },
+    {
+      "id": "ui.map",
+      "kind": "client",
+      "technology": "MapLibre",
+      "version": null
+    },
+    {
+      "id": "api.weather",
+      "kind": "external",
+      "technology": "Weather",
+      "version": null
+    },
+    {
+      "id": "delivery",
+      "kind": "workflow",
+      "technology": "GitHub",
+      "version": null
+    }
+  ],
+  "edges": [
+    {
+      "id": "request",
+      "from": "browser",
+      "to": "ui.render",
+      "mode": "request"
+    },
+    {
+      "id": "home",
+      "from": "ui.render",
+      "to": "ui.cache",
+      "mode": "cached"
+    },
+    {
+      "id": "hit",
+      "from": "ui.cache",
+      "to": "ui.render",
+      "mode": "cached"
+    },
+    {
+      "id": "miss",
+      "from": "ui.render",
+      "to": "api.hono",
+      "mode": "read"
+    },
+    {
+      "id": "publish",
+      "from": "ui.render",
+      "to": "ui.cache",
+      "mode": "expire"
+    },
+    {
+      "id": "withdraw",
+      "from": "ui.render",
+      "to": "ui.cache",
+      "mode": "expire"
+    },
+    {
+      "id": "park",
+      "from": "ui.render",
+      "to": "api.hono",
+      "mode": "cached"
+    },
+    {
+      "id": "access",
+      "from": "ui.render",
+      "to": "api.hono",
+      "mode": "private"
+    },
+    {
+      "id": "weather",
+      "from": "browser",
+      "to": "api.weather",
+      "mode": "deferred"
+    },
+    {
+      "id": "map",
+      "from": "ui.render",
+      "to": "ui.map",
+      "mode": "cached"
+    },
+    {
+      "id": "image",
+      "from": "browser",
+      "to": "api.hono",
+      "mode": "redirect"
+    },
+    {
+      "id": "verify",
+      "from": "delivery",
+      "to": "delivery",
+      "mode": "release"
+    },
+    {
+      "id": "migrate",
+      "from": "delivery",
+      "to": "db.libsql",
+      "mode": "release"
+    },
+    {
+      "id": "deployApi",
+      "from": "delivery",
+      "to": "api.hono",
+      "mode": "release"
+    },
+    {
+      "id": "deployUi",
+      "from": "delivery",
+      "to": "ui.render",
+      "mode": "release"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "boundary",
+      "status": "active",
+      "revision": 1,
+      "nodes": ["ui.render", "api.hono"],
+      "evidence": ["development"],
+      "date": null,
+      "reviewed": null,
+      "successor": null
+    },
+    {
+      "id": "invalidate",
+      "status": "active",
+      "revision": 1,
+      "nodes": ["ui.cache"],
+      "evidence": ["publication"],
+      "date": null,
+      "reviewed": null,
+      "successor": null
+    },
+    {
+      "id": "worker",
+      "status": "retired",
+      "revision": 1,
+      "nodes": ["browser"],
+      "evidence": ["retirement"],
+      "date": null,
+      "reviewed": null,
+      "successor": null
+    }
+  ],
+  "views": {
+    "overview": ["request", "home", "miss", "read", "map", "session", "media", "import"],
+    "flow": ["request", "park", "read", "weather", "access", "session", "role"],
+    "cache": ["home", "hit", "miss", "publish", "withdraw", "image", "access"],
+    "security": ["request", "access", "session", "role"],
+    "media": ["image", "media"],
+    "imports": ["import", "read", "publish"],
+    "release": ["verify", "migrate", "deployApi", "deployUi"]
+  }
+}

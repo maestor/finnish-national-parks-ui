@@ -317,3 +317,15 @@ The gate runs typecheck, lint, the Vitest suite with coverage, and the productio
 The `typecheck` step clears old generated Next type folders first, then regenerates route/page/layout types for the current branch before running `tsc`, so verification stays anchored to the checked-out implementation instead of stale `.next` artifacts.
 
 For changes limited to documentation or repository configuration outside what the gate validates, use focused checks and explain the full gate exception in the PR notes.
+
+### System tools
+
+Run `npm test -- control-panel/system control-panel-nav app-breadcrumbs` for identity, selection, stale wording and report states. The PR workflow runs the offline architecture check through verify and the isolated `npm run test:cache` browser exercise. It requires the project Chromium headless shell and free ports 4398–4399. Set `PERFORMANCE_FILE` to an external temporary JSON path to retain a sanitized fixture report. Repeat navigations share a context. Playwright routing disables the browser HTTP cache, so these results do not prove a server cache hit. The controlled origin counter checks that separately.
+
+For paired work with both checkouts installed, first run `npm run copy:maplibre-worker`, then run this from the UI root.
+
+```sh
+LOG_LEVEL=silent PAIRED_FIXTURE=1 node --import ../finnish-national-parks-api/node_modules/tsx/dist/loader.mjs scripts/verify-public-cache.mjs
+```
+
+The seeded home summary passes through Hono. The fixture records overlapping database and handler intervals, caps the query count at seven, and exercises success and partial reports plus the actual private API inventory. All other public fixture paths stay isolated. The harness tests desktop light and narrow dark layouts, role denial, keyboard navigation, prefetch and the existing cache action. Keep this independent of local admin login.

@@ -33,3 +33,9 @@ jobs:
 
       - name: Run verify
         run: npm run verify
+
+      - name: Check optimized public cache and synthetic fixtures
+        run: |
+          npx playwright install --with-deps chromium --only-shell
+          PERFORMANCE_FILE="$RUNNER_TEMP/fixture.json" npm run test:cache
+          node -e 'const r=require(process.argv[1]); console.log("Fixture duration (ms)",r.durationMs,"samples",r.samples.length,"JS build bytes",r.samples.find(s=>s.scenario==="build").values.scripts,"wire bytes",r.samples.reduce((n,s)=>n+(s.values.bytes||0),0))' "$RUNNER_TEMP/fixture.json" >> "$GITHUB_STEP_SUMMARY"
