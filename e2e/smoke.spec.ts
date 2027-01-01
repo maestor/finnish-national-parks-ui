@@ -3,14 +3,17 @@ import { expect, test } from "@playwright/test";
 test("home page loads", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle(/Reissuvihko/);
-  await expect(page.getByRole("heading", { name: "Reissukooste", level: 2 })).toBeVisible();
+  const summary = page.getByRole("region", { name: "Koettua tähän saakka" });
+  await expect(
+    summary.getByRole("heading", { name: "Koettua tähän saakka", level: 2 }),
+  ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Viimeisin retki", level: 3 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Viimeisin piipahdus", level: 3 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Kaikki retket", exact: true })).toHaveAttribute(
+  await expect(summary.getByRole("link", { name: "Kaikki retket", exact: true })).toHaveAttribute(
     "href",
     "/retket",
   );
-  await expect(page.getByRole("link", { name: "Kaikki käynnit", exact: true })).toHaveAttribute(
+  await expect(summary.getByRole("link", { name: "Kaikki käynnit", exact: true })).toHaveAttribute(
     "href",
     "/kaynnit",
   );

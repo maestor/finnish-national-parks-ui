@@ -70,12 +70,7 @@ const GEOLOCATION_TIMEOUT = 3;
 const MAPLIBRE_ATTRIBUTION_HTML = '<a href="https://maplibre.org/" target="_blank">MapLibre</a>';
 
 type UserLocationStatus =
-  | "idle"
-  | "locating"
-  | "unsupported"
-  | "permissionDenied"
-  | "unavailable"
-  | "timeout";
+  "idle" | "locating" | "unsupported" | "permissionDenied" | "unavailable" | "timeout";
 
 type UserLocationStatusMessageKey =
   | "locating"

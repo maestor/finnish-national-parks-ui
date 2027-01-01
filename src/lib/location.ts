@@ -21,9 +21,7 @@ export interface CoordinateInputValue {
 }
 
 export type ParsedCoordinateInput =
-  | { kind: "empty" }
-  | { kind: "invalid" }
-  | { kind: "value"; value: LocationCoordinate };
+  { kind: "empty" } | { kind: "invalid" } | { kind: "value"; value: LocationCoordinate };
 
 export const LOCATION_REQUEST_OPTIONS = {
   enableHighAccuracy: false,

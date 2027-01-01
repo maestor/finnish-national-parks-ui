@@ -15,10 +15,7 @@ type GroupedParkTypeSlug = TrailTypeSlug | HikingAndWildernessAreaTypeSlug;
 export type FilterableParkTypeSlug = Exclude<ParkTypeSlug, GroupedParkTypeSlug>;
 
 export type ParkTypeFilterLabelKey =
-  | "nationalParks"
-  | "otherNatureReserves"
-  | "outdoorRecreationAreas"
-  | "culturalHistoryAreas";
+  "nationalParks" | "otherNatureReserves" | "outdoorRecreationAreas" | "culturalHistoryAreas";
 
 export const TRAILS_AND_ROUTES_CATEGORY_SLUG = "trails-and-routes" satisfies ParkCategorySlug;
 export const HIKING_AND_WILDERNESS_AREAS_CATEGORY_SLUG =
